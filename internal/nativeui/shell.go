@@ -20,22 +20,22 @@ import (
 	"github.com/thewei/solco-git/internal/settings"
 )
 
-// Shell is one workspace's whole workbench (a workspace is one repository in
+// Shell is one repository's whole workbench (one entry of
 // the window's list): the Git orchestration, the Diff / Commit surfaces, the
 // Files explorer and every list and dialog's own presentation state. State
-// that belongs to the window (the workspace list, the preferences store, the
+// that belongs to the window (the repository list, the preferences store, the
 // theme) lives on Window and is reached through w.
 type Shell struct {
-	// w is the window that hosts this workspace; nil in headless tests.
+	// w is the window that hosts this repository; nil in headless tests.
 	w *Window
 	// win is the window handle every UI-lane hop goes through; nil without a
 	// window (headless tests), which then run inline.
 	win *mygo.Window
-	// dir is the directory the workspace was opened on. The repository root is
+	// dir is the directory the repository was opened on. The repository root is
 	// resolved from it (gitService.root); a directory that is not inside a
 	// repository stays an honest empty state.
 	dir string
-	// filesView is the sidebar's Files choice; off, the workspace shows Changes or
+	// filesView is the sidebar's Files choice; off, the repository shows Changes or
 	// Commits (commitsMode picks which).
 	filesView bool
 
@@ -56,7 +56,7 @@ type Shell struct {
 
 	// dialog* is the shared single-field dialog (new branch, rename, ...);
 	// confirm* the shared confirmation. Both are bound to the repository they
-	// were opened for (confirmRepoRoot) so a workspace switch cannot apply one to
+	// were opened for (confirmRepoRoot) so a repository switch cannot apply one to
 	// another repository.
 	dialogOpen      bool
 	dialogKind      string
@@ -86,7 +86,7 @@ type Shell struct {
 	gitNotice gitNoticeState
 
 	// settings is the presentation snapshot of the app's preferences,
-	// refreshed whenever any workspace (or the settings page) changes them.
+	// refreshed whenever any repository (or the settings page) changes them.
 	settings settings.Settings
 
 	// recentFiles are the files opened in Files, newest first.
@@ -118,7 +118,7 @@ type Shell struct {
 	// git owns the Git Workbench orchestration (single cache).
 	git *gitService
 	// surface owns the Diff / Commit state machine.
-	surface workspaceSurfaceState
+	surface repositorySurfaceState
 	// changes panel state.
 	changes         changesPanelState
 	changesList     ui.ListState
@@ -221,7 +221,7 @@ type Shell struct {
 	// previews are the Local Preview windows that open an HTML file's served
 	// page (files_static_preview.go).
 	previews *previewManager
-	// viewFrame counts the workspace's View passes: the list keyboard model uses it
+	// viewFrame counts the repository's View passes: the list keyboard model uses it
 	// to tell "the same mount" from "a new one" (list_nav.go).
 	viewFrame uint64
 
@@ -230,7 +230,7 @@ type Shell struct {
 	uiApplyOverride func(fn func())
 }
 
-// NewShell makes the workbench of one workspace opened on dir.
+// NewShell makes the workbench of one repository opened on dir.
 func NewShell(w *Window, dir string) *Shell {
 	s := &Shell{
 		w:        w,
@@ -260,11 +260,11 @@ func NewShell(w *Window, dir string) *Shell {
 	s.gitTreeClosed = make(map[string]bool)
 	s.unstagedOpen, s.stagedOpen = true, true
 	s.git.splitLayout = s.settings.Workbench.SplitDiff
-	s.surface.start(WorkspaceContextKey{})
+	s.surface.start(RepositoryContextKey{})
 	return s
 }
 
-// selectedTabCWD is the directory the workspace was opened on: the Git context and
+// selectedTabCWD is the directory the repository was opened on: the Git context and
 // the Files explorer both start from it.
 func (s *Shell) selectedTabCWD() string { return s.dir }
 
@@ -306,7 +306,7 @@ func (s *Shell) webTheme() string {
 }
 
 // applySettings routes one preference mutation through the window's store and
-// refreshes every workspace's presentation snapshot.
+// refreshes every repository's presentation snapshot.
 func (s *Shell) applySettings(mutate func(*settings.Settings) error) {
 	if s.w == nil {
 		// Headless: apply on the local snapshot so tests can observe it.

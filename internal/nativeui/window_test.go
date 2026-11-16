@@ -1,15 +1,16 @@
 package nativeui
 
 /**
- * [INPUT]: window.go / window_workspaces.go / external_open.go / quick_launch.go、真实临时仓库、文件型设置存储
- * [OUTPUT]: 窗口层合同：同一仓库（含子目录、其中的文件）只有一个工作区并切到它；带 view=changes 的文件链接在 Changes 里选中它（不落到 Files；仓库外或未改动的路径什么也不选；工作区还没读完仓库时到达的链接，首读落地后滚到该文件的卡）；非仓库给出提示不加工作区；移除到最后一个回欢迎页而不是关窗；有草稿或在跑的 Git 操作先确认；上移/下移保持当前工作区；工作区与当前、最近列表落盘并在下次启动恢复（旧版的 tabs 键读成工作区）；solcogit:// 解析的全部边界；窗口未就绪时到达的链接排队；Quick Launch 的匹配与排序；同名工作区的区分
- * [POS]: 2026-11-07「Solco Git」与 2026-11-08「工作区下拉」决定里"一个窗口 + 工作区清单"的回归防线；全部在没有原生窗口的情况下直接驱动 Window 模型
+ * [INPUT]: window.go / window_repositories.go / external_open.go / quick_launch.go、真实临时仓库、文件型设置存储
+ * [OUTPUT]: 窗口层合同：同一仓库（含子目录、其中的文件）只有一个仓库并切到它；带 view=changes 的文件链接在 Changes 里选中它（不落到 Files；仓库外或未改动的路径什么也不选；仓库还没读完仓库时到达的链接，首读落地后滚到该文件的卡）；非仓库给出提示不加仓库；移除到最后一个回欢迎页而不是关窗；有草稿或在跑的 Git 操作先确认；上移/下移保持当前仓库；仓库与当前、最近列表落盘并在下次启动恢复（旧版的 tabs 键读成仓库）；solcogit:// 解析的全部边界；窗口未就绪时到达的链接排队；Quick Launch 的匹配与排序；同名仓库的区分
+ * [POS]: 2026-11-07「Solco Git」与 2026-11-08「仓库下拉」决定里"一个窗口 + 仓库清单"的回归防线；全部在没有原生窗口的情况下直接驱动 Window 模型
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -27,26 +28,26 @@ func openAll(t *testing.T, w *Window, roots ...string) {
 	}
 }
 
-func TestOpeningARepositoryTwiceSelectsItsWorkspace(t *testing.T) {
+func TestOpeningARepositoryTwiceSelectsItsRepository(t *testing.T) {
 	a, b := gitFixture(t, "alpha"), gitFixture(t, "beta")
 	w, _ := newTestWindow(t)
 	openAll(t, w, a, b)
-	if len(w.workspaces) != 2 || w.active != 1 {
-		t.Fatalf("two repositories: workspaces=%d active=%d, want 2 and 1", len(w.workspaces), w.active)
+	if len(w.repositories) != 2 || w.active != 1 {
+		t.Fatalf("two repositories: repositories=%d active=%d, want 2 and 1", len(w.repositories), w.active)
 	}
 	// The same repository by its root, by a folder inside it, and by a file
-	// inside it all land on the existing workspace.
+	// inside it all land on the existing repository.
 	w.OpenRepository(a, "", "")
-	if len(w.workspaces) != 2 || w.active != 0 {
-		t.Fatalf("reopening alpha: workspaces=%d active=%d, want 2 and 0", len(w.workspaces), w.active)
+	if len(w.repositories) != 2 || w.active != 0 {
+		t.Fatalf("reopening alpha: repositories=%d active=%d, want 2 and 0", len(w.repositories), w.active)
 	}
 	w.OpenRepository(filepath.Join(b, "src", "lib"), "", "")
-	if len(w.workspaces) != 2 || w.active != 1 {
-		t.Fatalf("a folder inside beta: workspaces=%d active=%d, want 2 and 1", len(w.workspaces), w.active)
+	if len(w.repositories) != 2 || w.active != 1 {
+		t.Fatalf("a folder inside beta: repositories=%d active=%d, want 2 and 1", len(w.repositories), w.active)
 	}
 	w.OpenRepository(filepath.Join(a, "README.md"), "", "")
-	if len(w.workspaces) != 2 || w.active != 0 {
-		t.Fatalf("a file inside alpha: workspaces=%d active=%d, want 2 and 0", len(w.workspaces), w.active)
+	if len(w.repositories) != 2 || w.active != 0 {
+		t.Fatalf("a file inside alpha: repositories=%d active=%d, want 2 and 0", len(w.repositories), w.active)
 	}
 }
 
@@ -54,18 +55,18 @@ func TestOpeningAFolderThatIsNotARepositoryOnlyExplains(t *testing.T) {
 	w, _ := newTestWindow(t)
 	plain := t.TempDir()
 	w.OpenRepository(plain, "", "")
-	if len(w.workspaces) != 0 || w.active != -1 {
-		t.Errorf("a plain folder opened a workspace: workspaces=%d active=%d", len(w.workspaces), w.active)
+	if len(w.repositories) != 0 || w.active != -1 {
+		t.Errorf("a plain folder opened a repository: repositories=%d active=%d", len(w.repositories), w.active)
 	}
 	if want := "is not a Git repository"; !strings.Contains(w.toast, want) || !strings.Contains(w.toast, filepath.Base(plain)) {
 		t.Errorf("toast = %q, want it to name the folder and say %q", w.toast, want)
 	}
 	w.OpenRepository("relative/path", "", "")
-	if w.toast != "Choose a folder to open" || len(w.workspaces) != 0 {
-		t.Errorf("a relative path: toast=%q workspaces=%d", w.toast, len(w.workspaces))
+	if w.toast != "Choose a folder to open" || len(w.repositories) != 0 {
+		t.Errorf("a relative path: toast=%q repositories=%d", w.toast, len(w.repositories))
 	}
 	w.OpenRepository("", "", "")
-	if len(w.workspaces) != 0 {
+	if len(w.repositories) != 0 {
 		t.Error("an empty path opens nothing")
 	}
 }
@@ -93,7 +94,7 @@ func TestOpeningWithAViewAndAFileShowsThem(t *testing.T) {
 }
 
 // A link that asks for Changes with a file selects that file in the list, as a
-// click on its row does. It must not drag the workspace over to Files: the panel's
+// click on its row does. It must not drag the repository over to Files: the panel's
 // "Open in Solco Git" on Changes with a file selected landed on Files in the
 // 2026-11-08 run, because the file was always revealed the Files way.
 func TestOpeningChangesWithAFileSelectsItInTheList(t *testing.T) {
@@ -108,14 +109,14 @@ func TestOpeningChangesWithAFileSelectsItInTheList(t *testing.T) {
 	w.OpenRepository(root, viewChanges, "notes.txt")
 	pump.drain()
 	if got := sh.currentView(); got != viewChanges {
-		t.Errorf("a Changes link with a file left the workspace on %q", got)
+		t.Errorf("a Changes link with a file left the repository on %q", got)
 	}
 	if got := sh.surface.diff.SelectedPath; got != "notes.txt" {
 		t.Errorf("selected = %q, want notes.txt", got)
 	}
 
 	// Neither a path outside the repository nor a file that is not changed
-	// selects anything; the workspace still shows Changes.
+	// selects anything; the repository still shows Changes.
 	for _, file := range []string{"/etc/hosts", "src/lib/util.go"} {
 		w.OpenRepository(root, viewChanges, file)
 		pump.drain()
@@ -123,12 +124,12 @@ func TestOpeningChangesWithAFileSelectsItInTheList(t *testing.T) {
 			t.Errorf("a link naming %s changed the selection to %q", file, got)
 		}
 		if got := sh.currentView(); got != viewChanges {
-			t.Errorf("a link naming %s moved the workspace to %q", file, got)
+			t.Errorf("a link naming %s moved the repository to %q", file, got)
 		}
 	}
 }
 
-// The same link into a workspace that has not read its repository yet (the app was
+// The same link into a repository that has not read its repository yet (the app was
 // not running when "Open in Solco Git" was pressed): the card still scrolls
 // to the file once the first read lands, not only the row's highlight.
 func TestChangesLinkScrollsToTheFileOnceTheFirstReadLands(t *testing.T) {
@@ -137,7 +138,7 @@ func TestChangesLinkScrollsToTheFileOnceTheFirstReadLands(t *testing.T) {
 	w.OpenRepository(root, viewChanges, "notes.txt")
 	sh := w.activeShell()
 	if sh == nil {
-		t.Fatal("the link opened no workspace")
+		t.Fatal("the link opened no repository")
 	}
 	pump.until(t, "the first read and the reveal", func() bool {
 		return sh.git.snapshot != nil && sh.git.revealPath == "notes.txt"
@@ -150,113 +151,113 @@ func TestChangesLinkScrollsToTheFileOnceTheFirstReadLands(t *testing.T) {
 	}
 }
 
-func TestRemovingWorkspacesKeepsAFrontOneAndEndsAtTheWelcomePage(t *testing.T) {
+func TestRemovingRepositoriesKeepsAFrontOneAndEndsAtTheWelcomePage(t *testing.T) {
 	a, b, c := gitFixture(t, "one"), gitFixture(t, "two"), gitFixture(t, "three")
 	w, _ := newTestWindow(t)
 	openAll(t, w, a, b, c) // active = 2
-	w.removeWorkspace(0)   // an earlier one: the front one keeps its identity
-	if w.active != 1 || w.workspaces[w.active].sh.dir != c {
-		t.Errorf("after removing an earlier workspace the front is %d (%s), want three at 1", w.active, w.workspaces[w.active].sh.dir)
+	w.removeRepository(0)  // an earlier one: the front one keeps its identity
+	if w.active != 1 || w.repositories[w.active].sh.dir != c {
+		t.Errorf("after removing an earlier repository the front is %d (%s), want three at 1", w.active, w.repositories[w.active].sh.dir)
 	}
-	w.removeWorkspace(1) // the front one: the one that slid into its place
-	if w.active != 0 || w.workspaces[0].sh.dir != b {
-		t.Errorf("after removing the front workspace: active=%d workspaces=%d, want two in front", w.active, len(w.workspaces))
+	w.removeRepository(1) // the front one: the one that slid into its place
+	if w.active != 0 || w.repositories[0].sh.dir != b {
+		t.Errorf("after removing the front repository: active=%d repositories=%d, want two in front", w.active, len(w.repositories))
 	}
-	w.requestRemoveWorkspace(w.active) // the last one leaves the welcome page, never closes the window
-	if len(w.workspaces) != 0 || w.active != -1 || w.activeShell() != nil {
-		t.Errorf("last workspace removed: workspaces=%d active=%d, want the welcome page", len(w.workspaces), w.active)
+	w.requestRemoveRepository(w.active) // the last one leaves the welcome page, never closes the window
+	if len(w.repositories) != 0 || w.active != -1 || w.activeShell() != nil {
+		t.Errorf("last repository removed: repositories=%d active=%d, want the welcome page", len(w.repositories), w.active)
 	}
 	// Out-of-range removals are harmless.
-	w.removeWorkspace(5)
-	w.removeWorkspace(-1)
+	w.removeRepository(5)
+	w.removeRepository(-1)
 	// Removing only takes the repository out of the list: it stays in Recent.
 	if recent := w.settings.Window.Recent; len(recent) != 3 {
 		t.Errorf("recent = %v, want all three repositories still remembered", recent)
 	}
 }
 
-func TestRemovingAWorkspaceWithADraftOrARunningOpAsksFirst(t *testing.T) {
+func TestRemovingARepositoryWithADraftOrARunningOpAsksFirst(t *testing.T) {
 	root := gitFixture(t, "ask")
 	w, _ := newTestWindow(t)
 	openAll(t, w, root)
 	sh := w.activeShell()
 	sh.gitQuickSubject = "half-written message"
-	w.requestRemoveWorkspace(0)
-	if len(w.workspaces) != 1 || w.removeAsk != w.workspaces[0].id {
-		t.Fatalf("a draft must ask before removing: workspaces=%d removeAsk=%d", len(w.workspaces), w.removeAsk)
+	w.requestRemoveRepository(0)
+	if len(w.repositories) != 1 || w.removeAsk != w.repositories[0].id {
+		t.Fatalf("a draft must ask before removing: repositories=%d removeAsk=%d", len(w.repositories), w.removeAsk)
 	}
 	w.removeAsk = 0
 	sh.gitQuickSubject = ""
 	sh.git.opBusy = true
-	w.requestRemoveWorkspace(0)
-	if len(w.workspaces) != 1 || w.removeAsk == 0 {
-		t.Fatalf("a running Git operation must ask before removing: workspaces=%d removeAsk=%d", len(w.workspaces), w.removeAsk)
+	w.requestRemoveRepository(0)
+	if len(w.repositories) != 1 || w.removeAsk == 0 {
+		t.Fatalf("a running Git operation must ask before removing: repositories=%d removeAsk=%d", len(w.repositories), w.removeAsk)
 	}
 	w.removeAsk = 0
 	sh.git.opBusy = false
-	w.requestRemoveWorkspace(0)
-	if len(w.workspaces) != 0 {
-		t.Error("a quiet workspace is removed without asking")
+	w.requestRemoveRepository(0)
+	if len(w.repositories) != 0 {
+		t.Error("a quiet repository is removed without asking")
 	}
 }
 
-func TestMovingAWorkspaceKeepsTheFrontOne(t *testing.T) {
+func TestMovingARepositoryKeepsTheFrontOne(t *testing.T) {
 	a, b, c := gitFixture(t, "one"), gitFixture(t, "two"), gitFixture(t, "three")
 	w, _ := newTestWindow(t)
 	openAll(t, w, a, b, c)
-	w.selectWorkspace(1) // two in front
+	w.selectRepository(1) // two in front
 	order := func() string {
 		var names []string
-		for _, ws := range w.workspaces {
+		for _, ws := range w.repositories {
 			names = append(names, filepath.Base(ws.sh.dir))
 		}
 		return strings.Join(names, ",")
 	}
-	ids := []int{w.workspaces[0].id, w.workspaces[1].id, w.workspaces[2].id}
-	w.moveWorkspace(ids[2], -1) // three up: one,three,two
-	if got := order(); got != "one,three,two" || w.workspaces[w.active].sh.dir != b || w.active != 2 {
-		t.Errorf("after moving three up: %s, front=%s at %d; want one,three,two with two in front at 2", got, filepath.Base(w.workspaces[w.active].sh.dir), w.active)
+	ids := []int{w.repositories[0].id, w.repositories[1].id, w.repositories[2].id}
+	w.moveRepository(ids[2], -1) // three up: one,three,two
+	if got := order(); got != "one,three,two" || w.repositories[w.active].sh.dir != b || w.active != 2 {
+		t.Errorf("after moving three up: %s, front=%s at %d; want one,three,two with two in front at 2", got, filepath.Base(w.repositories[w.active].sh.dir), w.active)
 	}
-	w.moveWorkspace(ids[1], 1)  // two down: it is the last already
-	w.moveWorkspace(ids[0], -1) // one up: it is the first already
+	w.moveRepository(ids[1], 1)  // two down: it is the last already
+	w.moveRepository(ids[0], -1) // one up: it is the first already
 	if got := order(); got != "one,three,two" {
 		t.Errorf("moving past an end changed the order: %s", got)
 	}
-	w.moveWorkspace(ids[1], -1) // two up: one,two,three
-	if got := order(); got != "one,two,three" || w.workspaces[w.active].sh.dir != b {
+	w.moveRepository(ids[1], -1) // two up: one,two,three
+	if got := order(); got != "one,two,three" || w.repositories[w.active].sh.dir != b {
 		t.Errorf("after moving two up: %s; want one,two,three with two in front", got)
 	}
-	w.moveWorkspace(999, 1) // a workspace that is gone: nothing
+	w.moveRepository(999, 1) // a repository that is gone: nothing
 	if got := order(); got != "one,two,three" {
-		t.Errorf("a missing workspace changed the order: %s", got)
+		t.Errorf("a missing repository changed the order: %s", got)
 	}
 	// The order is what the next launch restores.
 	w.saveState()
-	if got := w.settings.Window.Workspaces; len(got) != 3 || got[0].Root != a || got[1].Root != b || got[2].Root != c {
+	if got := w.settings.Window.Repositories; len(got) != 3 || got[0].Root != a || got[1].Root != b || got[2].Root != c {
 		t.Errorf("saved order = %+v", got)
 	}
 }
 
-func TestSteppingWorkspacesWraps(t *testing.T) {
+func TestSteppingRepositoriesWraps(t *testing.T) {
 	w, _ := newTestWindow(t)
 	openAll(t, w, gitFixture(t, "one"), gitFixture(t, "two"), gitFixture(t, "three"))
-	w.stepWorkspace(1)
+	w.stepRepository(1)
 	if w.active != 0 {
-		t.Errorf("next from the last workspace = %d, want 0", w.active)
+		t.Errorf("next from the last repository = %d, want 0", w.active)
 	}
-	w.stepWorkspace(-1)
+	w.stepRepository(-1)
 	if w.active != 2 {
-		t.Errorf("previous from the first workspace = %d, want 2", w.active)
+		t.Errorf("previous from the first repository = %d, want 2", w.active)
 	}
 	single, _ := newTestWindow(t)
 	openAll(t, single, gitFixture(t, "solo"))
-	single.stepWorkspace(1)
+	single.stepRepository(1)
 	if single.active != 0 {
-		t.Error("one workspace has nowhere to step")
+		t.Error("one repository has nowhere to step")
 	}
 }
 
-func TestWorkspacesAndRecentsPersistAndComeBack(t *testing.T) {
+func TestRepositoriesAndRecentsPersistAndComeBack(t *testing.T) {
 	a, b := gitFixture(t, "keep-a"), gitFixture(t, "keep-b")
 	gone := gitFixture(t, "will-vanish")
 	dir := t.TempDir()
@@ -266,7 +267,7 @@ func TestWorkspacesAndRecentsPersistAndComeBack(t *testing.T) {
 	w.OpenRepository(a, viewFiles, "")
 	w.OpenRepository(gone, "", "")
 	w.OpenRepository(b, viewCommits, "")
-	w.selectWorkspace(0)
+	w.selectRepository(0)
 	w.saveState()
 
 	if err := os.RemoveAll(gone); err != nil {
@@ -274,21 +275,47 @@ func TestWorkspacesAndRecentsPersistAndComeBack(t *testing.T) {
 	}
 	next := NewWindow(settings.NewFileStore(dir))
 	next.runner = w.runner
-	next.restoreWorkspaces()
+	next.restoreRepositories()
 	next.finishAttach()
-	if len(next.workspaces) != 2 {
-		t.Fatalf("restored %d workspaces, want 2 (the vanished repository is skipped)", len(next.workspaces))
+	if len(next.repositories) != 2 {
+		t.Fatalf("restored %d repositories, want 2 (the vanished repository is skipped)", len(next.repositories))
 	}
-	if next.workspaces[0].sh.dir != a || next.workspaces[0].sh.currentView() != viewFiles ||
-		next.workspaces[1].sh.dir != b || next.workspaces[1].sh.currentView() != viewCommits {
-		t.Errorf("restored workspaces = %s/%s and %s/%s", next.workspaces[0].sh.dir, next.workspaces[0].sh.currentView(), next.workspaces[1].sh.dir, next.workspaces[1].sh.currentView())
+	if next.repositories[0].sh.dir != a || next.repositories[0].sh.currentView() != viewFiles ||
+		next.repositories[1].sh.dir != b || next.repositories[1].sh.currentView() != viewCommits {
+		t.Errorf("restored repositories = %s/%s and %s/%s", next.repositories[0].sh.dir, next.repositories[0].sh.currentView(), next.repositories[1].sh.dir, next.repositories[1].sh.currentView())
 	}
 	if next.active != 0 {
-		t.Errorf("the front workspace was alpha; restored active=%d", next.active)
+		t.Errorf("the front repository was alpha; restored active=%d", next.active)
 	}
 	recent := next.settings.Window.Recent
 	if len(recent) != 3 || recent[0] != b || recent[1] != gone || recent[2] != a {
 		t.Errorf("recent = %v, want newest first: keep-b, will-vanish, keep-a", recent)
+	}
+}
+
+// An install from before the 2026-11-16 rename has its list under "workspaces":
+// the window restores it and the next save writes "repositories" only.
+func TestAnOlderSettingsFileWithTheWorkspacesKeyStillRestoresAndIsRewritten(t *testing.T) {
+	a, b := gitFixture(t, "old-a"), gitFixture(t, "old-b")
+	dir := t.TempDir()
+	store := settings.NewFileStore(dir)
+	old := `{"schema_version":1,"window":{"workspaces":[{"root":` + strconv.Quote(a) + `,"view":"files"},{"root":` + strconv.Quote(b) + `,"view":"commits"}],"active":1}}`
+	if err := os.WriteFile(store.Path(), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w := NewWindow(store)
+	w.restoreRepositories()
+	w.finishAttach()
+	if len(w.repositories) != 2 || w.repositories[0].sh.dir != a || w.repositories[1].sh.dir != b || w.active != 1 {
+		t.Fatalf("restored %d repositories, active %d", len(w.repositories), w.active)
+	}
+	w.saveState()
+	data, err := os.ReadFile(store.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), `"workspaces"`) || !strings.Contains(string(data), `"repositories"`) {
+		t.Fatalf("the save must write the repositories key only:\n%s", data)
 	}
 }
 
@@ -358,15 +385,15 @@ func TestLinksThatArriveBeforeTheWindowAreQueued(t *testing.T) {
 	w.OpenURL("solcogit://open?repo=" + a + "&view=commits")
 	w.OpenPath(b)
 	w.OpenURL("garbage")
-	if len(w.workspaces) != 0 {
+	if len(w.repositories) != 0 {
 		t.Fatal("nothing opens before the window is ready")
 	}
 	if len(w.pending) != 2 {
 		t.Fatalf("pending = %d, want 2 (the garbage link is dropped)", len(w.pending))
 	}
 	w.finishAttach()
-	if len(w.workspaces) != 2 || w.workspaces[0].sh.dir != a || w.workspaces[0].sh.currentView() != viewCommits || w.workspaces[1].sh.dir != b {
-		t.Errorf("after attach: %d tabs", len(w.workspaces))
+	if len(w.repositories) != 2 || w.repositories[0].sh.dir != a || w.repositories[0].sh.currentView() != viewCommits || w.repositories[1].sh.dir != b {
+		t.Errorf("after attach: %d tabs", len(w.repositories))
 	}
 	if w.active != 1 {
 		t.Errorf("the last link ends up in front, active=%d", w.active)
@@ -377,16 +404,16 @@ func TestLinksThatArriveBeforeTheWindowAreQueued(t *testing.T) {
 	// Once attached, a link opens at once.
 	c := gitFixture(t, "live-c")
 	w.OpenURL("solcogit://open?repo=" + c)
-	if len(w.workspaces) != 3 || w.workspaces[2].sh.dir != c {
-		t.Errorf("a link after attach opens immediately; workspaces=%d", len(w.workspaces))
+	if len(w.repositories) != 3 || w.repositories[2].sh.dir != c {
+		t.Errorf("a link after attach opens immediately; repositories=%d", len(w.repositories))
 	}
 }
 
-func TestWorkspaceLabelsTellSameNamedRepositoriesApart(t *testing.T) {
+func TestRepositoryLabelsTellSameNamedRepositoriesApart(t *testing.T) {
 	w, _ := newTestWindow(t)
 	first, second, other := gitFixture(t, "app"), gitFixture(t, "app"), gitFixture(t, "tool")
 	openAll(t, w, first, second, other)
-	labels := w.workspaceLabels()
+	labels := w.repositoryLabels()
 	if labels[2] != "tool" {
 		t.Errorf("a unique name stays bare: %q", labels[2])
 	}
@@ -426,7 +453,7 @@ func TestQuickMatchScoresNameBeforePath(t *testing.T) {
 }
 
 func TestQuickItemsOrderAndTypedPath(t *testing.T) {
-	open := []quickItem{{Name: "alpha", Path: "/w/alpha", Open: true, WorkspaceID: 1}, {Name: "my-beta", Path: "/w/my-beta", Open: true, WorkspaceID: 2}}
+	open := []quickItem{{Name: "alpha", Path: "/w/alpha", Open: true, RepositoryID: 1}, {Name: "my-beta", Path: "/w/my-beta", Open: true, RepositoryID: 2}}
 	recent := []quickItem{{Name: "beta-old", Path: "/w/beta-old"}, {Name: "gamma", Path: "/w/gamma"}}
 	names := func(items []quickItem) string {
 		var out []string
@@ -436,7 +463,7 @@ func TestQuickItemsOrderAndTypedPath(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 	if got := names(quickItems(open, recent, "")); got != "alpha,my-beta,beta-old,gamma" {
-		t.Errorf("empty query = %s: workspaces first, then recents, as they were", got)
+		t.Errorf("empty query = %s: repositories first, then recents, as they were", got)
 	}
 	// "beta": my-beta contains it, beta-old starts with it — each section is
 	// ordered by match, the sections stay in order.
@@ -452,7 +479,7 @@ func TestQuickItemsOrderAndTypedPath(t *testing.T) {
 	}
 }
 
-func TestQuickRowsListWorkspacesThenRecentsNotInTheList(t *testing.T) {
+func TestQuickRowsListRepositoriesThenRecentsNotInTheList(t *testing.T) {
 	a, b := gitFixture(t, "rows-a"), gitFixture(t, "rows-b")
 	w, _ := newTestWindow(t)
 	openAll(t, w, a)
@@ -462,14 +489,14 @@ func TestQuickRowsListWorkspacesThenRecentsNotInTheList(t *testing.T) {
 		t.Errorf("open rows = %+v", open)
 	}
 	if len(recent) != 1 || recent[0].Path != b || recent[0].Open {
-		t.Errorf("recent rows = %+v (a workspace is not listed twice)", recent)
+		t.Errorf("recent rows = %+v (a repository is not listed twice)", recent)
 	}
 	w.launch(recent[0])
-	if len(w.workspaces) != 2 || w.active != 1 {
-		t.Errorf("launching a recent opens it: workspaces=%d active=%d", len(w.workspaces), w.active)
+	if len(w.repositories) != 2 || w.active != 1 {
+		t.Errorf("launching a recent opens it: repositories=%d active=%d", len(w.repositories), w.active)
 	}
 	w.launch(open[0])
-	if w.active != 0 || len(w.workspaces) != 2 {
+	if w.active != 0 || len(w.repositories) != 2 {
 		t.Errorf("launching an open row switches to it: active=%d", w.active)
 	}
 }
@@ -554,7 +581,7 @@ func TestNormalizeSettingsClampsToWhatTheUIOffers(t *testing.T) {
 	}
 }
 
-// A workspace shows its branch chip from the first frame, before Git has answered.
+// A repository shows its branch chip from the first frame, before Git has answered.
 // The chip must not call a repository on "main" a detached head for that beat
 // (seen on a real window's first frame).
 func TestBranchChipDoesNotClaimADetachedHeadBeforeGitAnswers(t *testing.T) {
@@ -565,7 +592,7 @@ func TestBranchChipDoesNotClaimADetachedHeadBeforeGitAnswers(t *testing.T) {
 	if i < 0 {
 		t.Fatal("repository did not open")
 	}
-	sh := w.workspaces[i].sh
+	sh := w.repositories[i].sh
 	if sh.git.snapshot != nil {
 		t.Fatal("the first read already landed; the test would prove nothing")
 	}

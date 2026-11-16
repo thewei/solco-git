@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: git_workbench_actions.go 的 Actions 菜单（Stash Staged Changes / Stash Changes, Keep Staged）、git_operations.go 的 stashMode、真实临时仓库
- * [OUTPUT]: stash 变体的界面合同：只存已暂存的（未暂存的改动留在工作区）、全存但保留已暂存的；没有暂存时两项停用
+ * [OUTPUT]: stash 变体的界面合同：只存已暂存的（未暂存的改动留在仓库）、全存但保留已暂存的；没有暂存时两项停用
  * [POS]: 2026-11-14 LazyGit 对齐批次；内核合同在 solco-gitkit gitworkbench/stash_modes_test.go
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

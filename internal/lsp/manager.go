@@ -1,8 +1,8 @@
 package lsp
 
 /**
- * [INPUT]: 一个工作区根、各 Spec 的已装命令、界面交来的文档（路径、版本、文本）
- * [OUTPUT]: Manager——每种语言至多一个服务器进程（首次打开该语言的文件时才起，随工作区结束）；对账式同步（界面只说"这个文档现在是这样"，服务器端的 open/change/close 由对账发出，崩溃重启后重放）；Hover / Definition / Completion / Format / Rename / Can / FilesChanged；诊断换算成字节偏移后交给界面；Status / Close
+ * [INPUT]: 一个仓库根、各 Spec 的已装命令、界面交来的文档（路径、版本、文本）
+ * [OUTPUT]: Manager——每种语言至多一个服务器进程（首次打开该语言的文件时才起，随仓库结束）；对账式同步（界面只说"这个文档现在是这样"，服务器端的 open/change/close 由对账发出，崩溃重启后重放）；Hover / Definition / Completion / Format / Rename / Can / FilesChanged；诊断换算成字节偏移后交给界面；Status / Close
  * [POS]: 每分钟最多重启 3 次，再坏就保持关闭并留一句话给状态栏（2026-11-13 决定第 (4) 条）。日志只有操作名、语言、计数、耗时、错误类别——从不记路径、文本、诊断、请求
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,7 +25,7 @@ const (
 	StateMissing               // known, but not installed
 	StateStarting              // process launched, handshake not finished
 	StateRunning
-	StateOff // crashed too often; left off until the workspace is reopened
+	StateOff // crashed too often; left off until the repository is reopened
 )
 
 // Status is the server of one file, as the status line names it.
@@ -74,7 +74,7 @@ type slot struct {
 	saved  map[string]int
 }
 
-// Manager owns the language servers of one workspace.
+// Manager owns the language servers of one repository.
 type Manager struct {
 	root    string
 	hooks   Hooks
@@ -85,7 +85,7 @@ type Manager struct {
 	closed bool
 }
 
-// NewManager makes a manager for a workspace root. Nothing starts until a
+// NewManager makes a manager for a repository root. Nothing starts until a
 // document is opened. resolve finds a spec's installed command; nil means
 // the user's PATH (tests pass their own).
 func NewManager(root string, hooks Hooks, resolve func(Spec) []string) *Manager {

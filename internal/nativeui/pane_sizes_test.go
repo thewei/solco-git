@@ -49,7 +49,7 @@ func TestDraggedPaneSizeIsRememberedAndTakenByTheNextWindow(t *testing.T) {
 	next.uiApply = pump.post
 	sh2 := NewShell(next, root)
 	if !sh2.stagedPaneSized || int(sh2.stagedPaneHeight) != stored {
-		t.Errorf("a new workspace stands at the stored %d: sized %v height %v", stored, sh2.stagedPaneSized, sh2.stagedPaneHeight)
+		t.Errorf("a new repository stands at the stored %d: sized %v height %v", stored, sh2.stagedPaneSized, sh2.stagedPaneHeight)
 	}
 
 	// A double click on the line is the way back to the default, stored as 0.

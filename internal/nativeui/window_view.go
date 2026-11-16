@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 window.go 的工作区与状态、window_nav.go 的历史与 Back/Forward 一对、window_workspaces.go 的工作区下拉、frame.go 的侧栏/标题带工具/舞台、welcome.go、window_dialogs.go 与 quick_launch.go 的浮层、panel 动效常量
- * [OUTPUT]: 对外提供 Window.View（根视图：主题、快捷键、toast、每帧把前台位置记进历史、侧栏滑出 + 标题带 + 舞台，或没有工作区时的欢迎页）、sidebarSlide（侧栏的裁剪式宽度动画与拖拽调宽）、sidebarToggle（红绿灯旁的悬浮侧栏钮，与贴侧栏带右缘的 Back/Forward 一对，同 Solco；侧栏收起后一对落在侧栏钮旁）、titleBand（分支 + 工具；工作区下拉只在侧栏收起时才在这里，平时在侧栏页脚）、toggleSidebar（同时收起开着的工作区下拉）
- * [POS]: 窗口的单一帧入口：把当前工作区的工作台装进一个固定的外壳；侧栏宽度/折叠属于窗口（每个工作区共用），工作区只在帧开始时拿到镜像
+ * [INPUT]: 依赖 window.go 的仓库与状态、window_nav.go 的历史与 Back/Forward 一对、window_repositories.go 的仓库下拉、frame.go 的侧栏/标题带工具/舞台、welcome.go、window_dialogs.go 与 quick_launch.go 的浮层、panel 动效常量
+ * [OUTPUT]: 对外提供 Window.View（根视图：主题、快捷键、toast、每帧把前台位置记进历史、侧栏滑出 + 标题带 + 舞台，或没有仓库时的欢迎页）、sidebarSlide（侧栏的裁剪式宽度动画与拖拽调宽）、sidebarToggle（红绿灯旁的悬浮侧栏钮，与贴侧栏带右缘的 Back/Forward 一对，同 Solco；侧栏收起后一对落在侧栏钮旁）、titleBand（分支 + 工具；仓库下拉只在侧栏收起时才在这里，平时在侧栏页脚）、toggleSidebar（同时收起开着的仓库下拉）
+ * [POS]: 窗口的单一帧入口：把当前仓库的工作台装进一个固定的外壳；侧栏宽度/折叠属于窗口（每个仓库共用），仓库只在帧开始时拿到镜像
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,7 +71,7 @@ func slideWidth(host ui.Element, key any, closed bool, openWidth float32, draggi
 	return host.Animate(key, target, panelSlideDuration)
 }
 
-// View is the window's one frame: the active workspace's workbench inside the
+// View is the window's one frame: the active repository's workbench inside the
 // shared chrome, or the welcome page when no repository is open.
 func (w *Window) View(c *ui.Context) {
 	// Every popup menu of the window is drawn in-window, in the app's own
@@ -117,7 +117,7 @@ func (w *Window) View(c *ui.Context) {
 }
 
 // shortcuts are the keys the menu bar cannot carry: ⌘B, a toggle, so no menu
-// accelerator that could fire twice with it. Stepping workspaces is the View
+// accelerator that could fire twice with it. Stepping repositories is the View
 // menu's ⇧⌘] / ⇧⌘[ and the Window menu's ⌃⇥ / ⌃⇧⇥ (Control-Tab never reaches
 // a view, see shortcuts.go).
 func (w *Window) shortcuts(c *ui.Context) {
@@ -127,7 +127,7 @@ func (w *Window) shortcuts(c *ui.Context) {
 }
 
 // toasts flushes what background lanes queued: the window's own notice and
-// the front workspace's pending toast and status line.
+// the front repository's pending toast and status line.
 func (w *Window) toasts(c *ui.Context, sh *Shell) {
 	if w.toast != "" {
 		c.Toast(w.toast)
@@ -159,7 +159,7 @@ func (w *Window) toggleSidebar() {
 }
 
 // sidebarSlide mounts the full-height sidebar — its band beside the traffic
-// lights, then the workspace's column — inside the persistent slide host, sliding
+// lights, then the repository's column — inside the persistent slide host, sliding
 // out to the left as it hides. With a vibrancy window the column draws
 // nothing and the material shows through; without one it falls back to the
 // opaque sidebar token. The trailing edge is a drag handle that re-widths the
@@ -284,7 +284,7 @@ func (w *Window) sidebarSearchRefresh(c *ui.Context, k *gorexColors) {
 	}
 }
 
-// titleBand is the content column's top band: the workspace pull-down and the
+// titleBand is the content column's top band: the repository pull-down and the
 // branch chip on the left, the tools on the right. Its height is the window
 // controls' own, so every control sits on the traffic lights' line.
 func (w *Window) titleBand(c *ui.Context, sh *Shell) {
@@ -298,10 +298,10 @@ func (w *Window) titleBand(c *ui.Context, sh *Shell) {
 	right := max(bar.Right, 12)
 	ui.Row(c).Height(height).Padding(0, right, 0, left).Gap(8).DragWindow().AlignItems(ui.Center).Children(func() {
 		// The pull-down lives in the sidebar's foot; while the sidebar is shut
-		// it rides here so the workspace is never out of reach (Solco shows
+		// it rides here so the repository is never out of reach (Solco shows
 		// its search button the same way, only when the sidebar's row is away).
 		if w.sidebarCollapsed {
-			w.workspaceChip(c, k)
+			w.repositoryChip(c, k)
 		}
 		if sh.git != nil && sh.git.root != "" {
 			sh.branchChip(c)

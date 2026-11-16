@@ -1,8 +1,8 @@
 package nativeui
 
 /**
- * [INPUT]: gd_state.go（loadGdContents/gdReadFile）、真实临时仓库（提交/贮藏之后工作区又改了同一文件）、reviewAndWait
- * [OUTPUT]: 提交审阅的内容合同：未改动行读该提交两侧的 blob（提交、贮藏、改名），Compare to Local Changes 读提交对工作区，而不是 HEAD/工作区——否则文件尾部会冒出提交里没有的"幽灵上下文行"
+ * [INPUT]: gd_state.go（loadGdContents/gdReadFile）、真实临时仓库（提交/贮藏之后仓库又改了同一文件）、reviewAndWait
+ * [OUTPUT]: 提交审阅的内容合同：未改动行读该提交两侧的 blob（提交、贮藏、改名），Compare to Local Changes 读提交对仓库，而不是 HEAD/仓库——否则文件尾部会冒出提交里没有的"幽灵上下文行"
  * [POS]: 2026-11-08 实机发现的 Commits diff 尾部幽灵行的回归防线
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

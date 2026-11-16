@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: 依赖 Shell 的 Git 快照（gitSnapshot）与 Runner（Blame/ReadBlob）、right_panel_files.go 的树行与导航模型、files_native_preview.go 的预览状态、MyGo ui/editor 的 DiffBase
- * [OUTPUT]: 对外提供 filesGitState、filesMarks/filesChangeMarks（改动文件→状态标记与含改动的目录）、filesScopeTabs（Changed n | All）、renderChangedTree（只看改动的树）、filesMark/filesDirDot（树行右侧的 M/U 小块与目录圆点）、readDiffBase（工作区文件对 HEAD 的槽边改动条）、filesGitControls（Plain|Blame 与 History）、filesBlameBody（逐行 blame）、filesPreviewFoot（图例与语言·编码·行数）
+ * [OUTPUT]: 对外提供 filesGitState、filesMarks/filesChangeMarks（改动文件→状态标记与含改动的目录）、filesScopeTabs（Changed n | All）、renderChangedTree（只看改动的树）、filesMark/filesDirDot（树行右侧的 M/U 小块与目录圆点）、readDiffBase（仓库文件对 HEAD 的槽边改动条）、filesGitControls（Plain|Blame 与 History）、filesBlameBody（逐行 blame）、filesPreviewFoot（图例与语言·编码·行数）
  * [POS]: Solco Git 在 Files 视图上比 Solco 多出来的那一层：全部读自 git 快照与 git blame/cat-file，不写任何东西；标记随快照走，不另起文件监听
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

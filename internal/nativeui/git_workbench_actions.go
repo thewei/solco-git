@@ -11,7 +11,7 @@ import (
 // read-only and shows no mutation UI.
 func (s *Shell) gitHeaderToolsShown() bool {
 	return s.git != nil && !s.filesView &&
-		s.surface.current() == WorkspaceSurfaceDiff && !s.gdReviewingCommit() && s.gitSnapshot() != nil
+		s.surface.current() == RepositorySurfaceDiff && !s.gdReviewingCommit() && s.gitSnapshot() != nil
 }
 
 // gitHeaderTools is the Changes view's share of the title bar's trailing

@@ -67,7 +67,7 @@ func TestLogsNeverNameTheRepository(t *testing.T) {
 	w.OpenURL("solcogit://open?repo=%2Fsecretfolder%00&file=secretfile.txt") // refused: it carries a NUL
 
 	out := logs.String()
-	for _, want := range []string{"git op start", "git op done", "repository shown", "workspaces=1", "ignored unsupported deep link"} {
+	for _, want := range []string{"git op start", "git op done", "repository shown", "repositories=1", "ignored unsupported deep link"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("log lacks %q, so this test would prove nothing:\n%s", want, out)
 		}

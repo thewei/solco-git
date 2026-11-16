@@ -112,7 +112,7 @@ func TestFocusFetchTriesOncePerStalePeriod(t *testing.T) {
 	}
 }
 
-func TestFocusFetchLeavesABusyWorkspaceAlone(t *testing.T) {
+func TestFocusFetchLeavesABusyRepositoryAlone(t *testing.T) {
 	_, pump, sh, bare := pushShell(t)
 	otherPushes(t, bare, "six.txt")
 	ageFetch(t, sh, time.Hour)

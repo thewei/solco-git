@@ -3,7 +3,7 @@ package nativeui
 /**
  * [INPUT]: 依赖 Shell 的当前审阅提交（git.commitMeta）与 Runner（ListTree/ReadBlob）、sidebar_tree.go 的树行、files_git.go 的代码页脚、MyGo editor
  * [OUTPUT]: 对外提供 commitTreeState、commitScopeTabs（Changes | Tree）、commitTreeList（该提交下整棵树，目录按需列）、commitTreeFileView（选中文件在那一刻的只读代码页）
- * [POS]: Fork 的 File Tree：Commits 视图里，左栏可以从"这个提交改了什么"切到"这个提交那一刻的整棵树"，右栏相应从 Diff 换成只读的文件；全部读自 git ls-tree / cat-file，不写任何东西，不碰工作区
+ * [POS]: Fork 的 File Tree：Commits 视图里，左栏可以从"这个提交改了什么"切到"这个提交那一刻的整棵树"，右栏相应从 Diff 换成只读的文件；全部读自 git ls-tree / cat-file，不写任何东西，不碰仓库
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

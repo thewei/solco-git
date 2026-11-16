@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: quick_open.go、quick_launch.go、真实临时仓库、headless ui.Tester
- * [OUTPUT]: 快开的合同（2026-11-13 决定第 (3) 条）：Files 标签按子序列排名并在 ↵ 时打开所选文件，空输入列最近打开的，无命中就说无命中；Text 标签搜内容、↵ 落在命中行、不足两个字符不搜；右侧预览显示所选文件；切标签保留输入；没有工作区时 ⌘P 落在 Repos
+ * [OUTPUT]: 快开的合同（2026-11-13 决定第 (3) 条）：Files 标签按子序列排名并在 ↵ 时打开所选文件，空输入列最近打开的，无命中就说无命中；Text 标签搜内容、↵ 落在命中行、不足两个字符不搜；右侧预览显示所选文件；切标签保留输入；没有仓库时 ⌘P 落在 Repos
  * [POS]: 排名由 filesview.MatchFiles 负责，这里只钉"面板把它接对了"；变异检查：把 rows 倒序 / 去掉 ↵ 的打开 / 去掉预览的读取，对应测试必红
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -115,13 +115,13 @@ func TestQuickTextFindsTheLineAndReturnLandsOnIt(t *testing.T) {
 	}
 }
 
-func TestQuickTabsKeepTheQueryAndWithoutAWorkspaceTheFirstIsRepos(t *testing.T) {
+func TestQuickTabsKeepTheQueryAndWithoutARepositoryTheFirstIsRepos(t *testing.T) {
 	w, pump := newTestWindow(t)
 	tt := newTester(w, 1280, 800, false)
 	w.openQuickTab(quickTabFiles)
 	settle(tt, pump, 2)
 	if w.quick.tab != quickTabRepos {
-		t.Fatalf("with no workspace there is nothing to look into: tab=%d", w.quick.tab)
+		t.Fatalf("with no repository there is nothing to look into: tab=%d", w.quick.tab)
 	}
 
 	w2, pump2, _, tt2, _ := quickShell(t)

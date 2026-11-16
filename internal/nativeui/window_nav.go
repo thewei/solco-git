@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 window.go 的工作区清单（indexOfID/selectWorkspace/activeShell）、view.go 的 viewKind 与 Shell.showView/currentView（含提交草稿拦截）、gorex_style.go 的图标按钮、shortcuts.go 的 accelBack/accelForward、tooltip.go 的 tipped
- * [OUTPUT]: 对外提供 navLocation（一处可回到的位置：工作区 id + 视图）、navHistory（observe/step/forget 的纯历史栈，上限 navHistoryMax）、Window.observeNav（每帧把前台位置记进历史）、Window.navBack/navForward（按钮、⌘[ ⌘] 菜单项的唯一入口）、historyButtons（侧栏带右缘的 Back/Forward 一对，与 Solco 同位同形）
- * [POS]: 取代 Solco 的 Router 历史：Solco Git 没有页面栈，「页面」就是（工作区，视图）；视图内部选中了什么（哪条提交、哪个文件）留在工作区自己手里，回来时原样还在，所以历史不记它；历史只在本次运行里，不落盘
+ * [INPUT]: 依赖 window.go 的仓库清单（indexOfID/selectRepository/activeShell）、view.go 的 viewKind 与 Shell.showView/currentView（含提交草稿拦截）、gorex_style.go 的图标按钮、shortcuts.go 的 accelBack/accelForward、tooltip.go 的 tipped
+ * [OUTPUT]: 对外提供 navLocation（一处可回到的位置：仓库 id + 视图）、navHistory（observe/step/forget 的纯历史栈，上限 navHistoryMax）、Window.observeNav（每帧把前台位置记进历史）、Window.navBack/navForward（按钮、⌘[ ⌘] 菜单项的唯一入口）、historyButtons（侧栏带右缘的 Back/Forward 一对，与 Solco 同位同形）
+ * [POS]: 取代 Solco 的 Router 历史：Solco Git 没有页面栈，「页面」就是（仓库，视图）；视图内部选中了什么（哪条提交、哪个文件）留在仓库自己手里，回来时原样还在，所以历史不记它；历史只在本次运行里，不落盘
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,12 +12,12 @@ import "github.com/egoist/mygo/ui"
 // navHistoryMax bounds the stack: a session of view hopping, not a log.
 const navHistoryMax = 64
 
-// navLocation is a place Back and Forward can return to: a workspace and the
+// navLocation is a place Back and Forward can return to: a repository and the
 // view it shows. What a view shows inside (the picked commit, the open file)
-// stays with the workspace, so a return finds it as it was left.
+// stays with the repository, so a return finds it as it was left.
 type navLocation struct {
-	workspace int // the workspace's id, never reused
-	view      viewKind
+	repository int // the repository's id, never reused
+	view       viewKind
 }
 
 // navHistory is the Back / Forward stack: the locations the window has been
@@ -63,14 +63,14 @@ func (h *navHistory) peek(delta int) (navLocation, bool) {
 	return h.entries[i], true
 }
 
-// forget drops every location of a workspace that left the list, keeping the
+// forget drops every location of a repository that left the list, keeping the
 // cursor on the same place (or the nearest one before it) and folding the
 // neighbours that became the same place.
-func (h *navHistory) forget(workspace int) {
+func (h *navHistory) forget(repository int) {
 	kept := make([]navLocation, 0, len(h.entries))
 	at := -1
 	for i, e := range h.entries {
-		if e.workspace == workspace {
+		if e.repository == repository {
 			continue
 		}
 		if n := len(kept); n > 0 && kept[n-1] == e {
@@ -88,14 +88,14 @@ func (h *navHistory) forget(workspace int) {
 }
 
 // observeNav is the frame's one line of history keeping: wherever the user
-// went — a view tab, ⌘1–3, the pull-down, a link, a step — the front workspace
+// went — a view tab, ⌘1–3, the pull-down, a link, a step — the front repository
 // and its view are what the history records, so no navigation path has to
 // remember to.
 func (w *Window) observeNav(sh *Shell) {
-	if w.active < 0 || w.active >= len(w.workspaces) || sh == nil {
+	if w.active < 0 || w.active >= len(w.repositories) || sh == nil {
 		return
 	}
-	if w.nav.observe(navLocation{workspace: w.workspaces[w.active].id, view: sh.currentView()}) {
+	if w.nav.observe(navLocation{repository: w.repositories[w.active].id, view: sh.currentView()}) {
 		w.refreshMenu() // Back and Forward in the View menu follow the stack
 	}
 }
@@ -103,7 +103,7 @@ func (w *Window) observeNav(sh *Shell) {
 func (w *Window) navBack()    { w.navMove(-1) }
 func (w *Window) navForward() { w.navMove(1) }
 
-// navMove walks one step of the history: the workspace comes to the front
+// navMove walks one step of the history: the repository comes to the front
 // (read again on the way in, as choosing it from the pull-down does) and shows
 // the view it had. A Commit draft still open holds the window where it is, as
 // it holds every other navigation, and then the cursor stays too.
@@ -112,9 +112,9 @@ func (w *Window) navMove(delta int) {
 	if !ok {
 		return
 	}
-	i := w.indexOfID(target.workspace)
-	if i < 0 { // a workspace that left the list: drop its places and try again
-		w.nav.forget(target.workspace)
+	i := w.indexOfID(target.repository)
+	if i < 0 { // a repository that left the list: drop its places and try again
+		w.nav.forget(target.repository)
 		w.navMove(delta)
 		return
 	}
@@ -123,9 +123,9 @@ func (w *Window) navMove(delta int) {
 	}
 	w.nav.at += delta
 	if i != w.active {
-		w.selectWorkspace(i)
+		w.selectRepository(i)
 	}
-	if sh := w.workspaces[i].sh; sh.currentView() != target.view {
+	if sh := w.repositories[i].sh; sh.currentView() != target.view {
 		sh.showView(target.view)
 	}
 	w.refreshMenu()

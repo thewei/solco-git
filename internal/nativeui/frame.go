@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: 依赖 shell.go 的 Shell（一个仓库标签）、git_* 的快照/分支/同步动作、files 的树与搜索、window.go 的 Window（设置、标签）
- * [OUTPUT]: 对外提供一个标签的窗口外壳：viewTabs（Changes｜Commits｜Files 三行，直接铺在侧栏材质上：一行一个图形加名称，选中的是整行铺满的侧栏选中色，其余悬停时才有悬停色；Changes 的计数贴行尾，行下一条细线；仍是名为 View 的单选组，提示里有 ⌘1/⌘2/⌘3）、sidebarTools / sidebarSearchField（搜索与刷新的目标；搜索打开时侧栏顶上才有输入框）、sidebarColumn（侧栏正文）、sidebarFoot（工作区芯片 + Settings，同 Solco 页脚）、titleTools（标题带右侧：文件栏开关/Split·Unified、Fetch/Pull/Push、Actions）、branchChip + branchSwitcherPanel（分支下拉）、stage（中央：Changes/Commits 评审面或 Files 页）、fetchTip/fetchedAgo/checkFetchedAt（Fetch 钮提示里的"上次抓取"，原来页脚那句 Fetched … ago 搬到这里）
+ * [OUTPUT]: 对外提供一个标签的窗口外壳：viewTabs（Changes｜Commits｜Files 三行，直接铺在侧栏材质上：一行一个图形加名称，选中的是整行铺满的侧栏选中色，其余悬停时才有悬停色；Changes 的计数贴行尾，行下一条细线；仍是名为 View 的单选组，提示里有 ⌘1/⌘2/⌘3）、sidebarTools / sidebarSearchField（搜索与刷新的目标；搜索打开时侧栏顶上才有输入框）、sidebarColumn（侧栏正文）、sidebarFoot（仓库芯片 + Settings，同 Solco 页脚）、titleTools（标题带右侧：文件栏开关/Split·Unified、Fetch/Pull/Push、Actions）、branchChip + branchSwitcherPanel（分支下拉）、stage（中央：Changes/Commits 评审面或 Files 页）、fetchTip/fetchedAgo/checkFetchedAt（Fetch 钮提示里的"上次抓取"，原来页脚那句 Fetched … ago 搬到这里）
  * [POS]: Solco Git 的版面落点：把复制来的 Git 评审面与 Files 页装进设计稿的三栏（侧栏｜标题带｜舞台）；侧栏顶是三个视图，不再有 Solco 那样的 Terminal/Sessions/Hosts 标签
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -17,7 +17,7 @@ import (
 	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
-// frameSync is the front workspace's per-frame prelude: the repository root is read
+// frameSync is the front repository's per-frame prelude: the repository root is read
 // once, and the footer's "Fetched …" is re-checked now and then.
 func (s *Shell) frameSync() {
 	s.syncGitContext()
@@ -110,7 +110,7 @@ func (s *Shell) sidebarTools() (search *headerSearch, refreshLabel string, refre
 
 // sidebarSearchField is the sidebar's head: nothing until the search in the
 // band is opened, then its field with the rule under it. The repository's name
-// is not repeated here — the foot's workspace chip says it (2026-11-14).
+// is not repeated here — the foot's repository chip says it (2026-11-14).
 func (s *Shell) sidebarSearchField(c *ui.Context) {
 	search, _, _ := s.sidebarTools()
 	if !*search.Open {
@@ -143,7 +143,7 @@ func (s *Shell) sidebarColumn(c *ui.Context) {
 }
 
 // sidebarFoot is the sidebar's bottom bar, laid out as Solco's is: the
-// workspace chip filling the row (its pull-down opens upward) and the Settings
+// repository chip filling the row (its pull-down opens upward) and the Settings
 // button.
 func (s *Shell) sidebarFoot(c *ui.Context) {
 	t := c.Theme()
@@ -151,7 +151,7 @@ func (s *Shell) sidebarFoot(c *ui.Context) {
 	ui.Row(c).FillWidth().Height(42).Shrink(0).Padding(0, sidebarGutter).Gap(6).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(s.tokens(t.Dark).BorderSubtle).Children(func() {
 		if s.w != nil {
-			s.w.workspaceSwitcher(c, k)
+			s.w.repositorySwitcher(c, k)
 		} else {
 			ui.Spacer(c)
 		}
@@ -165,7 +165,7 @@ func (s *Shell) sidebarFoot(c *ui.Context) {
 
 // fetchTip is the Fetch button's tooltip: what it does, and — where it can
 // say — when the remotes were last fetched (the line the sidebar's foot wore
-// before the workspace chip took its place).
+// before the repository chip took its place).
 func (s *Shell) fetchTip() string {
 	tip := "Fetch from the remote"
 	if label, can := s.fetchedLabel(); can {
@@ -387,7 +387,7 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	}
 }
 
-// titleTools is the right of the title band for a workspace: the Changes
+// titleTools is the right of the title band for a repository: the Changes
 // view's file-list toggle and Split/Unified switch, Fetch/Pull/Push, and the
 // Actions menu (Git actions on Changes and Commits, path actions on Files).
 func (s *Shell) titleTools(c *ui.Context) {

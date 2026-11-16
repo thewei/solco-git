@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: quick_launch.go 的浮层与 quickLaunch 状态、files_search.go 的文件索引（filesSearchEnsureIndex）、filesview.MatchFiles / SearchContent、editor.State
- * [OUTPUT]: 快开的 Files 与 Text 两个标签（2026-11-13 决定第 (3) 条，E2）：⌘P（Files：当前工作区的文件名，子序列匹配，空输入列最近打开的）、⇧⌘F（Text：内容搜索，停顿后才起进程）；↑↓ 选、↵ 打开（Text 落在命中行）、⌘↵ 在 Files 树里定位但不打开（切到 Files、展开、行标成选中并滚到位，右侧已打开的文件不动）、⌥↵ 在 Finder 里显示、右侧只读预览（Files 看开头，Text 落在命中行）；Repos 标签就是原 Quick Launch（⇧⌘O）
+ * [OUTPUT]: 快开的 Files 与 Text 两个标签（2026-11-13 决定第 (3) 条，E2）：⌘P（Files：当前仓库的文件名，子序列匹配，空输入列最近打开的）、⇧⌘F（Text：内容搜索，停顿后才起进程）；↑↓ 选、↵ 打开（Text 落在命中行）、⌘↵ 在 Files 树里定位但不打开（切到 Files、展开、行标成选中并滚到位，右侧已打开的文件不动）、⌥↵ 在 Finder 里显示、右侧只读预览（Files 看开头，Text 落在命中行）；Repos 标签就是原 Quick Launch（⇧⌘O）
  * [POS]: 不需要 fzf：匹配是 filesview 的 Go 实现；索引与侧栏搜索共用同一份（刷新 / 文件操作后一并失效）；预览读文件的前 256 KiB，不是 Files 视图的那一个编辑器
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -43,7 +43,7 @@ type quickOpenRow struct {
 }
 
 // quickOpenState is the Files / Text tabs' results and preview. The rows
-// belong to the workspace in front when the key was made.
+// belong to the repository in front when the key was made.
 type quickOpenState struct {
 	key     string
 	rows    []quickOpenRow
@@ -64,7 +64,7 @@ type quickOpenState struct {
 // openQuickTab shows the palette on a tab with an empty query.
 func (w *Window) openQuickTab(tab int) {
 	if tab != quickTabRepos && w.activeShell() == nil {
-		tab = quickTabRepos // no workspace to look into
+		tab = quickTabRepos // no repository to look into
 	}
 	if w.quick.qo != nil && w.quick.qo.cancel != nil {
 		w.quick.qo.cancel()

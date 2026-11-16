@@ -93,7 +93,7 @@ func TestThePollRereadsReferencesOnItsOwnBeat(t *testing.T) {
 
 // A running Git operation owns the references: neither beat nor focus starts
 // a competing read over it.
-func TestTheBeatLeavesABusyWorkspaceAlone(t *testing.T) {
+func TestTheBeatLeavesABusyRepositoryAlone(t *testing.T) {
 	root := gitFixture(t, "busy")
 	w, pump := newTestWindow(t)
 	sh := openAndLoad(t, w, pump, root)

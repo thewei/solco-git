@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 settings.Store（偏好与窗口可恢复状态）、gitworkbench.Runner（只用来把目录解析成仓库根）、MyGo 窗口句柄、shell.go 的 Shell（一个仓库工作区的工作台）
- * [OUTPUT]: 对外提供 Window（一个窗口 = 一份工作区清单 + 当前工作区：打开/去重/切换并刷新/排序/移除确认/恢复）、NewWindow、AttachWindow、OpenRepository/OpenURL（外部入口：打开即加入清单）、addWorkspacePath（设置里「添加工作区」：只加入，不抢走当前）、偏好写入 updateSettings、themeSourceFor / syncThemeSource（Theme 偏好 → 框架的 theme source：窗口侧栏材质、菜单与 WebView 页跟着变，而不只是每帧挑的颜色）、Close
- * [POS]: Solco Git 的最外层状态机：工作区 = 用户留在标题带下拉里的一个仓库（Solco Git 自己的清单，与 Herdr 的 workspace 无关）；同一个仓库根只有一个工作区（再打开就切过去）；移除有草稿或正在跑操作的工作区先确认；清单、当前工作区与每个工作区的视图写进偏好，重开时恢复（不恢复提交信息草稿）；没有 Pane/终端/Herdr
+ * [INPUT]: 依赖 settings.Store（偏好与窗口可恢复状态）、gitworkbench.Runner（只用来把目录解析成仓库根）、MyGo 窗口句柄、shell.go 的 Shell（一个仓库仓库的工作台）
+ * [OUTPUT]: 对外提供 Window（一个窗口 = 一份仓库清单 + 当前仓库：打开/去重/切换并刷新/排序/移除确认/恢复）、NewWindow、AttachWindow、OpenRepository/OpenURL（外部入口：打开即加入清单）、addRepositoryPath（设置里「添加仓库」：只加入，不抢走当前）、偏好写入 updateSettings、themeSourceFor / syncThemeSource（Theme 偏好 → 框架的 theme source：窗口侧栏材质、菜单与 WebView 页跟着变，而不只是每帧挑的颜色）、Close
+ * [POS]: Solco Git 的最外层状态机：清单条目 = 用户留在标题带下拉里的一个仓库（Solco Git 自己的清单，与 Herdr 的 workspace 无关）；同一个仓库根只有一个仓库（再打开就切过去）；移除有草稿或正在跑操作的仓库先确认；清单、当前仓库与每个仓库的视图写进偏好，重开时恢复（不恢复提交信息草稿）；没有 Pane/终端/Herdr
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,26 +25,26 @@ import (
 )
 
 const (
-	// maxWorkspaces bounds the list: a workspace is a watcher-less, timer-light
+	// maxRepositories bounds the list: a repository is a watcher-less, timer-light
 	// Shell, and only the ones that were shown hold a Git snapshot and a Files
 	// cache.
-	maxWorkspaces = 100
-	// pollEvery is how often the front workspace asks its snapshot cache whether a
+	maxRepositories = 100
+	// pollEvery is how often the front repository asks its snapshot cache whether a
 	// background refresh is due (the cache itself decides: 30 s).
 	pollEvery = 4 * time.Second
 )
 
-// workspace is one entry of the title band's pull-down: a repository's whole
+// repository is one entry of the title band's pull-down: a repository's whole
 // workbench under an id that is never reused, so a click, a key or a pending
 // confirm can name it safely. The list is Solco Git's own — nothing to do with
 // Herdr's workspaces, which this app has none of.
-type workspace struct {
+type repository struct {
 	id int
 	sh *Shell
 }
 
-// Window is the one Solco Git window: the workspace in front over the shared
-// chrome (sidebar frame, title band with its workspace pull-down, settings,
+// Window is the one Solco Git window: the repository in front over the shared
+// chrome (sidebar frame, title band with its repository pull-down, settings,
 // Quick Launch).
 type Window struct {
 	win    *mygo.Window
@@ -57,25 +57,25 @@ type Window struct {
 	setMu    sync.Mutex // serializes read-modify-write of the preferences
 	settings settings.Settings
 
-	workspaces []*workspace
-	active     int // index into workspaces; -1 on the welcome page
-	nextID     int
+	repositories []*repository
+	active       int // index into repositories; -1 on the welcome page
+	nextID       int
 
 	// The sidebar is window chrome: its width and fold are shared by every
-	// workspace (each Shell is handed them at the start of its frame and hands
+	// repository (each Shell is handed them at the start of its frame and hands
 	// them back at the end).
 	sidebarW         float32
 	sidebarCollapsed bool
 	sidebarSlideW    float32
 	sidebarWDragging bool
 
-	picker workspacePicker
+	picker repositoryPicker
 
-	// nav is the Back / Forward stack: (workspace, view) places, this run only.
+	// nav is the Back / Forward stack: (repository, view) places, this run only.
 	nav navHistory
 
 	settingsOpen bool
-	// removeAsk is the id of the workspace whose removal awaits confirmation.
+	// removeAsk is the id of the repository whose removal awaits confirmation.
 	removeAsk int
 	quick     quickLaunch
 	// quitAsk is set while a quit waits on unsaved edits (files_edit.go); the
@@ -90,7 +90,7 @@ type Window struct {
 	recentBranch map[string]string
 	recentAsked  map[string]bool
 
-	// uiApply is a test seam: when set, every workspace's background results are
+	// uiApply is a test seam: when set, every repository's background results are
 	// handed to it instead of the window's update lane (see Shell.uiApplyOverride).
 	uiApply func(fn func())
 
@@ -117,7 +117,7 @@ type Window struct {
 }
 
 // NewWindow reads the preferences and makes an empty window; AttachWindow
-// restores its workspaces once the native window exists.
+// restores its repositories once the native window exists.
 func NewWindow(store settings.Store) *Window {
 	w := &Window{
 		store:    store,
@@ -142,8 +142,8 @@ func NewWindow(store settings.Store) *Window {
 // normalizeSettings clamps a loaded or edited document to what the UI offers.
 func normalizeSettings(cfg settings.Settings) settings.Settings {
 	cfg.Window.Migrate()
-	if len(cfg.Window.Workspaces) > maxWorkspaces {
-		cfg.Window.Workspaces = cfg.Window.Workspaces[:maxWorkspaces]
+	if len(cfg.Window.Repositories) > maxRepositories {
+		cfg.Window.Repositories = cfg.Window.Repositories[:maxRepositories]
 	}
 	p := &cfg.Window.Panes
 	for _, v := range []*int{&p.StagedHeight, &p.HistoryHeight, &p.FileNavWidth, &p.TerminalHeight} {
@@ -180,8 +180,8 @@ func (w *Window) WindowStateKey() string {
 	return "main"
 }
 
-// AttachWindow binds the native window, restores the workspaces of the last
-// run and starts the front workspace's refresh poll.
+// AttachWindow binds the native window, restores the repositories of the last
+// run and starts the front repository's refresh poll.
 func (w *Window) AttachWindow(win *mygo.Window) {
 	w.win = win
 	w.syncThemeSource()
@@ -190,13 +190,13 @@ func (w *Window) AttachWindow(win *mygo.Window) {
 		w.onUI(func() { w.dropFolders(paths) })
 	})
 	win.OnFocus(w.onWindowFocus)
-	w.restoreWorkspaces()
+	w.restoreRepositories()
 	w.finishAttach()
 	w.startPoll()
 	w.refreshMenu()
 }
 
-// SaveState writes the workspace list (and window preferences) now; the close
+// SaveState writes the repository list (and window preferences) now; the close
 // button calls it, since closing only hides the window.
 func (w *Window) SaveState() { w.saveState() }
 
@@ -208,13 +208,13 @@ func (w *Window) SetRaise(raise func()) { w.raise = raise }
 // changes, so it asks for a fresh item each time.
 func (w *Window) SetUpdateItem(newItem func() *mygo.MenuItem) { w.updateItem = newItem }
 
-// Close stops the poll and every workspace; call once at quit.
+// Close stops the poll and every repository; call once at quit.
 func (w *Window) Close() {
 	if w.pollStop != nil {
 		close(w.pollStop)
 		w.pollStop = nil
 	}
-	for _, ws := range w.workspaces {
+	for _, ws := range w.repositories {
 		ws.sh.Close()
 	}
 }
@@ -236,16 +236,16 @@ func (w *Window) notice(text string) {
 	}
 }
 
-// activeShell is the front workspace's workbench; nil on the welcome page.
+// activeShell is the front repository's workbench; nil on the welcome page.
 func (w *Window) activeShell() *Shell {
-	if w.active < 0 || w.active >= len(w.workspaces) {
+	if w.active < 0 || w.active >= len(w.repositories) {
 		return nil
 	}
-	return w.workspaces[w.active].sh
+	return w.repositories[w.active].sh
 }
 
 // onWindowFocus runs when the window gains focus (a click, ⌘-Tab, the Dock):
-// the front workspace reads again, so what was done in a terminal meanwhile
+// the front repository reads again, so what was done in a terminal meanwhile
 // shows without ⌘R. It may arrive on a native thread: the work goes through
 // the window's update lane.
 func (w *Window) onWindowFocus() {
@@ -256,7 +256,7 @@ func (w *Window) onWindowFocus() {
 	})
 }
 
-// startPoll asks the front workspace, every few seconds, whether its Git snapshot
+// startPoll asks the front repository, every few seconds, whether its Git snapshot
 // is due for a background refresh. The cache decides (30 s); an idle window
 // costs one cheap check.
 func (w *Window) startPoll() {
@@ -286,11 +286,11 @@ func (w *Window) startPoll() {
 	}()
 }
 
-// ---- workspaces ------------------------------------------------------------
+// ---- repositories ------------------------------------------------------------
 
-// indexOfRoot finds the workspace that already shows a repository root.
+// indexOfRoot finds the entry that already shows a repository root.
 func (w *Window) indexOfRoot(root string) int {
-	for i, ws := range w.workspaces {
+	for i, ws := range w.repositories {
 		if ws.sh.dir == root {
 			return i
 		}
@@ -298,9 +298,9 @@ func (w *Window) indexOfRoot(root string) int {
 	return -1
 }
 
-// indexOfID finds a workspace by its id; -1 when it is gone.
+// indexOfID finds a repository by its id; -1 when it is gone.
 func (w *Window) indexOfID(id int) int {
-	for i, ws := range w.workspaces {
+	for i, ws := range w.repositories {
 		if ws.id == id {
 			return i
 		}
@@ -308,10 +308,10 @@ func (w *Window) indexOfID(id int) int {
 	return -1
 }
 
-// addWorkspace adds a workspace on an already resolved root. show brings it to
+// addRepository adds a repository on an already resolved root. show brings it to
 // the front; without it the front stays where it is (unless nothing was in
 // front, which is the welcome page).
-func (w *Window) addWorkspace(root string, view viewKind, show bool) *workspace {
+func (w *Window) addRepository(root string, view viewKind, show bool) *repository {
 	if view == "" {
 		view = viewChanges
 	}
@@ -319,28 +319,28 @@ func (w *Window) addWorkspace(root string, view viewKind, show bool) *workspace 
 	// The root is known (it was just resolved), so the first frame goes
 	// straight to reading it.
 	sh.git.rootOf[root] = root
-	ws := &workspace{id: w.nextID, sh: sh}
+	ws := &repository{id: w.nextID, sh: sh}
 	w.nextID++
-	w.workspaces = append(w.workspaces, ws)
+	w.repositories = append(w.repositories, ws)
 	if show || w.active < 0 {
-		w.active = len(w.workspaces) - 1
+		w.active = len(w.repositories) - 1
 	}
 	sh.setView(view)
 	return ws
 }
 
-// selectWorkspace brings workspace i to the front. One that was shown before
+// selectRepository brings repository i to the front. One that was shown before
 // is read again on the way in — choosing it from the pull-down is the refresh
 // the title band promises; a first visit reads it anyway.
-func (w *Window) selectWorkspace(i int) {
-	if i < 0 || i >= len(w.workspaces) || i == w.active {
+func (w *Window) selectRepository(i int) {
+	if i < 0 || i >= len(w.repositories) || i == w.active {
 		return
 	}
 	if from := w.activeShell(); from != nil && from.holdCommitNavigation() {
 		return
 	}
 	w.active = i
-	sh := w.workspaces[i].sh
+	sh := w.repositories[i].sh
 	seen := sh.git != nil && sh.git.root != ""
 	sh.arrive()
 	if seen {
@@ -350,91 +350,91 @@ func (w *Window) selectWorkspace(i int) {
 	w.saveState()
 }
 
-// chooseWorkspace is a pick in the pull-down: another workspace comes to the
+// chooseRepository is a pick in the pull-down: another repository comes to the
 // front, and the one already in front is simply read again.
-func (w *Window) chooseWorkspace(id int) {
+func (w *Window) chooseRepository(id int) {
 	i := w.indexOfID(id)
 	switch {
 	case i < 0:
 	case i == w.active:
-		w.workspaces[i].sh.refreshCurrent()
+		w.repositories[i].sh.refreshCurrent()
 	default:
-		w.selectWorkspace(i)
+		w.selectRepository(i)
 	}
 }
 
-// stepWorkspace moves the front workspace by delta, wrapping.
-func (w *Window) stepWorkspace(delta int) {
-	if len(w.workspaces) < 2 {
+// stepRepository moves the front repository by delta, wrapping.
+func (w *Window) stepRepository(delta int) {
+	if len(w.repositories) < 2 {
 		return
 	}
-	w.selectWorkspace((w.active + delta + len(w.workspaces)) % len(w.workspaces))
+	w.selectRepository((w.active + delta + len(w.repositories)) % len(w.repositories))
 }
 
-// moveWorkspace shifts workspace id up (-1) or down (+1) the list: the order
-// the pull-down shows. The front workspace stays in front.
-func (w *Window) moveWorkspace(id, delta int) {
-	w.dropWorkspace(id, w.indexOfID(id)+delta)
+// moveRepository shifts repository id up (-1) or down (+1) the list: the order
+// the pull-down shows. The front repository stays in front.
+func (w *Window) moveRepository(id, delta int) {
+	w.dropRepository(id, w.indexOfID(id)+delta)
 }
 
-// dropWorkspace takes workspace id out of its place and puts it at index to
+// dropRepository takes repository id out of its place and puts it at index to
 // (the slot the row it was dropped on had), the others closing up around it.
-// The front workspace stays in front.
-func (w *Window) dropWorkspace(id, to int) {
+// The front repository stays in front.
+func (w *Window) dropRepository(id, to int) {
 	from := w.indexOfID(id)
-	if from < 0 || to < 0 || to >= len(w.workspaces) || from == to {
+	if from < 0 || to < 0 || to >= len(w.repositories) || from == to {
 		return
 	}
-	front := w.workspaces[w.active]
-	ws := w.workspaces[from]
+	front := w.repositories[w.active]
+	ws := w.repositories[from]
 	// A new slice, not an edit in place: a view that is still ranging over the
-	// old list this frame must not see a workspace twice.
-	order := slices.Delete(slices.Clone(w.workspaces), from, from+1)
-	w.workspaces = slices.Insert(order, to, ws)
+	// old list this frame must not see a repository twice.
+	order := slices.Delete(slices.Clone(w.repositories), from, from+1)
+	w.repositories = slices.Insert(order, to, ws)
 	w.active = w.indexOfID(front.id)
 	w.saveState()
 }
 
-// workspaceNeedsConfirm reports a workspace whose removal would lose
+// repositoryNeedsConfirm reports a repository whose removal would lose
 // something: a commit message being written, or a Git operation still running.
-func (w *Window) workspaceNeedsConfirm(ws *workspace) bool {
+func (w *Window) repositoryNeedsConfirm(ws *repository) bool {
 	sh := ws.sh
 	return sh.commitDraftPresent() || sh.gitBusy() || sh.fileDirty()
 }
 
-// requestRemoveWorkspace removes workspace i, asking first when it holds a
+// requestRemoveRepository removes repository i, asking first when it holds a
 // draft or a running operation.
-func (w *Window) requestRemoveWorkspace(i int) {
-	if i < 0 || i >= len(w.workspaces) {
+func (w *Window) requestRemoveRepository(i int) {
+	if i < 0 || i >= len(w.repositories) {
 		return
 	}
-	sh := w.workspaces[i].sh
+	sh := w.repositories[i].sh
 	sh.term.askBusy = sh.termBusy() // asked once, here, not per frame
-	if w.workspaceNeedsConfirm(w.workspaces[i]) || sh.term.askBusy {
-		w.removeAsk = w.workspaces[i].id
+	if w.repositoryNeedsConfirm(w.repositories[i]) || sh.term.askBusy {
+		w.removeAsk = w.repositories[i].id
 		return
 	}
-	w.removeWorkspace(i)
+	w.removeRepository(i)
 }
 
-// removeWorkspace takes workspace i out of the list — only the list: the
+// removeRepository takes repository i out of the list — only the list: the
 // repository on disk is untouched, and it stays in Recent. The last one
 // leaves the welcome page, not a closed window.
-func (w *Window) removeWorkspace(i int) {
-	if i < 0 || i >= len(w.workspaces) {
+func (w *Window) removeRepository(i int) {
+	if i < 0 || i >= len(w.repositories) {
 		return
 	}
-	gone := w.workspaces[i]
-	w.workspaces = append(w.workspaces[:i], w.workspaces[i+1:]...)
-	w.nav.forget(gone.id) // Back and Forward never lead to a workspace that left
+	gone := w.repositories[i]
+	w.repositories = append(w.repositories[:i], w.repositories[i+1:]...)
+	w.nav.forget(gone.id) // Back and Forward never lead to a repository that left
 	switch {
-	case len(w.workspaces) == 0:
+	case len(w.repositories) == 0:
 		w.active = -1
 	case i < w.active:
 		w.active--
 	case i == w.active:
-		w.active = min(i, len(w.workspaces)-1)
-		w.workspaces[w.active].sh.arrive()
+		w.active = min(i, len(w.repositories)-1)
+		w.repositories[w.active].sh.arrive()
 	}
 	gone.sh.Close()
 	w.syncTitle()
@@ -457,7 +457,7 @@ func (w *Window) syncTitle() {
 // ---- opening ---------------------------------------------------------------
 
 // OpenRepository opens a directory — the repository root or anything inside
-// it — as a workspace: a repository not in the list yet is added to it, and
+// it — as a repository: one not in the list yet is added to it, and
 // either way it comes to the front. view and file are optional
 // (Changes/Commits/Files; a path inside the repository). Every way in — ⌘O,
 // Quick Launch, a drop, a solcogit:// link — comes through here.
@@ -465,9 +465,9 @@ func (w *Window) OpenRepository(path string, view viewKind, file string) {
 	w.openPath(path, view, file, true)
 }
 
-// addWorkspacePath is Settings → Workspaces → Add Workspace…: the repository
+// addRepositoryPath is Settings → Repositories → Add Repository…: the repository
 // joins the list without taking the front, unless there is none yet.
-func (w *Window) addWorkspacePath(path string) { w.openPath(path, "", "", false) }
+func (w *Window) addRepositoryPath(path string) { w.openPath(path, "", "", false) }
 
 func (w *Window) openPath(path string, view viewKind, file string, show bool) {
 	path = expandHome(path)
@@ -504,19 +504,19 @@ func (w *Window) openRepository(path string, view viewKind, file string) {
 	w.OpenRepository(path, view, file)
 }
 
-// addResolved is addWorkspacePath's UI-lane half: a new repository is
+// addResolved is addRepositoryPath's UI-lane half: a new repository is
 // appended and remembered; one already listed says so rather than doing
 // nothing.
 func (w *Window) addResolved(root string) {
 	if i := w.indexOfRoot(root); i >= 0 {
-		w.notice("“" + filepath.Base(root) + "” is already a workspace")
+		w.notice("“" + filepath.Base(root) + "” is already open")
 		return
 	}
-	if len(w.workspaces) >= maxWorkspaces {
-		w.notice("Remove a workspace before adding another")
+	if len(w.repositories) >= maxRepositories {
+		w.notice("Remove a repository before adding another")
 		return
 	}
-	ws := w.addWorkspace(root, "", false)
+	ws := w.addRepository(root, "", false)
 	if w.activeShell() == ws.sh {
 		ws.sh.arrive() // the list was empty: the new one is in front
 		w.syncTitle()
@@ -524,7 +524,7 @@ func (w *Window) addResolved(root string) {
 	w.noteRecent(root)
 	w.saveState()
 	w.refreshMenu()
-	slog.Info("workspace added", "workspaces", len(w.workspaces))
+	slog.Info("repository added", "repositories", len(w.repositories))
 }
 
 // openResolved is OpenRepository's UI-lane half.
@@ -532,13 +532,13 @@ func (w *Window) openResolved(root string, view viewKind, file string) {
 	reused := false
 	if i := w.indexOfRoot(root); i >= 0 {
 		reused = true
-		w.selectWorkspace(i)
+		w.selectRepository(i)
 	} else {
-		if len(w.workspaces) >= maxWorkspaces {
-			w.notice("Remove a workspace before opening another repository")
+		if len(w.repositories) >= maxRepositories {
+			w.notice("Remove a repository before opening another repository")
 			return
 		}
-		w.addWorkspace(root, view, true)
+		w.addRepository(root, view, true)
 	}
 	sh := w.activeShell()
 	if sh == nil {
@@ -558,24 +558,24 @@ func (w *Window) openResolved(root string, view viewKind, file string) {
 	w.noteRecent(root)
 	w.syncTitle()
 	w.saveState()
-	slog.Info("repository shown", "workspaces", len(w.workspaces), "reused", reused, "view", string(view))
+	slog.Info("repository shown", "repositories", len(w.repositories), "reused", reused, "view", string(view))
 	if w.raise != nil {
 		w.raise()
 	}
 }
 
-// chooseRepository is ⌘O: the system folder picker, then OpenRepository.
-func (w *Window) chooseRepository() {
+// pickRepositoryFolder is ⌘O: the system folder picker, then OpenRepository.
+func (w *Window) pickRepositoryFolder() {
 	w.pickFolders("Open Repository", "Choose a Git repository, or any folder inside one.", false, func(path string) {
 		w.OpenRepository(path, "", "")
 	})
 }
 
-// chooseWorkspacesToAdd is Settings → Workspaces → Add Workspace…: the same
+// chooseRepositoriesToAdd is Settings → Repositories → Add Repository…: the same
 // picker, several folders at once, each joining the list without taking the
 // front.
-func (w *Window) chooseWorkspacesToAdd() {
-	w.pickFolders("Add Workspace", "Choose Git repositories, or folders inside them.", true, w.addWorkspacePath)
+func (w *Window) chooseRepositoriesToAdd() {
+	w.pickFolders("Add Repository", "Choose Git repositories, or folders inside them.", true, w.addRepositoryPath)
 }
 
 func (w *Window) pickFolders(title, message string, multiple bool, each func(path string)) {
@@ -631,45 +631,45 @@ func (w *Window) noteRecent(root string) {
 
 // ---- persistence -----------------------------------------------------------
 
-// restoreWorkspaces reopens the workspaces of the last run (repositories that
-// are still directories), with each one's view and the front workspace. A
+// restoreRepositories reopens the repositories of the last run (repositories that
+// are still directories), with each one's view and the front repository. A
 // commit message draft is deliberately not restored.
-func (w *Window) restoreWorkspaces() {
+func (w *Window) restoreRepositories() {
 	cfg := w.settings.Window
-	for _, saved := range cfg.Workspaces {
-		if len(w.workspaces) >= maxWorkspaces {
+	for _, saved := range cfg.Repositories {
+		if len(w.repositories) >= maxRepositories {
 			break
 		}
 		root := expandHome(saved.Root)
 		if info, err := os.Stat(root); err != nil || !info.IsDir() || w.indexOfRoot(root) >= 0 {
 			continue
 		}
-		w.addWorkspace(root, parseView(saved.View), false)
+		w.addRepository(root, parseView(saved.View), false)
 	}
-	if len(w.workspaces) > 0 {
-		w.active = clamp(cfg.Active, 0, len(w.workspaces)-1)
-		w.workspaces[w.active].sh.arrive()
+	if len(w.repositories) > 0 {
+		w.active = clamp(cfg.Active, 0, len(w.repositories)-1)
+		w.repositories[w.active].sh.arrive()
 		w.syncTitle()
 	}
 }
 
 func clamp(v, lo, hi int) int { return max(lo, min(v, hi)) }
 
-// saveState writes the workspaces, the front one and the sidebar width.
+// saveState writes the repositories, the front one and the sidebar width.
 func (w *Window) saveState() {
-	saved := make([]settings.WorkspaceSettings, 0, len(w.workspaces))
-	for _, ws := range w.workspaces {
-		saved = append(saved, settings.WorkspaceSettings{Root: ws.sh.dir, View: string(ws.sh.currentView())})
+	saved := make([]settings.RepositorySettings, 0, len(w.repositories))
+	for _, ws := range w.repositories {
+		saved = append(saved, settings.RepositorySettings{Root: ws.sh.dir, View: string(ws.sh.currentView())})
 	}
 	active, width := max(w.active, 0), int(w.sidebarW)
 	_, _ = w.mutateSettings(func(cfg *settings.Settings) error {
-		cfg.Window.Workspaces, cfg.Window.Active, cfg.Window.SidebarWidth = saved, active, width
+		cfg.Window.Repositories, cfg.Window.Active, cfg.Window.SidebarWidth = saved, active, width
 		return nil
 	})
 }
 
 // updateSettings is the shells' way to change preferences: it returns the
-// stored document and refreshes every workspace's snapshot of it.
+// stored document and refreshes every repository's snapshot of it.
 func (w *Window) updateSettings(ctx context.Context, mutate func(*settings.Settings) error) (settings.Settings, error) {
 	return w.mutateSettingsCtx(ctx, mutate)
 }
@@ -692,7 +692,7 @@ func (w *Window) mutateSettingsCtx(ctx context.Context, mutate func(*settings.Se
 	}
 	w.settings = next
 	highContrast.Store(next.General.HighContrast)
-	for _, ws := range w.workspaces {
+	for _, ws := range w.repositories {
 		ws.sh.settings = next
 	}
 	w.refreshMenu()
@@ -702,9 +702,9 @@ func (w *Window) mutateSettingsCtx(ctx context.Context, mutate func(*settings.Se
 // openSettings opens the preferences sheet (⌘,).
 func (w *Window) openSettings() { w.settingsOpen = true }
 
-// ---- the front workspace's per-frame sync ----------------------------------
+// ---- the front repository's per-frame sync ----------------------------------
 
-// handOver gives the front workspace the window's sidebar state before its frame.
+// handOver gives the front repository the window's sidebar state before its frame.
 func (w *Window) handOver(sh *Shell) {
 	sh.sidebarW = w.sidebarW
 	sh.sidebarCollapsed = w.sidebarCollapsed

@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: window_view.go / frame.go / window_nav.go、真实临时仓库、headless ui.Tester
- * [OUTPUT]: 2026-11-14「搜索和刷新搬进标题带」的合同：侧栏顶上不再有仓库名/搜索/刷新这一行（仓库名只在页脚工作区芯片里）；搜索与刷新是侧栏开关右边的两颗按钮，Back/Forward 仍在侧栏右缘；侧栏收起时点搜索先展开侧栏再开输入框；侧栏最窄也容得下带里全部按钮
+ * [OUTPUT]: 2026-11-14「搜索和刷新搬进标题带」的合同：侧栏顶上不再有仓库名/搜索/刷新这一行（仓库名只在页脚仓库芯片里）；搜索与刷新是侧栏开关右边的两颗按钮，Back/Forward 仍在侧栏右缘；侧栏收起时点搜索先展开侧栏再开输入框；侧栏最窄也容得下带里全部按钮
  * [POS]: 用户："侧栏需要显示对应的搜索、刷新和项目名称。我希望把这些内容去掉，然后把搜索和刷新放到上面，放在展开/收缩按钮旁边"
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,7 +32,7 @@ func TestSearchAndRefreshSitBesideTheSidebarToggle(t *testing.T) {
 	// The repository's name is said by the foot's chip, after the sidebar's own
 	// content, and nowhere above it.
 	texts := tt.Texts()
-	for _, text := range texts[:slices.Index(texts, "Workspace: gamma")] {
+	for _, text := range texts[:slices.Index(texts, "Repository: gamma")] {
 		if text == "gamma" {
 			t.Fatalf("the repository's name is still a row of the sidebar: %q", texts)
 		}

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// arrive aligns the workspace's Git context when it comes to the front: the root is
+// arrive aligns the repository's Git context when it comes to the front: the root is
 // read, the snapshot refreshed when due, and the Auto-fetch timer armed.
 func (s *Shell) arrive() {
 	s.syncGitContext()
@@ -21,7 +21,7 @@ func (s *Shell) arrive() {
 	s.ensureAutoFetch()
 }
 
-// pollGit is the front workspace's beat: the snapshot cache decides whether a
+// pollGit is the front repository's beat: the snapshot cache decides whether a
 // background refresh is due, the references are re-read every refsPollEvery,
 // and the Auto-fetch timer is re-armed once a repository has been read.
 func (s *Shell) pollGit() {
@@ -44,14 +44,14 @@ func (s *Shell) pollGit() {
 // commitDraftPresent reports a commit message being written: in the one
 // Commit editor, or in the quick bar under the diff.
 func (s *Shell) commitDraftPresent() bool {
-	if s.surface.current() == WorkspaceSurfaceCommit &&
+	if s.surface.current() == RepositorySurfaceCommit &&
 		(strings.TrimSpace(s.surface.commit.Subject) != "" || strings.TrimSpace(s.surface.commit.Body) != "") {
 		return true
 	}
 	return strings.TrimSpace(s.gitQuickSubject) != "" || strings.TrimSpace(s.gitQuickBody) != ""
 }
 
-// gitBusy reports a Git operation still running in this workspace.
+// gitBusy reports a Git operation still running in this repository.
 func (s *Shell) gitBusy() bool {
 	return s.git != nil && (s.git.opBusy || s.git.committing || s.git.branchBusy)
 }
@@ -135,7 +135,7 @@ func (s *Shell) selectChangedFile(file string) {
 	}
 }
 
-// Close lets go of what the workspace started: the Auto-fetch timer, an in-flight
+// Close lets go of what the repository started: the Auto-fetch timer, an in-flight
 // root resolution and the static preview server.
 func (s *Shell) Close() {
 	if s.gitMore.autoFetchTimer != nil {

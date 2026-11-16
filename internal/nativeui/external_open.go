@@ -22,7 +22,7 @@ const maxOpenURLLen = 8192
 // view to show and a file to reveal in Files.
 type openRequest struct {
 	Repo string
-	View viewKind // "" keeps the workspace's view
+	View viewKind // "" keeps the repository's view
 	File string
 }
 
@@ -79,7 +79,7 @@ func (w *Window) submit(req openRequest) {
 }
 
 // finishAttach marks the window ready and opens the links that arrived
-// before it was; AttachWindow calls it once the last session's workspaces are
+// before it was; AttachWindow calls it once the last session's repositories are
 // back, so a link's repository ends up in front.
 func (w *Window) finishAttach() {
 	w.pendingMu.Lock()

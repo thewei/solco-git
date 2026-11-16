@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: gitworkbench 的 CourierPatch / PreviewCourier / DeliverCourier / DiscardCourierLines、侧栏已读好的 worktree 列表、Changes 的文件菜单与行选择、提交审阅的 Custom Patch 选择
- * [OUTPUT]: Change Courier：把一个文件、选中的行或 Custom Patch 选中的内容送到同一仓库的另一个 worktree——选目标、先预检（干净才可送）、送达只进目标工作区且不暂存；可选 Move（成功后从源丢弃：工作区整文件、工作区行、或从提交里 Remove）
+ * [OUTPUT]: Change Courier：把一个文件、选中的行或 Custom Patch 选中的内容送到同一仓库的另一个 worktree——选目标、先预检（干净才可送）、送达只进目标仓库且不暂存；可选 Move（成功后从源丢弃：仓库整文件、仓库行、或从提交里 Remove）
  * [POS]: 2026-11-12 决定第 (13) 条的界面一侧：预检与送达绑同一份冻结的补丁；换目标即作废旧预检；送达走目标仓库的 Safety Journal（那边 ⌥⌘Z 可退回）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

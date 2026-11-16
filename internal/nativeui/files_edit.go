@@ -487,10 +487,10 @@ func (s *Shell) editBanner(c *ui.Context) {
 }
 
 // UnsavedEdits names the files with edits that are not on disk, one per
-// workspace at most (the open file of each).
+// repository at most (the open file of each).
 func (w *Window) UnsavedEdits() []string {
 	var names []string
-	for _, ws := range w.workspaces {
+	for _, ws := range w.repositories {
 		if n := ws.sh.dirtyFileName(); n != "" {
 			names = append(names, n)
 		}
@@ -498,12 +498,12 @@ func (w *Window) UnsavedEdits() []string {
 	return names
 }
 
-// BusyTerminals counts the workspaces whose terminal drawer has a process
+// BusyTerminals counts the repositories whose terminal drawer has a process
 // running under its shell (it runs pgrep once per terminal: asked when a quit
 // is attempted, never per frame).
 func (w *Window) BusyTerminals() int {
 	n := 0
-	for _, ws := range w.workspaces {
+	for _, ws := range w.repositories {
 		if ws.sh.termBusy() {
 			n++
 		}

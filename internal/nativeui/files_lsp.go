@@ -1,7 +1,7 @@
 package nativeui
 
 /**
- * [INPUT]: internal/lsp 的 Manager（每个工作区一个，首次打开有服务器的语言的文件时才建）、editor.State 的 SetDiagnostics / OnHover / OnDefinition、files_native_preview.go 里打开的那一个缓冲区
+ * [INPUT]: internal/lsp 的 Manager（每个仓库一个，首次打开有服务器的语言的文件时才建）、editor.State 的 SetDiagnostics / OnHover / OnDefinition、files_native_preview.go 里打开的那一个缓冲区
  * [OUTPUT]: Files 里的语言服务器只读能力（2026-11-13 决定第 (4) 条，E4）：诊断（行内波浪线 + 页脚计数，点计数跳到下一个）、悬停、⌘点击 / F12 跳转定义（仓库内的落到 Files，仓库外的说一句）；页脚的服务器状态一行（没装 / 启动中 / 运行 / 反复崩溃后关闭）
  * [POS]: 缓冲区是真相：每帧比一次 Buffer.Version，变了就等 250 ms 静止再把整份文本交给 Manager（对账式，Manager 决定 open/change）；发给服务器的版本 = 缓冲区版本 + 本文档的基数（新缓冲区——换文件、从磁盘重载整个重建——基数抬高，LSP 版本因此永远递增）。结果带版本回来，过期的丢掉（SetDiagnostics 自己会把旧版本的诊断随编辑挪过去）。日志从不含路径、文本、诊断
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -37,7 +37,7 @@ type lspDocState struct {
 	jump                     int // which problem the footer's next click goes to
 }
 
-// lspState is the workspace's language-server side.
+// lspState is the repository's language-server side.
 type lspState struct {
 	mgr  *lsp.Manager
 	high uint64 // the highest LSP version ever sent, so versions only grow
@@ -54,7 +54,7 @@ type lspState struct {
 	resolve func(lsp.Spec) []string
 }
 
-// manager is the workspace's lsp.Manager, made when first needed.
+// manager is the repository's lsp.Manager, made when first needed.
 func (s *Shell) lspManager() *lsp.Manager {
 	if s.lsp.mgr == nil {
 		s.lsp.mgr = lsp.NewManager(s.dir, lsp.Hooks{
@@ -67,7 +67,7 @@ func (s *Shell) lspManager() *lsp.Manager {
 	return s.lsp.mgr
 }
 
-// lspClose ends every server of the workspace (Shell.Close).
+// lspClose ends every server of the repository (Shell.Close).
 func (s *Shell) lspClose() {
 	d := &s.lsp.doc
 	d.gen++
@@ -297,7 +297,7 @@ func lspTargetBytes(loc lsp.Location) (line, col, length int) {
 }
 
 // underRoot maps an absolute path from a server (which may have resolved
-// symbolic links) to a path relative to the workspace root, when it is in it.
+// symbolic links) to a path relative to the repository root, when it is in it.
 func (s *Shell) underRoot(abs string) (string, bool) {
 	roots := []string{s.dir}
 	if r, err := filepath.EvalSymlinks(s.dir); err == nil && r != s.dir {
@@ -383,7 +383,7 @@ func (s *Shell) lspFoot(c *ui.Context) {
 		tipped(c, ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 			dot(ToneAttention)
 			ui.Text(c, st.Note).FontSize(typ.Caption).TextColor(muted).SingleLine()
-		}), "Reopen the workspace to try again.")
+		}), "Reopen the repository to try again.")
 	case lsp.StateRunning:
 		problems := d.errors + d.warnings
 		tip := st.Name

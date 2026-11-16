@@ -927,7 +927,7 @@ func gdSearchInput(c *ui.Context, query *string, label string) bool {
 
 // gdEmptyPanel says why there is nothing to show.
 func (s *Shell) gdEmptyPanel(c *ui.Context, _ *gdPalette, title, detail string, actions func()) {
-	workspaceEmptyBanner(c, iconFileDiff, title, detail, actions)
+	repositoryEmptyBanner(c, iconFileDiff, title, detail, actions)
 }
 
 // gdThinking is the loading state of the changes view.

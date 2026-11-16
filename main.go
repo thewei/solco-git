@@ -1,5 +1,5 @@
-// Solco Git — a Git client and Files viewer on MyGo Native UI: one window, a
-// workspace per repository (a pull-down in the title band switches them). It
+// Solco Git — a Git client and Files viewer on MyGo Native UI: one window, all
+// your repositories (a pull-down in the title band switches them). It
 // reads and changes repositories through the git CLI only; there is no Herdr,
 // Pane or terminal in it.
 package main
@@ -87,7 +87,7 @@ func main() {
 	var closeOnce sync.Once
 	closeWindow := func() { closeOnce.Do(window.Close) }
 
-	// The close button only hides the window (its workspaces stay); a real quit
+	// The close button only hides the window (its repositories stay); a real quit
 	// comes from the app menu (RoleQuit → App.Quit), which fires OnBeforeQuit
 	// before closing windows. The flag tells OnClose the two apart.
 	quitting := false

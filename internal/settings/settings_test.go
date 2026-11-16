@@ -17,7 +17,7 @@ func sample() Settings {
 	s.Workbench.SplitDiff = true
 	s.Workbench.GraphHidden = map[string][]string{"/r/app": {"refs/heads/old"}}
 	s.Workbench.TreeFolds = map[string]map[string]bool{"/r/app": {"Tags": true}}
-	s.Window.Workspaces = []WorkspaceSettings{{Root: "/r/app", View: "files"}, {Root: "/r/tool", View: "commits"}}
+	s.Window.Repositories = []RepositorySettings{{Root: "/r/app", View: "files"}, {Root: "/r/tool", View: "commits"}}
 	s.Window.Active = 1
 	s.Window.Recent = []string{"/r/tool", "/r/app"}
 	s.Window.SidebarWidth = 280
@@ -178,7 +178,8 @@ func TestDocumentKeysAreTheKnownOnes(t *testing.T) {
 		"workbench", "workbench.auto_fetch_minutes", "workbench.split_diff", "workbench.graph_hidden",
 		"workbench.graph_folded", "workbench.tree_folds", "workbench.hide_stashes", "workbench.hide_moved_lines",
 		"workbench.terminal_in_solco", "workbench.format_on_save", "workbench.auto_save", "workbench.no_fetch_on_focus",
-		"window", "window.workspaces", "window.workspaces.root", "window.workspaces.view",
+		"window", "window.repositories", "window.repositories.root", "window.repositories.view",
+		"window.workspaces", "window.workspaces.root", "window.workspaces.view",
 		"window.tabs", "window.tabs.root", "window.tabs.view", "window.active", "window.recent",
 		"window.sidebar_width", "window.panes", "window.panes.staged_height", "window.panes.history_height",
 		"window.panes.file_nav_width", "window.panes.terminal_height",
@@ -205,42 +206,53 @@ func TestMemoryStoreHoldsTheLatestDocument(t *testing.T) {
 	}
 }
 
-// A document from the tab-strip era keeps its repositories: Migrate reads the
-// old "tabs" list as the workspaces, once, and a save then writes the new key
-// only. A document that already has workspaces is not overridden.
-func TestMigrateFoldsTheTabListIntoWorkspaces(t *testing.T) {
-	store := NewFileStore(t.TempDir())
-	old := `{"window":{"tabs":[{"root":"/r/app","view":"files"},{"root":"/r/tool"}],"active":1}}`
-	if err := os.WriteFile(store.Path(), []byte(old), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := store.Load(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	got.Window.Migrate()
-	want := []WorkspaceSettings{{Root: "/r/app", View: "files"}, {Root: "/r/tool"}}
-	if !reflect.DeepEqual(got.Window.Workspaces, want) || got.Window.Tabs != nil || got.Window.Active != 1 {
-		t.Fatalf("migrated window = %+v, want workspaces %+v, no tabs, active 1", got.Window, want)
-	}
-	got.Window.Migrate() // idempotent
-	if !reflect.DeepEqual(got.Window.Workspaces, want) {
-		t.Fatalf("a second Migrate changed the list: %+v", got.Window.Workspaces)
-	}
-	if err := store.Save(context.Background(), got); err != nil {
-		t.Fatal(err)
-	}
-	data, _ := os.ReadFile(store.Path())
-	if strings.Contains(string(data), `"tabs"`) || !strings.Contains(string(data), `"workspaces"`) {
-		t.Fatalf("a save must write the workspaces key only:\n%s", data)
+// A document from an older build keeps its repositories: Migrate reads the
+// pre-rename "workspaces" list and the tab-strip era's "tabs" list as the
+// repositories, once, and a save then writes the new key only. A document that
+// already has repositories is not overridden (the newer key wins).
+func TestMigrateFoldsTheOlderListsIntoRepositories(t *testing.T) {
+	want := []RepositorySettings{{Root: "/r/app", View: "files"}, {Root: "/r/tool"}}
+	for name, old := range map[string]string{
+		"workspaces": `{"window":{"workspaces":[{"root":"/r/app","view":"files"},{"root":"/r/tool"}],"active":1}}`,
+		"tabs":       `{"window":{"tabs":[{"root":"/r/app","view":"files"},{"root":"/r/tool"}],"active":1}}`,
+	} {
+		store := NewFileStore(t.TempDir())
+		if err := os.WriteFile(store.Path(), []byte(old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.Load(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got.Window.Migrate()
+		if !reflect.DeepEqual(got.Window.Repositories, want) || got.Window.Workspaces != nil || got.Window.Tabs != nil || got.Window.Active != 1 {
+			t.Fatalf("%s: migrated window = %+v, want repositories %+v, no old lists, active 1", name, got.Window, want)
+		}
+		got.Window.Migrate() // idempotent
+		if !reflect.DeepEqual(got.Window.Repositories, want) {
+			t.Fatalf("%s: a second Migrate changed the list: %+v", name, got.Window.Repositories)
+		}
+		if err := store.Save(context.Background(), got); err != nil {
+			t.Fatal(err)
+		}
+		data, _ := os.ReadFile(store.Path())
+		if strings.Contains(string(data), `"tabs"`) || strings.Contains(string(data), `"workspaces"`) || !strings.Contains(string(data), `"repositories"`) {
+			t.Fatalf("%s: a save must write the repositories key only:\n%s", name, data)
+		}
 	}
 
 	both := WindowSettings{
-		Workspaces: []WorkspaceSettings{{Root: "/r/new"}},
-		Tabs:       []WorkspaceSettings{{Root: "/r/old"}},
+		Repositories: []RepositorySettings{{Root: "/r/new"}},
+		Workspaces:   []RepositorySettings{{Root: "/r/older"}},
+		Tabs:         []RepositorySettings{{Root: "/r/old"}},
 	}
 	both.Migrate()
-	if len(both.Workspaces) != 1 || both.Workspaces[0].Root != "/r/new" || both.Tabs != nil {
-		t.Fatalf("existing workspaces must win over the legacy list: %+v", both)
+	if len(both.Repositories) != 1 || both.Repositories[0].Root != "/r/new" || both.Workspaces != nil || both.Tabs != nil {
+		t.Fatalf("existing repositories must win over the legacy lists: %+v", both)
+	}
+	order := WindowSettings{Workspaces: []RepositorySettings{{Root: "/r/ws"}}, Tabs: []RepositorySettings{{Root: "/r/tab"}}}
+	order.Migrate()
+	if len(order.Repositories) != 1 || order.Repositories[0].Root != "/r/ws" {
+		t.Fatalf("workspaces is newer than tabs: %+v", order)
 	}
 }

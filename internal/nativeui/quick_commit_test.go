@@ -25,7 +25,7 @@ func TestQuickCommitButtonWorksOnTheFirstClick(t *testing.T) {
 	tt.Frame()
 	tt.Release(x, y)
 	settle(tt, pump, 2)
-	if sh.surface.current() != WorkspaceSurfaceCommit || !sh.commitDialogOpen {
+	if sh.surface.current() != RepositorySurfaceCommit || !sh.commitDialogOpen {
 		t.Fatalf("one press and release on Commit left the surface at %v (dialog open %v)", sh.surface.current(), sh.commitDialogOpen)
 	}
 }

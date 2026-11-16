@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// A workspace that has not read its references yet has nothing to count:
+// A repository that has not read its references yet has nothing to count:
 // five sections at "0" that a beat later fill read as a bug (2026-11-08).
 func TestSidebarSaysItIsReadingBeforeItCounts(t *testing.T) {
 	root := gitFixture(t, "reads")
@@ -123,7 +123,7 @@ func TestCommitCountAgreesWithItsNumber(t *testing.T) {
 	}
 }
 
-// One sentence wrapped to a second line left the orphan word "workspace." under
+// One sentence wrapped to a second line left an orphan word under
 // the centered title (2026-11-08): the welcome copy is two sentences, one line each.
 func TestWelcomeCopyHasNoOrphanLine(t *testing.T) {
 	w, pump := newTestWindow(t)
@@ -131,7 +131,7 @@ func TestWelcomeCopyHasNoOrphanLine(t *testing.T) {
 	settle(tt, pump, 3)
 	for _, line := range []string{
 		"Review changes, browse history, read source.",
-		"Each repository you open becomes a workspace.",
+		"Each repository you open stays in your list.",
 	} {
 		r, ok := tt.Find(line)
 		if !ok {

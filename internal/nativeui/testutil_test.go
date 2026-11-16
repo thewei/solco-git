@@ -143,7 +143,7 @@ func openAndLoad(t *testing.T, w *Window, pump *uiPump, root string) *Shell {
 	if i < 0 {
 		t.Fatalf("%s did not open", root)
 	}
-	sh := w.workspaces[i].sh
+	sh := w.repositories[i].sh
 	pump.until(t, "the changes snapshot of "+filepath.Base(root), func() bool {
 		return sh.git.snapshot != nil && sh.git.root == root
 	})

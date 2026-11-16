@@ -11,7 +11,7 @@ import (
 )
 
 type rightPanelState struct {
-	// Active Files explorer data, fenced by the workspace's directory.
+	// Active Files explorer data, fenced by the repository's directory.
 	expandedDirs     map[string]bool
 	cachedDirEntries map[string][]filesview.Entry
 	loadingDirs      map[string]bool

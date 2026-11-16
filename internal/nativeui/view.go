@@ -7,7 +7,7 @@ package nativeui
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-// viewKind is one of the three views a workspace offers, the sidebar's top
+// viewKind is one of the three views a repository offers, the sidebar's top
 // tabs.
 type viewKind string
 
@@ -28,7 +28,7 @@ func parseView(name string) viewKind {
 	return viewChanges
 }
 
-// currentView is the view the workspace shows now.
+// currentView is the view the repository shows now.
 func (s *Shell) currentView() viewKind {
 	switch {
 	case s.filesView:
@@ -40,7 +40,7 @@ func (s *Shell) currentView() viewKind {
 }
 
 // showView is the user's choice of a view. A Commit draft that is still open
-// holds the workspace where it is: it has to be cancelled deliberately first.
+// holds the repository where it is: it has to be cancelled deliberately first.
 func (s *Shell) showView(v viewKind) {
 	if s.holdCommitNavigation() {
 		return
@@ -48,8 +48,8 @@ func (s *Shell) showView(v viewKind) {
 	s.setView(v)
 }
 
-// setView puts the workspace on a view with no draft check: for a new
-// workspace, a restored one and an external link, none of which can have a
+// setView puts the repository on a view with no draft check: for a new
+// repository, a restored one and an external link, none of which can have a
 // draft yet.
 func (s *Shell) setView(v viewKind) {
 	switch v {
@@ -68,7 +68,7 @@ func (s *Shell) setView(v viewKind) {
 	}
 }
 
-// expandSidebar opens the sidebar (the window owns the fold; the workspace's copy
+// expandSidebar opens the sidebar (the window owns the fold; the repository's copy
 // follows at once so the rest of this frame agrees).
 func (s *Shell) expandSidebar() {
 	s.sidebarCollapsed = false

@@ -1,7 +1,7 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 Shell 的 Git 编排（openChanges/revealDiffFile/dirtyWorktree/openConfirm）、Window.chooseRepository
+ * [INPUT]: 依赖 Shell 的 Git 编排（openChanges/revealDiffFile/dirtyWorktree/openConfirm）、Window.pickRepositoryFolder
  * [OUTPUT]: 对外提供 changesClickSide/openChangesSide（侧栏树行点击）、confirmSwitchBranch、agentAgo（「3h」式相对时间）、webviewBackground、chooseFolderAction（非仓库空态的出路）
  * [POS]: 复制来的 Git/Files 呈现代码在 Solco 里原本跨出去调用的几个小边界，在这里用本应用的语义落地；没有第二份实现的可能，所以一处集中
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -70,7 +70,7 @@ func agentAgo(at, now time.Time) string {
 	}
 }
 
-// chooseFolderAction is the empty state's way out when the workspace's directory is
+// chooseFolderAction is the empty state's way out when the repository's directory is
 // not a repository: pick another folder. nil (no action) without a window.
 func (s *Shell) chooseFolderAction(c *ui.Context) func() {
 	if s.w == nil {
@@ -78,7 +78,7 @@ func (s *Shell) chooseFolderAction(c *ui.Context) func() {
 	}
 	return func() {
 		if compactPrimaryButton(c, "Choose Folder…").Clicked() {
-			s.w.chooseRepository()
+			s.w.pickRepositoryFolder()
 		}
 	}
 }

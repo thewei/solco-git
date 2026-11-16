@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 window.go 的工作区/打开/设置、shortcuts.go 的加速键常量、当前工作区的 Git 动作（fetch/pull/push/stash/…）、MyGo 菜单 API
- * [OUTPUT]: 对外提供 MenuBar（macOS 菜单栏：Solco Git / File / Repository / View（Changes/Commits/Files、Back ⌘[ / Forward ⌘]、Toggle Sidebar、Refresh、Show Next/Previous Workspace ⇧⌘] ⇧⌘[、Highlight Moved Lines 开关、Hide Stashes 开关）/ Edit / Window（Minimize、Zoom、Show Next/Previous Workspace ⌃⇥ ⌃⇧⇥）/ Help，结构与键位同设计稿；Solco Git 菜单里 About 之后是 main 经 SetUpdateItem 注入的 Check for Updates…）、refreshMenu（最近列表、是否有仓库、历史能否 Back/Forward、"隐藏 stash"变化时重装菜单）
- * [POS]: 菜单栏的单一来源：菜单项只调窗口或当前工作区已有的方法，不自带逻辑；⌘B 不在这里（窗口内快捷键，见 window_view.go shortcuts）；⌃Tab / ⌃⇧Tab 只能是可见的菜单项（AppKit 不把它们交给视图，Hidden 项的键位也不触发，见 shortcuts.go）
+ * [INPUT]: 依赖 window.go 的仓库/打开/设置、shortcuts.go 的加速键常量、当前仓库的 Git 动作（fetch/pull/push/stash/…）、MyGo 菜单 API
+ * [OUTPUT]: 对外提供 MenuBar（macOS 菜单栏：Solco Git / File / Repository / View（Changes/Commits/Files、Back ⌘[ / Forward ⌘]、Toggle Sidebar、Refresh、Show Next/Previous Repository ⇧⌘] ⇧⌘[、Highlight Moved Lines 开关、Hide Stashes 开关）/ Edit / Window（Minimize、Zoom、Show Next/Previous Repository ⌃⇥ ⌃⇧⇥）/ Help，结构与键位同设计稿；Solco Git 菜单里 About 之后是 main 经 SetUpdateItem 注入的 Check for Updates…）、refreshMenu（最近列表、是否有仓库、历史能否 Back/Forward、"隐藏 stash"变化时重装菜单）
+ * [POS]: 菜单栏的单一来源：菜单项只调窗口或当前仓库已有的方法，不自带逻辑；⌘B 不在这里（窗口内快捷键，见 window_view.go shortcuts）；⌃Tab / ⌃⇧Tab 只能是可见的菜单项（AppKit 不把它们交给视图，Hidden 项的键位也不触发，见 shortcuts.go）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -67,7 +67,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 	do := func(label, accelerator string, fn func()) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: accelerator, Click: func(*mygo.MenuItem, *mygo.Window) { w.onUI(fn) }}
 	}
-	// repo is an item of the workspace in front: disabled on the welcome page.
+	// repo is an item of the repository in front: disabled on the welcome page.
 	repo := func(label, accelerator string, fn func(sh *Shell)) *mygo.MenuItem {
 		item := do(label, accelerator, func() {
 			if sh := w.activeShell(); sh != nil {
@@ -104,7 +104,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 		recent = append(recent, mygo.Separator(), do("Clear Menu", "", w.clearRecent))
 	}
 	fileMenu := []*mygo.MenuItem{
-		do("Open Repository…", accelOpen, w.chooseRepository),
+		do("Open Repository…", accelOpen, w.pickRepositoryFolder),
 		{Label: "Open Recent", Submenu: recent},
 		do("Quick Launch…", accelQuickLaunch, w.openQuickLaunch),
 		repo("Go to File…", accelGoToFile, func(*Shell) { w.openQuickTab(quickTabFiles) }),
@@ -164,8 +164,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 		repo(terminalMenuLabel(w.settings.Workbench.TerminalInSolco), accelTerminal, func(sh *Shell) { sh.openTerminal() }),
 		repo("Refresh", accelRefresh, func(sh *Shell) { sh.refreshCurrent() }),
 		mygo.Separator(),
-		do("Show Next Workspace", accelNextWorkspace, func() { w.stepWorkspace(1) }),
-		do("Show Previous Workspace", accelPrevWorkspace, func() { w.stepWorkspace(-1) }),
+		do("Show Next Repository", accelNextRepository, func() { w.stepRepository(1) }),
+		do("Show Previous Repository", accelPrevRepository, func() { w.stepRepository(-1) }),
 		mygo.Separator(),
 		{Label: "Highlight Moved Lines", Type: mygo.MenuItemCheckbox, Checked: !w.settings.Workbench.HideMovedLines,
 			Click: func(*mygo.MenuItem, *mygo.Window) {
@@ -195,7 +195,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 		// A custom Window menu: Minimize and Zoom without the stock "Close
 		// Window ⌘W", which the File menu already carries.
 		//
-		// ⌃⇥ / ⌃⇧⇥ step the workspaces here, as Finder's Window menu steps
+		// ⌃⇥ / ⌃⇧⇥ step the repositories here, as Finder's Window menu steps
 		// its tabs: they have to be visible menu items — AppKit never hands
 		// the keys to a view (see shortcuts.go), and a hidden item's key
 		// equivalent does not fire (2026-11-08 real-machine run). The View
@@ -204,8 +204,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 			{Role: mygo.RoleMinimize},
 			{Role: mygo.RoleZoom},
 			mygo.Separator(),
-			do("Show Next Workspace", accelNextCtrlTab, func() { w.stepWorkspace(1) }),
-			do("Show Previous Workspace", accelPrevCtrlTab, func() { w.stepWorkspace(-1) }),
+			do("Show Next Repository", accelNextCtrlTab, func() { w.stepRepository(1) }),
+			do("Show Previous Repository", accelPrevCtrlTab, func() { w.stepRepository(-1) }),
 		}},
 		// The role keeps AppKit's Help menu (its search field); the item
 		// has no accelerator: a letter key would steal typing (keymap.go).
@@ -220,7 +220,7 @@ func (w *Window) clearRecent() {
 	w.change(func(v *settings.Settings) { v.Window.Recent = nil })
 }
 
-// closeWindow is ⌘W: the window hides (its workspaces stay), like the close
+// closeWindow is ⌘W: the window hides (its repositories stay), like the close
 // button.
 func (w *Window) closeWindow() {
 	if w.win != nil {

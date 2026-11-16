@@ -69,7 +69,7 @@ func confirmActionText(kind string) string {
 	return "Confirm"
 }
 
-// dialogs renders every modal of the workspace: Merge, the one Commit editor, the
+// dialogs renders every modal of the repository: Merge, the one Commit editor, the
 // shared single-field prompt, the Git notice and extras, and the shared
 // confirmation. Each is bound to the repository it was opened for.
 func (s *Shell) dialogs(c *ui.Context) {
@@ -114,12 +114,12 @@ func (s *Shell) dialogs(c *ui.Context) {
 	// Commit always owns one modal, regardless of which Git entry opened it.
 	// MyGo dismisses Modal on backdrop/Escape; we turn such dismissals into
 	// the same explicit guarded cancel flow on the next frame.
-	if s.surface.current() == WorkspaceSurfaceCommit {
+	if s.surface.current() == RepositorySurfaceCommit {
 		if !s.commitDialogOpen {
 			s.commitDialogOpen = true
 			s.requestCancelCommit()
 		}
-		if s.surface.current() == WorkspaceSurfaceCommit {
+		if s.surface.current() == RepositorySurfaceCommit {
 			ui.Modal(c, &s.commitDialogOpen, func() {
 				_, height := c.Size()
 				ui.Column(c).Width(680).MaxWidth(760).Height(min(height-100, 600)).

@@ -44,7 +44,7 @@ func TestReferenceGroupsWearTheirRowsIcon(t *testing.T) {
 	w, pump := newTestWindow(t)
 	openAndLoad(t, w, pump, root)
 	tt := newTester(w, 1280, 800, true)
-	pump.until(t, "the references", func() bool { return len(w.workspaces[0].sh.git.branches) > 0 })
+	pump.until(t, "the references", func() bool { return len(w.repositories[0].sh.git.branches) > 0 })
 	settle(tt, pump, 4)
 	header, ok := tt.Find("Branches")
 	if !ok {

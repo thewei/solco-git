@@ -33,7 +33,7 @@ var ErrSolcoNotInstalled = errors.New("Solco is not installed")
 var ErrSolcoBadFolder = errors.New("nothing to open in Solco")
 
 // SolcoTerminalURL is the link that asks Solco for a terminal in folder: Solco
-// shows the Workspace rooted there, or creates one. The folder is the only
+// shows the Repository rooted there, or creates one. The folder is the only
 // thing it carries — no command (Solco never reads one). ok is false when
 // folder cannot be put in a link.
 func SolcoTerminalURL(folder string) (link string, ok bool) {

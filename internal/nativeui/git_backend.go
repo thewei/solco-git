@@ -16,7 +16,7 @@ import (
  */
 
 // sharedEngine is one Engine for the whole app: it keeps a LazyGit session
-// per repository root, so every workspace's service reuses the same ones.
+// per repository root, so every repository's service reuses the same ones.
 var sharedEngine = sync.OnceValue(func() gitworkbench.Backend {
 	e := engine.New()
 	e.Commands = sharedCommandLog()

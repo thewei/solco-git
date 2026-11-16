@@ -16,7 +16,7 @@ import (
 	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
-// sharedCommandLog is the one log of the app: every workspace's Runner and
+// sharedCommandLog is the one log of the app: every repository's Runner and
 // the shared Engine write to it, each entry carrying its repository root.
 var sharedCommandLog = sync.OnceValue(gitworkbench.NewCommandLog)
 

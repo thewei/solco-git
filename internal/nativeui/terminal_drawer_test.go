@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: terminal_drawer.go、真实临时仓库、MyGo 终端插件（libghostty-vt 取不到时整组跳过）、headless ui.Tester
- * [OUTPUT]: 终端抽屉的合同（2026-11-13 决定第 (5) 条）：⌃` 的开关起一个 shell，工作目录 = 仓库根，包装层写下的 pid 就是 shell 的 pid（所以"有子进程"= 有进程在跑）；没有进程在跑时 Close 立即结束，有进程时先问（Cancel 什么都不动，确认才杀进程）；有进程时移除工作区先问、没有就直接移除；shell 自己退出后抽屉头显示退出码
+ * [OUTPUT]: 终端抽屉的合同（2026-11-13 决定第 (5) 条）：⌃` 的开关起一个 shell，工作目录 = 仓库根，包装层写下的 pid 就是 shell 的 pid（所以"有子进程"= 有进程在跑）；没有进程在跑时 Close 立即结束，有进程时先问（Cancel 什么都不动，确认才杀进程）；有进程时移除仓库先问、没有就直接移除；shell 自己退出后抽屉头显示退出码
  * [POS]: 用 SHELL=/bin/sh 保证确定性；每条规则做过变异检查（去掉询问分支 / 去掉 pid 文件 / 不设 Dir，对应测试必红）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -135,17 +135,17 @@ func fileHas(path string) bool {
 	return perr == nil
 }
 
-func TestRemovingAWorkspaceAsksWhileItsTerminalRuns(t *testing.T) {
+func TestRemovingARepositoryAsksWhileItsTerminalRuns(t *testing.T) {
 	w, pump, sh, tt, _ := termShell(t)
 	d := &sh.term
 	pump.until(t, "the shell to be up", func() bool { return fileHas(d.pidFile) })
 
-	w.requestRemoveWorkspace(w.indexOfID(w.workspaces[w.active].id))
-	if w.removeAsk != 0 || len(w.workspaces) != 0 {
-		t.Fatalf("an idle terminal does not hold the removal: ask=%d workspaces=%d", w.removeAsk, len(w.workspaces))
+	w.requestRemoveRepository(w.indexOfID(w.repositories[w.active].id))
+	if w.removeAsk != 0 || len(w.repositories) != 0 {
+		t.Fatalf("an idle terminal does not hold the removal: ask=%d repositories=%d", w.removeAsk, len(w.repositories))
 	}
 	if d.t != nil {
-		t.Error("removing the workspace ends its terminal")
+		t.Error("removing the repository ends its terminal")
 	}
 
 	root := gitFixture(t, "busy")
@@ -155,9 +155,9 @@ func TestRemovingAWorkspaceAsksWhileItsTerminalRuns(t *testing.T) {
 	t.Cleanup(sh2.closeTerminal)
 	pump.until(t, "the shell to be up", func() bool { return fileHas(sh2.term.pidFile) })
 	runSleep(t, pump, sh2, "31.72")
-	w.requestRemoveWorkspace(w.indexOfID(w.workspaces[w.active].id))
-	if w.removeAsk == 0 || len(w.workspaces) != 1 {
-		t.Fatalf("a running process holds the removal: ask=%d workspaces=%d", w.removeAsk, len(w.workspaces))
+	w.requestRemoveRepository(w.indexOfID(w.repositories[w.active].id))
+	if w.removeAsk == 0 || len(w.repositories) != 1 {
+		t.Fatalf("a running process holds the removal: ask=%d repositories=%d", w.removeAsk, len(w.repositories))
 	}
 }
 

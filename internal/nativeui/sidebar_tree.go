@@ -24,7 +24,7 @@ const (
 	treeGlyphW   float32 = 16
 	treeTitleGap float32 = 5
 
-	// A Workspace row's meta columns (components.go): the branch, then the
+	// A Repository row's meta columns (components.go): the branch, then the
 	// pane tally, in fixed-width boxes so rows line up.
 	treeBranchColW float32 = 72
 	treeCountColW  float32 = 16
@@ -49,7 +49,7 @@ func treeGuideX(k int) float32 { return treeChevronX(k) + treeChevronW/2 }
 
 // treeRowHeight is the one density token behind the Git and Files trees:
 // compact 24 / default 28 / comfortable 32 DIP — two tighter than the
-// Workspace rows, whose marks carry a state dot.
+// Repository rows, whose marks carry a state dot.
 func (s *Shell) treeRowHeight() float32 { return s.sidebarRowHeight() - 2 }
 
 // treeGuides paints the vertical guide of every ancestor level behind a row.

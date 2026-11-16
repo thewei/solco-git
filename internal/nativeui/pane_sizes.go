@@ -2,8 +2,8 @@ package nativeui
 
 /**
  * [INPUT]: internal/settings 的 Window.Panes、ds_components.go 的 splitHandle/splitDrag、shell.go 的各拖拽尺寸字段
- * [OUTPUT]: paneSizeMax；Shell.loadPaneSizes（新工作区带上上次拖出的尺寸）/ splitFinished（一次拖拽或双击复位结束的瞬间）/ savePaneSizes（四个尺寸一次写回偏好，0 = 默认）
- * [POS]: 拖拽缝的尺寸记忆（2026-11-14）；窗口级偏好，不含内容；已开的工作区各保各的，重开才取最新
+ * [OUTPUT]: paneSizeMax；Shell.loadPaneSizes（新仓库带上上次拖出的尺寸）/ splitFinished（一次拖拽或双击复位结束的瞬间）/ savePaneSizes（四个尺寸一次写回偏好，0 = 默认）
+ * [POS]: 拖拽缝的尺寸记忆（2026-11-14）；窗口级偏好，不含内容；已开的仓库各保各的，重开才取最新
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

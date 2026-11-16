@@ -194,7 +194,7 @@ func (s *Shell) confirmDeleteRemoteTag(name string) {
 }
 
 func (s *Shell) worktreeMenu(m *ui.Menu, wt gitworkbench.Worktree, main bool) {
-	if !wt.Bare && s.w != nil && m.Item("Open as Workspace").Disabled(s.git.opBusy).Chosen() {
+	if !wt.Bare && s.w != nil && m.Item("Open as Repository").Disabled(s.git.opBusy).Chosen() {
 		s.w.openRepository(wt.Path, viewChanges, "")
 	}
 	if m.Item("Copy Path").Chosen() {

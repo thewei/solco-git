@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: window_nav.go、window_view.go（侧栏带上的 Back/Forward 一对）、window_menu.go、真实临时仓库、headless ui.Tester
- * [OUTPUT]: Back/Forward 的合同：历史栈记下（工作区，视图）、同一处不重复、回退后新去处丢掉前方、有上限、移除工作区时把它的位置折掉；每条导航路径（下拉切换、视图标签、菜单步进）都进历史且 Back/Forward 不自己再造一条；Back/Forward 跨工作区也跨视图；Commit 编辑器未收起时按钮不动、游标也不动；按钮与 Solco 同位（侧栏开着时在带的右缘，收起后落在侧栏钮旁，内容给三颗钮让位）、无处可去时是禁用脸；View 菜单的 Back ⌘[ / Forward ⌘] 与历史同步
+ * [OUTPUT]: Back/Forward 的合同：历史栈记下（仓库，视图）、同一处不重复、回退后新去处丢掉前方、有上限、移除仓库时把它的位置折掉；每条导航路径（下拉切换、视图标签、菜单步进）都进历史且 Back/Forward 不自己再造一条；Back/Forward 跨仓库也跨视图；Commit 编辑器未收起时按钮不动、游标也不动；按钮与 Solco 同位（侧栏开着时在带的右缘，收起后落在侧栏钮旁，内容给三颗钮让位）、无处可去时是禁用脸；View 菜单的 Back ⌘[ / Forward ⌘] 与历史同步
  * [POS]: 2026-11-08「Solco Git 侧栏：前进后退」决定（用户："Solco Git 侧栏，像我们 Solco 一样增加前进后退按钮"）的回归防线
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func at(ws int, v viewKind) navLocation { return navLocation{workspace: ws, view: v} }
+func at(ws int, v viewKind) navLocation { return navLocation{repository: ws, view: v} }
 
 // Every place the window goes is recorded once; going to a new place from
 // the middle of the stack drops what lay ahead, as a browser does.
@@ -63,9 +63,9 @@ func TestNavHistoryIsBounded(t *testing.T) {
 	}
 }
 
-// A workspace that left the list takes its places with it; neighbours that
+// A repository that left the list takes its places with it; neighbours that
 // become the same place fold, and the cursor stays where it was.
-func TestNavHistoryForgetsAWorkspaceAndFoldsNeighbours(t *testing.T) {
+func TestNavHistoryForgetsARepositoryAndFoldsNeighbours(t *testing.T) {
 	build := func(cursor int) navHistory {
 		h := navHistory{entries: []navLocation{at(1, viewChanges), at(2, viewChanges), at(1, viewChanges), at(3, viewFiles)}}
 		h.at = cursor
@@ -75,10 +75,10 @@ func TestNavHistoryForgetsAWorkspaceAndFoldsNeighbours(t *testing.T) {
 	h := build(3) // on (3, files)
 	h.forget(2)
 	if len(h.entries) != 2 || h.entries[0] != at(1, viewChanges) || h.entries[1] != at(3, viewFiles) || h.at != 1 {
-		t.Errorf("forgetting a middle workspace: entries=%v at=%d, want [(1,changes) (3,files)] at 1", h.entries, h.at)
+		t.Errorf("forgetting a middle repository: entries=%v at=%d, want [(1,changes) (3,files)] at 1", h.entries, h.at)
 	}
 
-	h = build(1) // on the workspace that goes away
+	h = build(1) // on the repository that goes away
 	h.forget(2)
 	if cur, ok := h.current(); !ok || cur != at(1, viewChanges) {
 		t.Errorf("the cursor on a removed place lands on %v (%v), want the place before it", cur, ok)
@@ -97,19 +97,19 @@ func TestNavHistoryForgetsAWorkspaceAndFoldsNeighbours(t *testing.T) {
 // positions is a copy of the history's places, oldest first.
 func positions(w *Window) []navLocation { return append([]navLocation(nil), w.nav.entries...) }
 
-// Back and Forward go to the workspace and the view of the place, whatever
+// Back and Forward go to the repository and the view of the place, whatever
 // way it was reached, and walking the history never writes to it.
-func TestBackAndForwardWalkWorkspacesAndViews(t *testing.T) {
+func TestBackAndForwardWalkRepositoriesAndViews(t *testing.T) {
 	w, pump, tt := openThree(t) // alpha, beta, gamma; gamma in front on Changes
-	alpha, beta, gamma := w.workspaces[0], w.workspaces[1], w.workspaces[2]
+	alpha, beta, gamma := w.repositories[0], w.repositories[1], w.repositories[2]
 
 	w.activeShell().showView(viewCommits) // (gamma, commits)
 	settle(tt, pump, 3)
-	w.chooseWorkspace(alpha.id) // (alpha, changes)
+	w.chooseRepository(alpha.id) // (alpha, changes)
 	settle(tt, pump, 3)
 	w.activeShell().showView(viewFiles) // (alpha, files)
 	settle(tt, pump, 3)
-	w.stepWorkspace(1) // the next workspace in the list: beta, on its own view
+	w.stepRepository(1) // the next repository in the list: beta, on its own view
 	settle(tt, pump, 3)
 
 	want := []navLocation{at(gamma.id, viewChanges), at(gamma.id, viewCommits), at(alpha.id, viewChanges), at(alpha.id, viewFiles), at(beta.id, viewChanges)}
@@ -123,11 +123,11 @@ func TestBackAndForwardWalkWorkspacesAndViews(t *testing.T) {
 		}
 	}
 
-	expect := func(label string, ws *workspace, view viewKind, back, forward bool) {
+	expect := func(label string, ws *repository, view viewKind, back, forward bool) {
 		t.Helper()
 		settle(tt, pump, 3)
-		if w.workspaces[w.active] != ws || ws.sh.currentView() != view {
-			t.Fatalf("%s: front=%s view=%s, want %s on %s", label, pathBase(w.workspaces[w.active].sh.dir), w.workspaces[w.active].sh.currentView(), pathBase(ws.sh.dir), view)
+		if w.repositories[w.active] != ws || ws.sh.currentView() != view {
+			t.Fatalf("%s: front=%s view=%s, want %s on %s", label, pathBase(w.repositories[w.active].sh.dir), w.repositories[w.active].sh.currentView(), pathBase(ws.sh.dir), view)
 		}
 		if w.nav.canBack() != back || w.nav.canForward() != forward {
 			t.Fatalf("%s: back=%v forward=%v, want %v %v", label, w.nav.canBack(), w.nav.canForward(), back, forward)
@@ -142,7 +142,7 @@ func TestBackAndForwardWalkWorkspacesAndViews(t *testing.T) {
 	w.navBack()
 	expect("Back to alpha's Changes (the view changes with it)", alpha, viewChanges, true, true)
 	w.navBack()
-	expect("Back to gamma's Commits (another workspace)", gamma, viewCommits, true, true)
+	expect("Back to gamma's Commits (another repository)", gamma, viewCommits, true, true)
 	w.navBack()
 	expect("Back to gamma's Changes", gamma, viewChanges, false, true)
 	w.navBack() // the end: nothing happens
@@ -169,7 +169,7 @@ func TestBackAndForwardWalkWorkspacesAndViews(t *testing.T) {
 // The buttons do the same as the calls: a real click on Back, on Forward.
 func TestTheHistoryButtonsClick(t *testing.T) {
 	w, pump, tt := openThree(t)
-	w.chooseWorkspace(w.workspaces[0].id) // gamma → alpha
+	w.chooseRepository(w.repositories[0].id) // gamma → alpha
 	settle(tt, pump, 3)
 
 	if err := tt.Click("Back"); err != nil {
@@ -203,12 +203,12 @@ func TestHistoryButtonsWithNowhereToGoDoNothing(t *testing.T) {
 	}
 }
 
-// The Commit editor is a modal state of its workspace: while it is open (and
+// The Commit editor is a modal state of its repository: while it is open (and
 // has words in it) Back neither leaves nor moves the cursor, like every other
 // way out.
 func TestBackIsHeldByTheCommitEditor(t *testing.T) {
 	w, pump, tt := openThree(t)
-	w.chooseWorkspace(w.workspaces[0].id) // gamma → alpha: there is a Back
+	w.chooseRepository(w.repositories[0].id) // gamma → alpha: there is a Back
 	settle(tt, pump, 3)
 	sh := w.activeShell()
 	sh.openCommitSurface()
@@ -226,27 +226,27 @@ func TestBackIsHeldByTheCommitEditor(t *testing.T) {
 	}
 }
 
-// A workspace removed from the list is nowhere Back can lead.
-func TestRemovingAWorkspaceDropsItsPlaces(t *testing.T) {
+// A repository removed from the list is nowhere Back can lead.
+func TestRemovingARepositoryDropsItsPlaces(t *testing.T) {
 	w, pump, tt := openThree(t)
-	beta := w.workspaces[1]
-	w.chooseWorkspace(beta.id) // (beta, changes)
+	beta := w.repositories[1]
+	w.chooseRepository(beta.id) // (beta, changes)
 	settle(tt, pump, 3)
-	w.chooseWorkspace(w.workspaces[0].id) // (alpha, changes)
+	w.chooseRepository(w.repositories[0].id) // (alpha, changes)
 	settle(tt, pump, 3)
 
-	w.removeWorkspace(w.indexOfID(beta.id))
+	w.removeRepository(w.indexOfID(beta.id))
 	settle(tt, pump, 3)
 	for _, place := range w.nav.entries {
-		if place.workspace == beta.id {
-			t.Fatalf("a removed workspace is still in the history: %v", w.nav.entries)
+		if place.repository == beta.id {
+			t.Fatalf("a removed repository is still in the history: %v", w.nav.entries)
 		}
 	}
 	for w.nav.canBack() {
 		w.navBack()
 		settle(tt, pump, 2)
-		if w.active < 0 || w.active >= len(w.workspaces) {
-			t.Fatalf("Back led to no workspace: active=%d", w.active)
+		if w.active < 0 || w.active >= len(w.repositories) {
+			t.Fatalf("Back led to no repository: active=%d", w.active)
 		}
 	}
 }
@@ -282,9 +282,9 @@ func TestHistoryButtonsHoldTheSidebarEdgeThenSettleBesideTheToggle(t *testing.T)
 	if want := toggle.X + sidebarLeftGroupWidth() + sidebarNavGap; !near(back.X, want) {
 		t.Errorf("shut sidebar: Back at %.1f, want beside the toggle, search and Refresh at %.1f", back.X, want)
 	}
-	chip, ok := tt.Find("Workspace: gamma")
+	chip, ok := tt.Find("Repository: gamma")
 	if !ok {
-		t.Fatalf("with the sidebar shut the band must carry the workspace chip: %q", tt.Texts())
+		t.Fatalf("with the sidebar shut the band must carry the repository chip: %q", tt.Texts())
 	}
 	if chip.X < forward.X+forward.W {
 		t.Errorf("the band's content (%v) starts under the history buttons (%v)", chip, forward)
@@ -314,7 +314,7 @@ func TestTheViewMenuFollowsTheHistory(t *testing.T) {
 	if got := view(); !got["Back"] || !got["Forward"] {
 		t.Fatalf("a window with no history enables Back/Forward: %v", got)
 	}
-	w.chooseWorkspace(w.workspaces[0].id)
+	w.chooseRepository(w.repositories[0].id)
 	settle(tt, pump, 3)
 	if got := view(); got["Back"] || !got["Forward"] {
 		t.Errorf("after one move Back should be enabled and Forward not: disabled=%v", got)

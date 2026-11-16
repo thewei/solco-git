@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: window_workspaces.go（workspaceSwitcher / workspaceChip）、frame.go（sidebarFoot / fetchTip）、window_view.go、真实临时仓库、headless ui.Tester
- * [OUTPUT]: 侧栏页脚的合同：工作区芯片在侧栏最下方（与 Settings 钮同一行，Solco 页脚芯片的样子）、点开向上弹出；侧栏收起时芯片才出现在标题带里（工作区永远够得着）、展开后带里不再有；页脚不再有 "Fetched … ago"，那句话进了 Fetch 钮的提示；开着下拉时切换侧栏会把它收起
- * [POS]: 2026-11-08「Solco Git 侧栏：工作区切换放到最下方」决定（用户："把工作区的切换放到侧栏最下方，在我们原来 Solco 最底部切换工作区的地方，代替掉…使用跟切换工作区一样的样式"）的回归防线
+ * [INPUT]: window_repositories.go（repositorySwitcher / repositoryChip）、frame.go（sidebarFoot / fetchTip）、window_view.go、真实临时仓库、headless ui.Tester
+ * [OUTPUT]: 侧栏页脚的合同：仓库芯片在侧栏最下方（与 Settings 钮同一行，Solco 页脚芯片的样子）、点开向上弹出；侧栏收起时芯片才出现在标题带里（仓库永远够得着）、展开后带里不再有；页脚不再有 "Fetched … ago"，那句话进了 Fetch 钮的提示；开着下拉时切换侧栏会把它收起
+ * [POS]: 2026-11-08「Solco Git 侧栏：仓库切换放到最下方」决定（用户："把仓库的切换放到侧栏最下方，在我们原来 Solco 最底部切换仓库的地方，代替掉…使用跟切换仓库一样的样式"）的回归防线
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,13 +17,13 @@ import (
 	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
-// The workspace chip is the foot's: at the bottom of the sidebar, in a row
+// The repository chip is the foot's: at the bottom of the sidebar, in a row
 // with the Settings button, and the band carries no second one.
-func TestTheWorkspaceChipSitsInTheSidebarFoot(t *testing.T) {
+func TestTheRepositoryChipSitsInTheSidebarFoot(t *testing.T) {
 	w, pump, tt := openThree(t)
-	chip, ok := tt.Find("Workspace: gamma")
+	chip, ok := tt.Find("Repository: gamma")
 	if !ok {
-		t.Fatalf("no workspace chip: %q", tt.Texts())
+		t.Fatalf("no repository chip: %q", tt.Texts())
 	}
 	gear, okGear := tt.Find("Settings")
 	if !okGear {
@@ -40,11 +40,11 @@ func TestTheWorkspaceChipSitsInTheSidebarFoot(t *testing.T) {
 	}
 
 	// Its pull-down opens upward, above the chip.
-	if err := tt.Click("Workspace: gamma"); err != nil {
+	if err := tt.Click("Repository: gamma"); err != nil {
 		t.Fatal(err)
 	}
 	settle(tt, pump, 3)
-	field, ok := tt.Find("Search workspaces")
+	field, ok := tt.Find("Search repositories")
 	if !ok {
 		t.Fatalf("the pull-down did not open; texts: %q", tt.Texts())
 	}
@@ -57,9 +57,9 @@ func TestTheWorkspaceChipSitsInTheSidebarFoot(t *testing.T) {
 // While the sidebar is shut the foot is gone, so the band carries the chip;
 // opening the sidebar again takes it back, and a pull-down left open does not
 // follow the chip from one place to the other.
-func TestTheBandCarriesTheWorkspaceChipOnlyWhileTheSidebarIsShut(t *testing.T) {
+func TestTheBandCarriesTheRepositoryChipOnlyWhileTheSidebarIsShut(t *testing.T) {
 	w, pump, tt := openThree(t)
-	if err := tt.Click("Workspace: gamma"); err != nil {
+	if err := tt.Click("Repository: gamma"); err != nil {
 		t.Fatal(err)
 	}
 	settle(tt, pump, 3)
@@ -72,12 +72,12 @@ func TestTheBandCarriesTheWorkspaceChipOnlyWhileTheSidebarIsShut(t *testing.T) {
 	if w.picker.open {
 		t.Error("the pull-down stayed open and would reappear on the band's chip")
 	}
-	chip, ok := tt.Find("Workspace: gamma")
+	chip, ok := tt.Find("Repository: gamma")
 	if !ok || chip.Y > 60 {
 		t.Fatalf("with the sidebar shut the chip should be on the band (top): %v %v", chip, ok)
 	}
 	// It is the same control: it opens the same list and switches.
-	if err := tt.Click("Workspace: gamma"); err != nil {
+	if err := tt.Click("Repository: gamma"); err != nil {
 		t.Fatal(err)
 	}
 	settle(tt, pump, 3)
@@ -91,7 +91,7 @@ func TestTheBandCarriesTheWorkspaceChipOnlyWhileTheSidebarIsShut(t *testing.T) {
 
 	w.toggleSidebar()
 	settle(tt, pump, 4)
-	chip, ok = tt.Find("Workspace: alpha")
+	chip, ok = tt.Find("Repository: alpha")
 	if !ok || chip.Y < 800-60 {
 		t.Errorf("with the sidebar open again the chip should be in the foot: %v %v", chip, ok)
 	}
@@ -120,7 +120,7 @@ func TestFetchTipCarriesTheFetchedLabel(t *testing.T) {
 // While the sidebar slides, its foot is still on screen and the band already
 // carries the chip: two chips in one frame. Only one may own the pull-down —
 // two popovers on one handle crash the build ("Handle bound to two controls").
-func TestOnlyOneWorkspaceChipOwnsThePullDownWhileTheSidebarSlides(t *testing.T) {
+func TestOnlyOneRepositoryChipOwnsThePullDownWhileTheSidebarSlides(t *testing.T) {
 	for _, collapse := range []bool{true, false} {
 		w, pump, tt := openThree(t)
 		if !collapse { // start shut, so the first frame of opening has both chips too
@@ -138,7 +138,7 @@ func TestOnlyOneWorkspaceChipOwnsThePullDownWhileTheSidebarSlides(t *testing.T) 
 		}
 		tt.Advance(time.Second)
 		tt.Frame()
-		if _, ok := tt.Find("Search workspaces"); !ok && w.picker.open {
+		if _, ok := tt.Find("Search repositories"); !ok && w.picker.open {
 			t.Errorf("collapse=%v: the pull-down is open but not drawn once the slide is over", collapse)
 		}
 	}

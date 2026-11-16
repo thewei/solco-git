@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: sidebar.go 的提交右键菜单（Reset Current Branch to Here）、git_fork_more.go 的 confirmResetTo / runReset、真实临时仓库
- * [OUTPUT]: Reset 菜单的界面合同：Soft / Mixed / Hard 各自先确认、再把分支挪到所点的提交，并留下 Git 规定的那种工作区（Soft 保持暂存、Mixed 退回未暂存、Hard 连文件一起回去）
+ * [OUTPUT]: Reset 菜单的界面合同：Soft / Mixed / Hard 各自先确认、再把分支挪到所点的提交，并留下 Git 规定的那种仓库（Soft 保持暂存、Mixed 退回未暂存、Hard 连文件一起回去）
  * [POS]: 2026-11-14 LazyGit 对齐批次；内核合同在 solco-gitkit gitworkbench/fork_more_test.go
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

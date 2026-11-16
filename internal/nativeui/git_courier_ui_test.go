@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: git_courier_ui.go、真实临时仓库与它的第二个 worktree
- * [OUTPUT]: Change Courier 界面的合同：从文件菜单 / 已选行 / Custom Patch 条送到另一个 worktree；先预检再送，不干净时按钮不可用并说明原因；送达只进目标工作区且源不变；Move 后源里这些改动消失（整文件、行、提交里的文件）；没有其它 worktree 时给出原因而不开面板；换目标即重新预检；设置 SOLCOGIT_EVIDENCE 时落 PNG
+ * [OUTPUT]: Change Courier 界面的合同：从文件菜单 / 已选行 / Custom Patch 条送到另一个 worktree；先预检再送，不干净时按钮不可用并说明原因；送达只进目标仓库且源不变；Move 后源里这些改动消失（整文件、行、提交里的文件）；没有其它 worktree 时给出原因而不开面板；换目标即重新预检；设置 SOLCOGIT_EVIDENCE 时落 PNG
  * [POS]: 2026-11-12 决定第 (13) 条的界面防线；内核合同在 solco-gitkit gitworkbench/courier_test.go
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

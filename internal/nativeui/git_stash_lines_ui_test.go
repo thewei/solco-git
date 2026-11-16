@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: git_stash_lines_ui.go、真实临时仓库
- * [OUTPUT]: 行级 stash 界面的合同：跨 hunk 选行后 hunk 行出现 “Stash N Lines…”，点它得到预填说明的对话框，确认后 stash 只含选中的行、工作区只少这些行；文件已有暂存改动时按钮不可用并说明原因；对话框打开后仓库换了就拒绝；设置 SOLCOGIT_EVIDENCE 时落 PNG
+ * [OUTPUT]: 行级 stash 界面的合同：跨 hunk 选行后 hunk 行出现 “Stash N Lines…”，点它得到预填说明的对话框，确认后 stash 只含选中的行、仓库只少这些行；文件已有暂存改动时按钮不可用并说明原因；对话框打开后仓库换了就拒绝；设置 SOLCOGIT_EVIDENCE 时落 PNG
  * [POS]: 2026-11-12 决定第 (14) 条的界面防线；内核合同在 solco-gitkit gitworkbench/stash_lines_test.go
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

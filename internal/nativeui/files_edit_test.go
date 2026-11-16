@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: files_edit.go、files_native_preview.go、真实临时仓库、headless ui.Tester
- * [OUTPUT]: Files 就地编辑的合同（2026-11-13 决定第 (1)(2) 条）：默认只读且铅笔钮开关；⌘S 原子写盘（权限、CRLF、不留临时文件、失败不动原文件且缓冲区仍脏）；有未保存编辑时切文件 / Git 写操作先问，Cancel 什么都不动、Discard 之后才继续、Save 先写后继续，不碰工作区的操作不问；磁盘被改写：干净缓冲区静默重载、脏缓冲区只标记且 Save 拒绝、Keep mine 之后才能覆盖；截断 / 非文本不可编辑；退出前的未保存确认
+ * [OUTPUT]: Files 就地编辑的合同（2026-11-13 决定第 (1)(2) 条）：默认只读且铅笔钮开关；⌘S 原子写盘（权限、CRLF、不留临时文件、失败不动原文件且缓冲区仍脏）；有未保存编辑时切文件 / Git 写操作先问，Cancel 什么都不动、Discard 之后才继续、Save 先写后继续，不碰仓库的操作不问；磁盘被改写：干净缓冲区静默重载、脏缓冲区只标记且 Save 拒绝、Keep mine 之后才能覆盖；截断 / 非文本不可编辑；退出前的未保存确认
  * [POS]: 每条规则都做过变异检查（去掉询问分支 / 去掉原子重命名 / 去掉磁盘签名比较，对应测试必红）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -365,16 +365,16 @@ func TestQuitAsksWhenAFileHasUnsavedEdits(t *testing.T) {
 	}
 }
 
-func TestRemovingAWorkspaceWithUnsavedEditsAsks(t *testing.T) {
+func TestRemovingARepositoryWithUnsavedEditsAsks(t *testing.T) {
 	w, _, sh, _, _ := editShell(t, map[string][]byte{"a.txt": []byte("one\n")}, "a.txt")
-	ws := w.workspaces[w.active]
-	if w.workspaceNeedsConfirm(ws) {
-		t.Fatal("a clean workspace is removed without a question")
+	ws := w.repositories[w.active]
+	if w.repositoryNeedsConfirm(ws) {
+		t.Fatal("a clean repository is removed without a question")
 	}
 	sh.toggleEditing()
 	typeAtEnd(sh, "x")
-	if !w.workspaceNeedsConfirm(ws) {
-		t.Fatal("unsaved edits are lost with the workspace: ask")
+	if !w.repositoryNeedsConfirm(ws) {
+		t.Fatal("unsaved edits are lost with the repository: ask")
 	}
 }
 

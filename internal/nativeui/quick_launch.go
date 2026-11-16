@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 window.go 的工作区与最近列表、welcome.go 的 recentBranches（最近仓库的分支名）、mygo/ui 的 Modal/键盘事件
- * [OUTPUT]: 对外提供 Quick Launch（⇧⌘O）：quickItems（工作区与最近的仓库，按输入过滤、名字命中靠前，输入路径时多一行"打开该路径"）、quickRow（一行：文件夹、命中高亮的名字、路径与分支、当前工作区的对勾/有草稿的圆点；工作区下拉共用）、openQuickLaunch、quickLaunchView（浮层：输入框 + 两节列表 + 底部键位提示；↑↓ 选、↵ 切换或打开、esc 关）
- * [POS]: 打开仓库的快捷路径：同一个仓库根只有一个工作区，所以"打开"一个已在清单里的仓库就是切过去；列表项的"动作"全部走 window.go（chooseWorkspace / OpenRepository）
+ * [INPUT]: 依赖 window.go 的仓库与最近列表、welcome.go 的 recentBranches（最近仓库的分支名）、mygo/ui 的 Modal/键盘事件
+ * [OUTPUT]: 对外提供 Quick Launch（⇧⌘O）：quickItems（仓库与最近的仓库，按输入过滤、名字命中靠前，输入路径时多一行"打开该路径"）、quickRow（一行：文件夹、命中高亮的名字、路径与分支、当前仓库的对勾/有草稿的圆点；仓库下拉共用）、openQuickLaunch、quickLaunchView（浮层：输入框 + 两节列表 + 底部键位提示；↑↓ 选、↵ 切换或打开、esc 关）
+ * [POS]: 打开仓库的快捷路径：同一个仓库根只有一个仓库，所以"打开"一个已在清单里的仓库就是切过去；列表项的"动作"全部走 window.go（chooseRepository / OpenRepository）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,13 +27,13 @@ type quickLaunch struct {
 
 // quickItem is one row of Quick Launch.
 type quickItem struct {
-	Name, Path  string // Path is the repository root, absolute
-	Branch      string // "" until known
-	Open        bool   // a workspace
-	WorkspaceID int    // the workspace, when Open
-	Current     bool   // the workspace in front
-	Dirty       bool   // a commit message or a Git operation is pending in it
-	Typed       bool   // the "open the path you typed" row
+	Name, Path   string // Path is the repository root, absolute
+	Branch       string // "" until known
+	Open         bool   // a repository
+	RepositoryID int    // the repository, when Open
+	Current      bool   // the repository in front
+	Dirty        bool   // a commit message or a Git operation is pending in it
+	Typed        bool   // the "open the path you typed" row
 }
 
 // quickMatch scores how well a repository answers the query: every
@@ -66,7 +66,7 @@ func quickMatch(query, name, path string) (score int, ok bool) {
 }
 
 // quickItems is the list for a query: the typed path (when the query reads as
-// one), then the workspaces, then the recent repositories that are not one —
+// one), then the open repositories, then the recent ones that are not open —
 // each section filtered by the query and ordered by how well the name matches,
 // otherwise as they were.
 func quickItems(open, recent []quickItem, query string) []quickItem {
@@ -99,15 +99,15 @@ func quickItems(open, recent []quickItem, query string) []quickItem {
 }
 
 // quickRows gathers the palette's source rows from the window: every
-// workspace, and the recent roots that are not one.
+// repository, and the recent roots that are not one.
 func (w *Window) quickRows() (open, recent []quickItem) {
-	labels := w.workspaceLabels()
+	labels := w.repositoryLabels()
 	shown := map[string]bool{}
-	for i, ws := range w.workspaces {
+	for i, ws := range w.repositories {
 		shown[ws.sh.dir] = true
 		open = append(open, quickItem{
-			Name: labels[i], Path: ws.sh.dir, Open: true, WorkspaceID: ws.id,
-			Current: i == w.active, Dirty: w.workspaceNeedsConfirm(ws),
+			Name: labels[i], Path: ws.sh.dir, Open: true, RepositoryID: ws.id,
+			Current: i == w.active, Dirty: w.repositoryNeedsConfirm(ws),
 			Branch: ws.sh.currentBranchName(),
 		})
 	}
@@ -122,18 +122,18 @@ func (w *Window) quickRows() (open, recent []quickItem) {
 // openQuickLaunch shows the palette with an empty query.
 func (w *Window) openQuickLaunch() { w.openQuickTab(quickTabRepos) }
 
-// launch acts on a row: switch to a workspace, otherwise open the repository
-// (which makes it one).
+// launch acts on a row: switch to its entry, otherwise open the repository
+// (which adds it to the list).
 func (w *Window) launch(item quickItem) {
 	w.quick.open = false
 	if item.Open {
-		w.chooseWorkspace(item.WorkspaceID)
+		w.chooseRepository(item.RepositoryID)
 		return
 	}
 	w.OpenRepository(item.Path, "", "")
 }
 
-// quickLaunchView is the palette: a query field over the workspaces and the
+// quickLaunchView is the palette: a query field over the repositories and the
 // recent repositories. ↑ ↓ move, ↵ switches or opens, esc closes.
 func (w *Window) quickLaunchView(c *ui.Context) {
 	q := &w.quick
@@ -163,7 +163,7 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 	})
 }
 
-// quickReposBody is the Repos tab, the former Quick Launch: the workspaces
+// quickReposBody is the Repos tab, the former Quick Launch: the repositories
 // and the recent repositories under a query field.
 func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	t := c.Theme()
@@ -194,7 +194,7 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 				case item.Typed:
 					head = "Path"
 				case item.Open:
-					head = "Workspaces"
+					head = "Repositories"
 				}
 				if head != section {
 					section = head
@@ -217,13 +217,13 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		ui.Spacer(c)
 		if compactButton(c, "Open Repository…").Clicked() {
 			q.open = false
-			w.chooseRepository()
+			w.pickRepositoryFolder()
 		}
 	})
 }
 
 // quickRow is one row: the folder glyph, the name with the matched part in
-// the accent, the path and branch, and — for a workspace — a dot while
+// the accent, the path and branch, and — for a repository — a dot while
 // something in it is pending and a check on the one in front. scope keeps the
 // keys of two lists that show the same repository apart.
 func (w *Window) quickRow(c *ui.Context, k *gorexColors, item quickItem, query string, selected bool, scope string) ui.Element {

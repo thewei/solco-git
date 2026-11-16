@@ -1,8 +1,8 @@
 package nativeui
 
 /**
- * [INPUT]: MyGo 官方 plugins/terminal（Ghostty libghostty-vt，运行时加载，mygo build 放进 Contents/Resources）、shell.go 的 Shell 与舞台（frame.go stage）、window_workspaces.go 的移除确认
- * [OUTPUT]: 底部终端抽屉（2026-11-13 决定第 (5) 条 In Solco Git）：⌃` 开关（View 菜单与标题带按钮），每个工作区一个用户登录 shell、工作目录 = 仓库根；抽屉头有 Restart / Close；还有进程在跑时 Close / Restart / 移除工作区先问；窗口收起 / 工作区移除时终端随之结束
+ * [INPUT]: MyGo 官方 plugins/terminal（Ghostty libghostty-vt，运行时加载，mygo build 放进 Contents/Resources）、shell.go 的 Shell 与舞台（frame.go stage）、window_repositories.go 的移除确认
+ * [OUTPUT]: 底部终端抽屉（2026-11-13 决定第 (5) 条 In Solco Git）：⌃` 开关（View 菜单与标题带按钮），每个仓库一个用户登录 shell、工作目录 = 仓库根；抽屉头有 Restart / Close；还有进程在跑时 Close / Restart / 移除仓库先问；窗口收起 / 仓库移除时终端随之结束
  * [POS]: 这是本应用自己的本地 shell，不是 Herdr 也不是第二个运行时：不持久化、不恢复、不记录终端字节。插件没有"前台进程"接口，所以用一层 sh 包装先把自己的 pid 写到临时文件再 exec 成登录 shell（pid 不变），"有进程在跑" = 该 pid 有子进程（pgrep -P）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,7 +33,7 @@ const (
 	termWrapper = `printf %s "$$" > "$` + termPidEnv + `"; sh=${SHELL:-/bin/zsh}; exec -a "-${sh##*/}" "$sh"`
 )
 
-// termDrawer is one workspace's terminal: whether the drawer is showing, the
+// termDrawer is one repository's terminal: whether the drawer is showing, the
 // shell behind it and the sheets that ask before it ends.
 type termDrawer struct {
 	open     bool

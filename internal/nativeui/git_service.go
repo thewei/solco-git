@@ -36,7 +36,7 @@ type gitService struct {
 	graphGen     atomic.Uint64
 	sequencerGen atomic.Uint64
 
-	// root binding: resolved repo root of the workspace ("", not a repo).
+	// root binding: resolved repo root of the repository ("", not a repo).
 	root             string
 	rootBusy         bool
 	rootResolvingCWD string
@@ -243,7 +243,7 @@ func (s *Shell) onUI(fn func()) {
 	s.win.Update(fn)
 }
 
-// syncGitContext rebinds the Git context to the workspace's repository
+// syncGitContext rebinds the Git context to the front repository's
 // root. A context change resets the diff/changes presentation (plan §6).
 // The root cache distinguishes "not yet resolved" from a confirmed
 // non-repository, so the first real repository always resolves (P0-03).
@@ -381,13 +381,13 @@ func (s *Shell) resetGitContextState() {
 	s.changesTree = nil
 }
 
-// workspaceContext derives the current WorkspaceContextKey.
-func (s *Shell) workspaceContext() WorkspaceContextKey {
+// repositoryContext derives the current RepositoryContextKey.
+func (s *Shell) repositoryContext() RepositoryContextKey {
 	root := ""
 	if s.git != nil {
 		root = s.git.root
 	}
-	return WorkspaceContextKey{RepoRoot: root}
+	return RepositoryContextKey{RepoRoot: root}
 }
 
 // gitRepoName returns the repository directory name for the header.

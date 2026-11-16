@@ -198,10 +198,10 @@ func emptyState(c *ui.Context, title, detail string, action ...func()) {
 	})
 }
 
-// workspaceEmptyBanner is a compact, top-aligned empty state for the
+// repositoryEmptyBanner is a compact, top-aligned empty state for the
 // Terminal-adjacent Chat/Diff surfaces. It uses the same layout and tokens
 // everywhere, instead of a centered modal-like card in the main canvas.
-func workspaceEmptyBanner(c *ui.Context, glyph *ui.SVG, title, detail string, actions func()) {
+func repositoryEmptyBanner(c *ui.Context, glyph *ui.SVG, title, detail string, actions func()) {
 	const emptyBannerMessageBasis float32 = 200 // the least width the message keeps before the actions wrap below it
 	t := c.Theme()
 	tokens := designTokens(t.Dark)

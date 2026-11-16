@@ -1,5 +1,5 @@
 // Package settings is Solco Git's own preference store: a few Git workbench
-// cosmetics and the window's restorable state (the workspaces). It keeps
+// cosmetics and the window's restorable state (the repositories). It keeps
 // its own file under the app's user-data directory and imports nothing from
 // Solco (2026-11-07 decision, item 4).
 //
@@ -77,18 +77,20 @@ type WorkbenchSettings struct {
 	AutoSave bool `json:"auto_save,omitempty"`
 }
 
-// WindowSettings is the window's restorable state: the workspaces the user
-// keeps — the repositories the title band's pull-down lists — and which one
-// was in front, plus the repositories opened before (the welcome page and
-// Quick Launch list them).
+// WindowSettings is the window's restorable state: the repositories the user
+// keeps — the ones the title band's pull-down lists — and which one was in
+// front, plus the repositories opened before (the welcome page and Quick
+// Launch list them).
 type WindowSettings struct {
-	// Workspaces are in the order the pull-down lists them: the user's order,
+	// Repositories are in the order the pull-down lists them: the user's order,
 	// new ones last.
-	Workspaces []WorkspaceSettings `json:"workspaces,omitempty"`
-	// Tabs is where the builds with a tab strip kept that same list; Migrate
-	// folds it into Workspaces, and a save writes only Workspaces.
-	Tabs   []WorkspaceSettings `json:"tabs,omitempty"`
-	Active int                 `json:"active,omitempty"`
+	Repositories []RepositorySettings `json:"repositories,omitempty"`
+	// Workspaces is what builds before the 2026-11-16 rename called that same
+	// list, and Tabs what the builds with a tab strip called it; Migrate folds
+	// them into Repositories, and a save writes only Repositories.
+	Workspaces []RepositorySettings `json:"workspaces,omitempty"`
+	Tabs       []RepositorySettings `json:"tabs,omitempty"`
+	Active     int                  `json:"active,omitempty"`
 	// Recent holds repository roots, newest first, capped at RecentMax.
 	Recent []string `json:"recent,omitempty"`
 	// SidebarWidth is the sidebar's dragged width; 0 keeps the default.
@@ -99,7 +101,7 @@ type WindowSettings struct {
 }
 
 // PaneSizes are the dragged sizes of the resizable regions, in points. They are
-// window-wide: a workspace that opens takes them; they hold no content.
+// window-wide: a repository that opens takes them; they hold no content.
 type PaneSizes struct {
 	// StagedHeight is the Staged list's height in Changes.
 	StagedHeight int `json:"staged_height,omitempty"`
@@ -111,22 +113,28 @@ type PaneSizes struct {
 	TerminalHeight int `json:"terminal_height,omitempty"`
 }
 
-// Migrate folds the keys an older build wrote into the current ones, so a
-// document from the tab-strip era keeps its repositories as workspaces. It is
-// idempotent.
+// Migrate folds the keys an older build wrote into the current one: the
+// "workspaces" list of the builds before the rename to "repositories", and the
+// "tabs" list of the tab-strip era. A document that already has repositories is
+// not overridden (the newer key wins, then the older one). It is idempotent.
 func (w *WindowSettings) Migrate() {
-	if len(w.Workspaces) == 0 && len(w.Tabs) > 0 {
-		w.Workspaces = w.Tabs
+	if len(w.Repositories) == 0 {
+		switch {
+		case len(w.Workspaces) > 0:
+			w.Repositories = w.Workspaces
+		case len(w.Tabs) > 0:
+			w.Repositories = w.Tabs
+		}
 	}
-	w.Tabs = nil
+	w.Workspaces, w.Tabs = nil, nil
 }
 
 // RecentMax bounds Window.Recent.
 const RecentMax = 12
 
-// WorkspaceSettings is one workspace. Root is the repository's top-level
+// RepositorySettings is one repository of the window. Root is the repository's top-level
 // directory; View is "changes", "commits" or "files".
-type WorkspaceSettings struct {
+type RepositorySettings struct {
 	Root string `json:"root"`
 	View string `json:"view,omitempty"`
 }

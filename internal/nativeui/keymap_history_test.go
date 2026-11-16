@@ -8,7 +8,7 @@ import (
 )
 
 /**
- * [INPUT]: keymap_history.go、真实临时仓库（gitFixture：main 有三个提交，feature 指向第二个，工作区有未提交改动）、headless ui.Tester 的按键
+ * [INPUT]: keymap_history.go、真实临时仓库（gitFixture：main 有三个提交，feature 指向第二个，仓库有未提交改动）、headless ui.Tester 的按键
  * [OUTPUT]: 2026-11-16 键盘 P3 的合同：Commits 列表的键开出与右键菜单同一批确认框 / 预览表，多选时只有批量键作用；引用树的键作用于光标所在的那一行
  * [POS]: 每个键只验证「开出了什么」，不验证 git 结果（那是菜单动作自己的测试）；Space 在提交上是唯一真正动 HEAD 的键，单独验证
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

@@ -2,8 +2,8 @@ package nativeui
 
 /**
  * [INPUT]: window_menu.go MenuBar、headless 窗口
- * [OUTPUT]: 应用菜单合同：About 之后才是 Check for Updates…（只在 main 接上更新器时才有，每次重装菜单都拿一个新的菜单项），Settings… 与 Quit 不丢；File 菜单没有标签的残留（New Tab / Close Tab），⌘W 是 Close Window，View 菜单换工作区的两项带 ⇧⌘] / ⇧⌘[，View 的 Back ⌘[ / Forward ⌘]，Window 菜单的 ⌃⇥ / ⌃⇧⇥ 是可见项且真的换工作区（Hidden 项的键位不触发，整条菜单栏不允许有带键位的 Hidden 项），View ▸ Highlight Moved Lines 默认勾选、选一次关、再选一次开
- * [POS]: 2026-11-07「Solco Git」决定里更新通道（G6）与 2026-11-08 工作区下拉在应用一侧的回归防线；没有更新器的 headless 窗口菜单里一个更新项都没有
+ * [OUTPUT]: 应用菜单合同：About 之后才是 Check for Updates…（只在 main 接上更新器时才有，每次重装菜单都拿一个新的菜单项），Settings… 与 Quit 不丢；File 菜单没有标签的残留（New Tab / Close Tab），⌘W 是 Close Window，View 菜单换仓库的两项带 ⇧⌘] / ⇧⌘[，View 的 Back ⌘[ / Forward ⌘]，Window 菜单的 ⌃⇥ / ⌃⇧⇥ 是可见项且真的换仓库（Hidden 项的键位不触发，整条菜单栏不允许有带键位的 Hidden 项），View ▸ Highlight Moved Lines 默认勾选、选一次关、再选一次开
+ * [POS]: 2026-11-07「Solco Git」决定里更新通道（G6）与 2026-11-08 仓库下拉在应用一侧的回归防线；没有更新器的 headless 窗口菜单里一个更新项都没有
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -87,9 +87,9 @@ func fileAndViewItems(w *Window) map[string]string {
 }
 
 // The tab strip is gone, so are its menu items: ⌘W is the standard Close
-// Window (the window hides, the workspaces stay), there is no New Tab, and the
-// two View items that stepped through tabs step through workspaces.
-func TestMenusSpeakWorkspacesNotTabs(t *testing.T) {
+// Window (the window hides, the repositories stay), there is no New Tab, and the
+// two View items that stepped through tabs step through repositories.
+func TestMenusSpeakRepositoriesNotTabs(t *testing.T) {
 	w, _ := newTestWindow(t)
 	items := fileAndViewItems(w)
 	for _, gone := range []string{"New Tab", "Close Tab", "Show Next Tab", "Show Previous Tab"} {
@@ -98,14 +98,14 @@ func TestMenusSpeakWorkspacesNotTabs(t *testing.T) {
 		}
 	}
 	for label, accelerator := range map[string]string{
-		"Close Window":            accelCloseWindow,
-		"Open Repository…":        accelOpen,
-		"Quick Launch…":           accelQuickLaunch,
-		"Go to File…":             accelGoToFile,
-		"Find in Files…":          accelFindInFiles,
-		"Toggle Terminal":         accelTerminal,
-		"Show Next Workspace":     accelNextWorkspace,
-		"Show Previous Workspace": accelPrevWorkspace,
+		"Close Window":             accelCloseWindow,
+		"Open Repository…":         accelOpen,
+		"Quick Launch…":            accelQuickLaunch,
+		"Go to File…":              accelGoToFile,
+		"Find in Files…":           accelFindInFiles,
+		"Toggle Terminal":          accelTerminal,
+		"Show Next Repository":     accelNextRepository,
+		"Show Previous Repository": accelPrevRepository,
 	} {
 		got, ok := items[label]
 		if !ok || got != accelerator {
@@ -137,7 +137,7 @@ func itemNamed(items []*mygo.MenuItem, label string) *mygo.MenuItem {
 }
 
 // ⌘[ and ⌘] are the View menu's Back and Forward, ⌃⇥ and ⌃⇧⇥ the Window
-// menu's workspace stepping: AppKit gives Control-Tab to no view, so a menu
+// menu's repository stepping: AppKit gives Control-Tab to no view, so a menu
 // item is the only way to catch it, and a hidden item's key equivalent does not
 // fire (real-machine run 2026-11-08) — so the items are visible, and no item
 // of the menu bar may be hidden with a key.
@@ -150,28 +150,28 @@ func TestMenusCarryHistoryAndControlTab(t *testing.T) {
 			t.Errorf("View ▸ %s = %+v, want accelerator %q", label, item, accelerator)
 		}
 	}
-	next, prev := itemNamed(window, "Show Next Workspace"), itemNamed(window, "Show Previous Workspace")
+	next, prev := itemNamed(window, "Show Next Repository"), itemNamed(window, "Show Previous Repository")
 	if next == nil || next.Accelerator != "Ctrl+Tab" || prev == nil || prev.Accelerator != "Ctrl+Shift+Tab" {
-		t.Fatalf("Window ▸ Show Next/Previous Workspace = %+v / %+v, want Ctrl+Tab / Ctrl+Shift+Tab", next, prev)
+		t.Fatalf("Window ▸ Show Next/Previous Repository = %+v / %+v, want Ctrl+Tab / Ctrl+Shift+Tab", next, prev)
 	}
 	if next.Hidden || prev.Hidden || next.Disabled || prev.Disabled {
 		t.Errorf("the Control-Tab items must be visible and enabled: next hidden=%v disabled=%v, prev hidden=%v disabled=%v",
 			next.Hidden, next.Disabled, prev.Hidden, prev.Disabled)
 	}
 
-	// The items step the workspaces, wrapping.
+	// The items step the repositories, wrapping.
 	if w.active != 2 {
 		t.Fatalf("gamma should be in front: active=%d", w.active)
 	}
 	next.Click(next, nil)
 	settle(tt, pump, 2)
 	if w.active != 0 {
-		t.Errorf("⌃⇥ from the last workspace should wrap to the first: active=%d", w.active)
+		t.Errorf("⌃⇥ from the last repository should wrap to the first: active=%d", w.active)
 	}
 	prev.Click(prev, nil)
 	settle(tt, pump, 2)
 	if w.active != 2 {
-		t.Errorf("⌃⇧⇥ from the first workspace should wrap to the last: active=%d", w.active)
+		t.Errorf("⌃⇧⇥ from the first repository should wrap to the last: active=%d", w.active)
 	}
 
 	var walk func(items []*mygo.MenuItem, path string)

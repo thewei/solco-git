@@ -6,20 +6,20 @@ import (
 	"github.com/thewei/solco-git/internal/settings"
 )
 
-// WorkspaceSurfaceKind is the center surface of the Changes / Commits view:
+// RepositorySurfaceKind is the center surface of the Changes / Commits view:
 // the Diff review, or the Commit editor over it. (Solco's Terminal and Chat
 // surfaces do not exist here.)
-type WorkspaceSurfaceKind string
+type RepositorySurfaceKind string
 
 const (
-	WorkspaceSurfaceDiff   WorkspaceSurfaceKind = "diff"
-	WorkspaceSurfaceCommit WorkspaceSurfaceKind = "commit"
+	RepositorySurfaceDiff   RepositorySurfaceKind = "diff"
+	RepositorySurfaceCommit RepositorySurfaceKind = "commit"
 )
 
-// WorkspaceContextKey identifies the repository a surface state belongs to.
-// RepoRoot is the resolved Git repository root of the workspace ("" when its
+// RepositoryContextKey identifies the repository a surface state belongs to.
+// RepoRoot is the resolved Git repository root of the repository ("" when its
 // directory is not inside a repository).
-type WorkspaceContextKey struct {
+type RepositoryContextKey struct {
 	RepoRoot string
 }
 
@@ -52,28 +52,28 @@ type CommitSurfaceState struct {
 	ResetAuthor bool
 }
 
-// workspaceSurfaceState is the UI-independent primary-surface state machine
+// repositorySurfaceState is the UI-independent primary-surface state machine
 // for one /workspace center (plan §6 transition table). Pure state: no Herdr
 // objects, no Git calls, no IO — transition tests run headless.
-type workspaceSurfaceState struct {
+type repositorySurfaceState struct {
 	mu sync.Mutex
 
-	kind    WorkspaceSurfaceKind
-	context WorkspaceContextKey
+	kind    RepositorySurfaceKind
+	context RepositoryContextKey
 	diff    DiffSurfaceState
 	commit  CommitSurfaceState
 	// previous is the surface restored when a Commit cancels.
-	previous WorkspaceSurfaceKind
+	previous RepositorySurfaceKind
 }
 
-// start puts the machine on the Diff review, where every workspace begins.
-func (w *workspaceSurfaceState) start(ctx WorkspaceContextKey) {
+// start puts the machine on the Diff review, where every repository begins.
+func (w *repositorySurfaceState) start(ctx RepositoryContextKey) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.kind, w.previous, w.context = WorkspaceSurfaceDiff, WorkspaceSurfaceDiff, ctx
+	w.kind, w.previous, w.context = RepositorySurfaceDiff, RepositorySurfaceDiff, ctx
 }
 
-func (w *workspaceSurfaceState) current() WorkspaceSurfaceKind {
+func (w *repositorySurfaceState) current() RepositorySurfaceKind {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.kind
@@ -81,7 +81,7 @@ func (w *workspaceSurfaceState) current() WorkspaceSurfaceKind {
 
 // openDiff implements "changed file click" / "Changes open": switch to the
 // Diff surface for path ("" = current/first selection).
-func (w *workspaceSurfaceState) openDiff(ctx WorkspaceContextKey, path string) {
+func (w *repositorySurfaceState) openDiff(ctx RepositoryContextKey, path string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.context != ctx {
@@ -92,38 +92,38 @@ func (w *workspaceSurfaceState) openDiff(ctx WorkspaceContextKey, path string) {
 		w.diff.SelectedPath = path
 	}
 	w.previous = w.previousSurfaceFor(w.kind)
-	w.kind = WorkspaceSurfaceDiff
+	w.kind = RepositorySurfaceDiff
 }
 
 // previousSurfaceFor remembers where a Commit cancel should land.
-func (w *workspaceSurfaceState) previousSurfaceFor(from WorkspaceSurfaceKind) WorkspaceSurfaceKind {
-	return WorkspaceSurfaceDiff
+func (w *repositorySurfaceState) previousSurfaceFor(from RepositorySurfaceKind) RepositorySurfaceKind {
+	return RepositorySurfaceDiff
 }
 
 // openCommit implements "Commit action → Commit". The preflight capture is
 // flagged; the caller fills it right after (must not render a commit that
 // silently trusts a stale snapshot).
-func (w *workspaceSurfaceState) openCommit() {
+func (w *repositorySurfaceState) openCommit() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.kind == WorkspaceSurfaceCommit {
+	if w.kind == RepositorySurfaceCommit {
 		return
 	}
 	w.previous = w.kind
-	w.kind = WorkspaceSurfaceCommit
+	w.kind = RepositorySurfaceCommit
 	w.commit = CommitSurfaceState{Selected: map[string]bool{}}
 }
 
 // cancelCommit implements "Commit cancel → previous Diff".
-func (w *workspaceSurfaceState) cancelCommit() WorkspaceSurfaceKind {
+func (w *repositorySurfaceState) cancelCommit() RepositorySurfaceKind {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.kind != WorkspaceSurfaceCommit {
+	if w.kind != RepositorySurfaceCommit {
 		return w.kind
 	}
 	w.kind = w.previous
 	if w.kind == "" {
-		w.kind = WorkspaceSurfaceDiff
+		w.kind = RepositorySurfaceDiff
 	}
 	w.commit = CommitSurfaceState{}
 	return w.kind
@@ -131,29 +131,29 @@ func (w *workspaceSurfaceState) cancelCommit() WorkspaceSurfaceKind {
 
 // commitSucceeded implements "Commit success with changes → Diff refreshed"
 // and "Commit success no changes → Diff empty state".
-func (w *workspaceSurfaceState) commitSucceeded(remainingChanges bool) WorkspaceSurfaceKind {
+func (w *repositorySurfaceState) commitSucceeded(remainingChanges bool) RepositorySurfaceKind {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.kind != WorkspaceSurfaceCommit {
+	if w.kind != RepositorySurfaceCommit {
 		return w.kind
 	}
-	w.kind = WorkspaceSurfaceDiff
+	w.kind = RepositorySurfaceDiff
 	w.commit.ErrText = ""
 	return w.kind
 }
 
 // branchSwitched keeps the Diff surface and refreshes (plan §6: "switch
 // branch → remain Diff + refresh").
-func (w *workspaceSurfaceState) branchSwitched() {
+func (w *repositorySurfaceState) branchSwitched() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.kind == WorkspaceSurfaceCommit {
-		w.kind = WorkspaceSurfaceDiff
+	if w.kind == RepositorySurfaceCommit {
+		w.kind = RepositorySurfaceDiff
 	}
 }
 
 // isValid reports whether a stored surface state can be restored for ctx.
-func (w *workspaceSurfaceState) isValid(ctx WorkspaceContextKey) bool {
+func (w *repositorySurfaceState) isValid(ctx RepositoryContextKey) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.context == ctx && w.kind != ""
@@ -161,18 +161,18 @@ func (w *workspaceSurfaceState) isValid(ctx WorkspaceContextKey) bool {
 
 // showSurface switches between the Diff review and the Commit editor. There
 // is no Terminal to go back to: asking for anything but Commit lands on Diff.
-func (s *Shell) showSurface(kind WorkspaceSurfaceKind) {
-	if s.surface.current() == WorkspaceSurfaceCommit && kind != WorkspaceSurfaceCommit && s.holdCommitNavigation() {
+func (s *Shell) showSurface(kind RepositorySurfaceKind) {
+	if s.surface.current() == RepositorySurfaceCommit && kind != RepositorySurfaceCommit && s.holdCommitNavigation() {
 		return
 	}
 	if s.surface.current() == kind {
 		return
 	}
 	switch kind {
-	case WorkspaceSurfaceCommit:
+	case RepositorySurfaceCommit:
 		s.openCommitSurface()
 	default:
-		s.surface.openDiff(s.workspaceContext(), s.surface.diff.SelectedPath)
+		s.surface.openDiff(s.repositoryContext(), s.surface.diff.SelectedPath)
 		s.ensureGitSnapshot(false)
 	}
 }
@@ -201,7 +201,7 @@ func (s *Shell) toggleDiffLayout() {
 // editor into a native modal over the underlying Diff Review.
 func (s *Shell) openCommitSurface() {
 	s.gitMore.pushAfterCommit = false
-	if s.surface.current() == WorkspaceSurfaceCommit {
+	if s.surface.current() == RepositorySurfaceCommit {
 		s.commitDialogOpen = true
 		return
 	}
@@ -237,12 +237,12 @@ func (s *Shell) requestCancelCommit() {
 // The caller may navigate only after the modal is cleanly cancelled. An
 // edited draft asks for deliberate Discard; no view or surface change occurs.
 func (s *Shell) holdCommitNavigation() bool {
-	if s.surface.current() != WorkspaceSurfaceCommit {
+	if s.surface.current() != RepositorySurfaceCommit {
 		return false
 	}
 	s.commitDialogOpen = true
 	s.requestCancelCommit()
-	return s.surface.current() == WorkspaceSurfaceCommit
+	return s.surface.current() == RepositorySurfaceCommit
 }
 
 // cancelCommitSurface leaves Commit back to the Diff review.

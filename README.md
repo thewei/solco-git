@@ -7,7 +7,7 @@
 
 ![Solco Git: unstaged and staged files with their diffs](site/assets/screens/product-hero.webp)
 
-A native macOS Git client with a Files viewer: Fork's way of working on a repository, plus reading its source. One window, a workspace per repository chosen from a pull-down in the title band. Go + [MyGo](https://github.com/egoist/mygo) Native UI; it reads and changes repositories through the `git` CLI only (the runner in [`solco-gitkit`](https://github.com/thewei/solco-gitkit)). There is no Herdr, Pane, terminal or agent in it (a "workspace" here is this app's own list of repositories).
+A native macOS Git client with a Files viewer: Fork's way of working on a repository, plus reading its source. One window, every repository you work on chosen from a pull-down in the title band. Go + [MyGo](https://github.com/egoist/mygo) Native UI; it reads and changes repositories through the `git` CLI only (the runner in [`solco-gitkit`](https://github.com/thewei/solco-gitkit)). There is no Herdr, Pane, terminal or agent in it (the window's list of repositories is this app's own, not Herdr's workspaces).
 
 It is the standalone form of what [Solco](https://github.com/thewei/solco)'s Git and Files views used to be. Solco links here one way, through the URL scheme below; Solco Git keeps its own preferences and imports nothing from Solco.
 
@@ -23,7 +23,7 @@ Grab the latest `.dmg` (Apple Silicon or Intel) from [Releases](https://github.c
 | Commits | Commit graph with branch / tag / stash decoration, ref sidebar (branches, remotes, tags, stashes, worktrees, submodules), commit review with **Diff \| Tree** (the whole tree at that commit, as Fork's File Tree), fetch / pull (ff, merge, rebase) / push, **Push Multiple…** (several branches and tags in one push, never forced), reflog |
 | Files | Ignore-aware tree, native code view; Markdown rendered by MyGo's own Markdown view with a **Rendered \| Source** switch (up to 2 MiB, source beyond) that draws raw HTML, math and Mermaid and has its own find (**⌘F**); PNG / JPEG / GIF / WebP / BMP shown as native bitmaps, an SVG drawn with an **Image \| Source** switch, AVIF / ICO on a tiny page of the system engine, **Quick Look** / Copy Path / Reveal in Finder on a row, a preview or the Actions menu, start page, **Changed \| All** with M / U marks and folder dots, change bars in the gutter, **Plain \| Blame**, History, new / rename / delete |
 | Images | A changed image shows 2-up, **Swipe** or **Onion** compare |
-| Window | One window; the title band's **workspace pull-down** always names the repository in front — open it to search the list (it scrolls past a fixed height), ↵ switches and re-reads; **Settings → Workspaces** adds, reorders and removes them; every repository opened from anywhere (⌘O, a link, a dropped folder, Recent) joins the list; restored on launch, the same repository never opens twice. **Quick Launch** (⇧⌘O), recents, drop a folder on the window. A workspace here is this app's own list of repositories, not Herdr's |
+| Window | One window; the title band's **repository pull-down** always names the repository in front — open it to search the list (it scrolls past a fixed height), ↵ switches and re-reads; **Settings → Repositories** adds, reorders and removes them; every repository opened from anywhere (⌘O, a link, a dropped folder, Recent) joins the list; restored on launch, the same repository never opens twice. **Quick Launch** (⇧⌘O), recents, drop a folder on the window. The list of repositories is this app's own, not Herdr's workspaces |
 
 Not in it, by decision: Clone and credential handling, accounts / pull requests, Git Flow and LFS, custom commands, statistics, AI review and AI commit messages, snapshots, force push and `git clean`, "Open as Workspace" (that is Solco's).
 
@@ -73,10 +73,10 @@ open -a "Solco Git" /path/to/a/folder
 |---|---|
 | ⌘O | Open Repository… |
 | ⇧⌘O | Quick Launch |
-| ⌘W | Close Window (hides it, the workspaces stay) |
-| ⇧⌘] / ⇧⌘[ | Next / previous workspace |
-| ⌃⇥ / ⌃⇧⇥ | Next / previous workspace (Window menu — on macOS only a visible menu item can carry Control-Tab) |
-| ⌘[ / ⌘] | Back / Forward through the workspaces and views you have been to (also the arrows at the sidebar's right edge) |
+| ⌘W | Close Window (hides it, the repositories stay) |
+| ⇧⌘] / ⇧⌘[ | Next / previous repository |
+| ⌃⇥ / ⌃⇧⇥ | Next / previous repository (Window menu — on macOS only a visible menu item can carry Control-Tab) |
+| ⌘[ / ⌘] | Back / Forward through the repositories and views you have been to (also the arrows at the sidebar's right edge) |
 | ⌘1 ⌘2 ⌘3 | Changes, Commits, Files |
 | ⌘R | Refresh |
 | ⌘B | Toggle sidebar |
@@ -84,7 +84,7 @@ open -a "Solco Git" /path/to/a/folder
 
 ## Data and logs
 
-Preferences are one file, `settings.json` (atomic write, mode 0600), in MyGo's per-app user-data directory: the appearance and density switches, a few workbench cosmetics (auto-fetch interval, split diff, hidden refs, folded merges, ref-tree folds, Hide Stashes), and the window's workspaces (repository path and view), recents and sidebar width. Nothing else is stored: no credentials, no commit messages, no diffs.
+Preferences are one file, `settings.json` (atomic write, mode 0600), in MyGo's per-app user-data directory: the appearance and density switches, a few workbench cosmetics (auto-fetch interval, split diff, hidden refs, folded merges, ref-tree folds, Hide Stashes), and the window's repositories (repository path and view), recents and sidebar width. Nothing else is stored: no credentials, no commit messages, no diffs.
 
 Logs are structured and size-bounded under MyGo's `PathLogs` (2 MiB active + 3 backups). They carry operation names, counts, errors and timing; never repository paths, commit messages, diffs, file contents, credentials or the parameters of a `solcogit://` link. (`SOLCOGIT_LOG_LEVEL=debug` is opt-in and adds one line that names the repository root of a snapshot refresh.) An unpackaged `go tool mygo dev` run uses its own name (`Solco-Git-dev`), so its data and logs stay apart from the installed app's.
 
@@ -92,7 +92,7 @@ Logs are structured and size-bounded under MyGo's `PathLogs` (2 MiB active + 3 b
 
 - Built on upstream MyGo v0.8.1. Solco's vendored fork carries patches for its terminal, tray and a WebView bridge crash after tens of thousands of page messages; none is carried here. A WebView appears in two places only: the **Open Preview** window for an HTML file (a loopback page, no message bridge), and a page of a few hundred bytes that shows an AVIF or ICO file (built in Go, no script, stylesheet file or network, created when such a file is picked and destroyed when another is).
 - Markdown past 2 MiB reads as source; a long document shows as rows of a virtual list, so opening cost follows what is in view, not the file. In the rendered view a remote image never loads (a document makes no network request) and an image shows only when it stands alone in its paragraph. Raw HTML is translated into what the view can draw — no colours, widths or row spans, `<details>` always open, scripts, styles, frames, forms and media dropped; math and Mermaid are drawn in Go within fixed size and time bounds and fall back to their source with the reason; emoji shortcodes are not drawn. Find does not search raw-HTML blocks, math or diagrams, and Esc closes its bar only while the field has the focus (Done otherwise).
-- A workspace refreshes and auto-fetches only after it was first shown this session; one you switch back to is re-read at once.
+- A repository refreshes and auto-fetches only after it was first shown this session; one you switch back to is re-read at once.
 - Quick Launch has no ⇧↵ (open in a new window): there is one window.
 
 ## License

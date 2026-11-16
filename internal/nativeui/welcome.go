@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 window.go 的最近列表与 OpenRepository/chooseRepository、gitworkbench.Runner 的当前分支读取、resources.AppIconPNG
+ * [INPUT]: 依赖 window.go 的最近列表与 OpenRepository/pickRepositoryFolder、gitworkbench.Runner 的当前分支读取、resources.AppIconPNG
  * [OUTPUT]: 对外提供 Window.welcome（清单为空时显示同一张应用图标、一句话、Open Repository…、最近仓库与拖入提示）、loadRecentBranches（后台读取最近仓库分支）、dropFolders（接收窗口拖入的文件夹）
- * [POS]: 窗口在没有工作区时的唯一内容；拖入、点最近、⌘O、Quick Launch 都汇到 OpenRepository，不在这里开第二条路
+ * [POS]: 窗口在没有仓库时的唯一内容；拖入、点最近、⌘O、Quick Launch 都汇到 OpenRepository，不在这里开第二条路
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,7 +41,7 @@ func (w *Window) welcome(c *ui.Context) {
 				// wrapped to a single orphan word under the centered title.
 				ui.Text(c, "Review changes, browse history, read source.").
 					FontSize(Typography().Body).TextColor(t.TextMuted)
-				ui.Text(c, "Each repository you open becomes a workspace.").
+				ui.Text(c, "Each repository you open stays in your list.").
 					FontSize(Typography().Body).TextColor(t.TextMuted)
 				ui.Box(c).Height(18).Shrink(0).PassThrough()
 				open := regularPrimaryButton(c, "").Label("Open Repository…").Gap(Spacing().S)
@@ -51,7 +51,7 @@ func (w *Window) welcome(c *ui.Context) {
 					tipKeycaps(c, acceleratorKeycaps(accelOpen), t.Dark, t.AccentText)
 				})
 				if open.Clicked() {
-					w.chooseRepository()
+					w.pickRepositoryFolder()
 				}
 				w.recentCard(c)
 				ui.Box(c).Height(12).Shrink(0).PassThrough()

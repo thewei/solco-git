@@ -241,7 +241,7 @@ func (s *Shell) currentBranchName() string {
 
 // openChanges opens the Changes-driven Diff surface (changed-file click).
 func (s *Shell) openChanges(path string) {
-	ctx := s.workspaceContext()
+	ctx := s.repositoryContext()
 	if path == "" {
 		path = firstChangedPath(s.gitSnapshot())
 	}

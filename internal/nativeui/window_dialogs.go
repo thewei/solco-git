@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 window.go 的设置与工作区、window_workspaces.go 的工作区管理与移除确认、settings 包的偏好文档、ds_components 的分组行、quick_launch.go 的浮层
- * [OUTPUT]: 对外提供 Window.windowDialogs（窗口级浮层：Settings 偏好面板、移除有草稿/正在运行的工作区前的确认、Quick Launch）、settingsSheet（Workspaces 工作区管理、Appearance 外观/侧栏密度/增强对比度、Window 恢复窗口与工作区、Files 富文本预览（仅当应用内嵌了预览页，`webPageShipped`）、Git 自动抓取）
- * [POS]: 不属于任何一个仓库工作区的浮层；偏好写入走 mutateSettings（落盘、广播给每个工作区、必要时重装已读过的工作区的自动抓取计时器）
+ * [INPUT]: 依赖 window.go 的设置与仓库、window_repositories.go 的仓库管理与移除确认、settings 包的偏好文档、ds_components 的分组行、quick_launch.go 的浮层
+ * [OUTPUT]: 对外提供 Window.windowDialogs（窗口级浮层：Settings 偏好面板、移除有草稿/正在运行的仓库前的确认、Quick Launch）、settingsSheet（Repositories 仓库管理、Appearance 外观/侧栏密度/增强对比度、Window 恢复窗口与仓库、Files 富文本预览（仅当应用内嵌了预览页，`webPageShipped`）、Git 自动抓取）
+ * [POS]: 不属于任何一个仓库仓库的浮层；偏好写入走 mutateSettings（落盘、广播给每个仓库、必要时重装已读过的仓库的自动抓取计时器）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,7 @@ import (
 	"github.com/thewei/solco-git/internal/settings"
 )
 
-// windowDialogs renders the window's own modals over whatever workspace is in
+// windowDialogs renders the window's own modals over whatever repository is in
 // front.
 func (w *Window) windowDialogs(c *ui.Context) {
 	w.settingsSheet(c)
@@ -39,7 +39,7 @@ func (w *Window) settingsSheet(c *ui.Context) {
 			ui.Scroll(c).FillWidth().MaxHeight(clampF(windowH-180, 460, 720)).
 				BorderWidth(0, 0, 1, 0).BorderColor(designTokens(c.Theme().Dark).BorderSubtle).Children(func() {
 				ui.Column(c).FillWidth().Gap(Spacing().L).Children(func() {
-					w.workspacesGroup(c)
+					w.repositoriesGroup(c)
 					settingsGroup(c, "Appearance",
 						row("Theme", "", func() {
 							chosen := appearanceIndex(cfg.General.Appearance)
@@ -63,8 +63,8 @@ func (w *Window) settingsSheet(c *ui.Context) {
 					w.languageServersGroup(c)
 					w.terminalGroup(c, cfg)
 					settingsGroup(c, "Window",
-						row("Restore window and workspaces", "Reopens your workspaces, on the one you left, at the same place on screen.", func() {
-							if on, changed := settingSwitch(c, "Restore window and workspaces", cfg.General.RestoreWindow); changed {
+						row("Restore window and repositories", "Reopens your repositories, on the one you left, at the same place on screen.", func() {
+							if on, changed := settingSwitch(c, "Restore window and repositories", cfg.General.RestoreWindow); changed {
 								w.change(func(v *settings.Settings) { v.General.RestoreWindow = on })
 							}
 						}),
@@ -75,12 +75,12 @@ func (w *Window) settingsSheet(c *ui.Context) {
 								w.change(func(v *settings.Settings) { v.Workbench.NoFetchOnFocus = !on })
 							}
 						}),
-						row("Auto-fetch", "Fetches the remote of each workspace you have opened this session, quietly, in the background. It never merges or pushes.", func() {
+						row("Auto-fetch", "Fetches the remote of each repository you have opened this session, quietly, in the background. It never merges or pushes.", func() {
 							label := autoFetchLabel(cfg.Workbench.AutoFetchMinutes)
 							if selectField(c, &label, autoFetchLabels()).Label("Auto-fetch").Changed() {
 								w.change(func(v *settings.Settings) { v.Workbench.AutoFetchMinutes = autoFetchMinutes(label) })
-								for _, ws := range w.workspaces {
-									// Only a workspace that was read keeps a timer; the
+								for _, ws := range w.repositories {
+									// Only a repository that was read keeps a timer; the
 									// ones never shown stay quiet until their first visit.
 									if ws.sh.git != nil && ws.sh.git.root != "" {
 										ws.sh.rearmAutoFetch()
