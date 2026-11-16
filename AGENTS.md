@@ -42,4 +42,4 @@ The tests run a real `git` binary against temporary repositories and render head
 
 ## Git safety
 
-Do not stage, commit, tag, push, reset or rewrite Git state unless asked. `go.work` is machine-local and stays untracked. Publishing follows `docs/releasing.md`: a gitkit change is tagged in `solco-gitkit` first, then taken here (and in `solco`) with `GOWORK=off go get` + `go mod tidy`; the updater secret key never enters the repository.
+Do not stage, commit, tag, push, reset or rewrite Git state unless asked. `go.work` is machine-local and stays untracked. Publishing follows `docs/releasing.md`: a gitkit change is tagged in `solco-gitkit` first, then taken here (and in `solco`) with `GOWORK=off go get` + `go mod tidy`; the updater secret key never enters the repository. A push first gets the outbound secret scan and the author check of the `solco-commit` skill (in the Solco repository), then `env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_SYSTEM git push origin main`; only when asked.
