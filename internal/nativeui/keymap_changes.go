@@ -30,21 +30,20 @@ func keyChangesReady(s *Shell) bool {
 }
 
 // keyTargets lists the files a key acts on, in snapshot order: the multi-choice
-// when there is one, else the cursor row (a folder stands for the files under
-// it).
+// when there is one (a chosen folder stands for the pane's files under it),
+// else the cursor row (a folder likewise).
 func (s *Shell) keyTargets() []string {
 	sc, snap := s.keyScope, s.gitSnapshot()
 	if sc == nil || snap == nil {
 		return nil
 	}
 	if sc.choice != nil && sc.choice.Len() > 0 {
-		var paths []string
-		for _, cf := range snap.Files {
-			if sc.choice.Has(cf.Path) {
-				paths = append(paths, cf.Path)
-			}
+		unstaged, staged := s.splitSections(snap)
+		files := unstaged
+		if sc.pane == gdViewStaged {
+			files = staged
 		}
-		return paths
+		return choiceFiles(sc.choice, files)
 	}
 	if sc.selected < 0 || sc.selected >= len(sc.rows) {
 		return nil

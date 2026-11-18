@@ -32,6 +32,10 @@ func (s *Shell) gdChangedTreeList(c *ui.Context, pal *gdPalette, rows []gitworkb
 			return i
 		}
 		state.Selection = choice
+		// Press a row and drag over others to choose them, as the pointer
+		// passes (MyGo's own list behaviour: Shift-click's range, Cmd adds,
+		// the edge scrolls). A plain press still chooses and opens that row.
+		state.DragSelect = true
 	}
 	// MyGo paints a chosen row in the theme's accent (opaque blue while the
 	// list has focus), which sat far brighter than the neutral selection the
@@ -126,7 +130,11 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 
 	chosen := false
 	if choice != nil && !node.Dir && node.File != nil {
-		chosen = choice.Has(node.Path)
+		chosen = choice.Has(node.Path) || underChosenFolder(choice, node.Path)
+	} else if choice != nil && node.Dir && choice.Len() > 1 {
+		// A folder is chosen only beside other rows: alone it is a click on
+		// its disclosure (pruneChoice).
+		chosen = choice.Has(node.Path) || underChosenFolder(choice, node.Path)
 	}
 	selected := false
 	if !node.Dir && node.File != nil {
@@ -238,6 +246,7 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 	if node.Dir && !s.gdReviewingCommit() && (pane == gdViewUnstaged || pane == gdViewStaged) {
 		paths := gitDirectoryPaths(s.gitSnapshot(), node.Path, pane)
 		r.ContextMenu(func(m *ui.Menu) {
+			s.selectionItems(m, pane, choice, node.Path)
 			if choice != nil && m.Item("Select All Files in Folder").Disabled(len(paths) == 0).Chosen() {
 				for _, path := range paths {
 					choice.Add(path)
@@ -254,9 +263,39 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 	if !node.Dir && node.File != nil {
 		cf := *node.File
 		r.ContextMenu(func(m *ui.Menu) {
+			s.selectionItems(m, pane, choice, cf.Path)
 			s.gdRowContextMenu(m, &cf)
 		})
 	}
+}
+
+// selectionItems opens the menu of a row that is one of several chosen with
+// Stage / Unstage for all of them: the rows' own items act on that row alone,
+// and a menu that quietly drops the rest of the choice is a trap (2026-11-18).
+func (s *Shell) selectionItems(m *ui.Menu, pane gdViewSide, choice *ui.Selection[string], row string) {
+	if choice == nil || choice.Len() < 2 || s.gdReviewingCommit() || (pane != gdViewUnstaged && pane != gdViewStaged) {
+		return
+	}
+	if !choice.Has(row) && !underChosenFolder(choice, row) {
+		return
+	}
+	snap := s.gitSnapshot()
+	if snap == nil {
+		return
+	}
+	unstaged, staged := s.splitSections(snap)
+	files, verb, action := unstaged, "Stage", s.stageFiles
+	if pane == gdViewStaged {
+		files, verb, action = staged, "Unstage", s.unstageFiles
+	}
+	paths := choiceFiles(choice, files)
+	if len(paths) < 2 {
+		return
+	}
+	if m.Item(verb + " " + pluralFiles(len(paths))).Disabled(s.git.opBusy).Chosen() {
+		action(paths)
+	}
+	m.Separator()
 }
 
 // gdRowAction returns the hover action of a pane's file row: Stage in the

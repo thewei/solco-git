@@ -3,6 +3,7 @@ package nativeui
 import (
 	"cmp"
 	"fmt"
+	"path"
 	"strings"
 	"time"
 
@@ -379,35 +380,68 @@ func panePaths(files []gitworkbench.ChangeFile) []string {
 }
 
 // pruneChoice drops chosen paths the pane no longer shows, so a staged,
-// unstaged or filtered-away file cannot linger in its old pane's choice.
+// unstaged or filtered-away file cannot linger in its old pane's choice. A
+// chosen folder stays while it is a folder of the pane, but only beside other
+// rows: a folder alone in the choice is the click that opened or closed it,
+// not a choice (2026-11-18), so the pane's Stage button keeps meaning "the
+// whole pane" after one.
 func pruneChoice(choice *ui.Selection[string], files []gitworkbench.ChangeFile) {
 	if choice.Len() == 0 {
 		return
 	}
 	shown := make(map[string]bool, len(files))
+	dirs := make(map[string]bool)
 	for _, cf := range files {
 		shown[cf.Path] = true
+		for dir := path.Dir(cf.Path); dir != "." && dir != "/" && !dirs[dir]; dir = path.Dir(dir) {
+			dirs[dir] = true
+		}
 	}
-	for path := range choice.All() {
-		if !shown[path] {
-			choice.Remove(path)
+	for key := range choice.All() {
+		if !shown[key] && !dirs[key] {
+			choice.Remove(key)
+		}
+	}
+	if choice.Len() == 1 {
+		for key := range choice.All() {
+			if !shown[key] {
+				choice.Clear()
+			}
 		}
 	}
 }
 
-// gdActionPaths returns the paths a pane's Stage/Unstage action targets:
-// the Cmd/Shift selection when there is one, else every file of the pane.
-func gdActionPaths(choice *ui.Selection[string], files []gitworkbench.ChangeFile) []string {
-	if choice.Len() == 0 {
-		return panePaths(files)
-	}
+// choiceFiles resolves a pane's choice to the files it acts on, in the pane's
+// order: a chosen file stands for itself, a chosen folder for every file of
+// the pane under it. files is the pane's file list.
+func choiceFiles(choice *ui.Selection[string], files []gitworkbench.ChangeFile) []string {
 	paths := make([]string, 0, choice.Len())
 	for _, cf := range files {
-		if choice.Has(cf.Path) {
+		if choice.Has(cf.Path) || underChosenFolder(choice, cf.Path) {
 			paths = append(paths, cf.Path)
 		}
 	}
 	return paths
+}
+
+// underChosenFolder reports a folder above file in the choice.
+func underChosenFolder(choice *ui.Selection[string], file string) bool {
+	for dir := path.Dir(file); dir != "." && dir != "/"; dir = path.Dir(dir) {
+		if choice.Has(dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// gdActionPaths returns the paths a pane's Stage/Unstage action targets:
+// the files of the selection (a chosen folder counts its files) when there
+// is one, else every file of the pane.
+func gdActionPaths(choice *ui.Selection[string], files []gitworkbench.ChangeFile) []string {
+	if choice.Len() == 0 {
+		return panePaths(files)
+	}
+	return choiceFiles(choice, files)
 }
 
 // gdSectionHeader is one pane's title row: the shared tree header (chevron,
