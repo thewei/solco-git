@@ -7,5 +7,5 @@ go.work.sum
 # mygo build output.
 build/
 
-# Private maintainer documents, linked from the private solco-docs (never committed).
+# Private maintainer documents, linked from the private Hub (never committed).
 /docs

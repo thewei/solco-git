@@ -14,7 +14,7 @@ internal/applog/ - size-bounded structured logging (2 MiB active + 3 backups) an
 scripts/ - kit-parity.sh: how far the UI kit has drifted from the sibling `../solco` (local only)
 resources/ - the 1024 × 1024 app icon used by MyGo packaging and embedded in the welcome page
 site/ - the GitHub Pages landing site (static HTML/CSS, no build step; https://thewei.github.io/solco-git/)
-docs/ - [private: link into ../solco-docs] releasing.md: the updater key/secret setup (done) and the routine tag-and-publish steps
+docs/ - [private: link into private Hub] releasing.md: the updater key/secret setup (done) and the routine tag-and-publish steps
 .github/workflows/ - checks.yml (vet + test + unsigned build + bundle structure on macOS), release.yml (tag → draft release with signed update manifests; stops early when the updater key is not set up) and pages.yml (deploys site/)
 </directory>
 
@@ -29,6 +29,6 @@ Product rule: **Solco Git is a Git client with an in-place Files editor, not a w
 
 Implementation rule: do not hand-roll what a mature owner has. Search in order: `git` through `solco-gitkit` → MyGo native components/official plugins → a proven compatible implementation → custom code. A missing Git capability is added to `solco-gitkit` (with a real-repository test), never as a second way of running `git` here.
 
-Private-assets rule: **code, tests and the rules an agent obeys live here; the development record (the release runbook, Solco's decisions and designs, keys) lives in the private `../solco-docs`, linked in at the same paths.** Read through the link; write and commit there (`commit-docs.sh` of the `solco-docs` skill in the Solco repository), never copy it into this repository or its commit messages; every commit is authored as the user's GitHub identity. Details: `AGENTS.md` "Private assets (solco-docs)".
+Private-assets rule: **private docs, skills, evidence and device facts live in the private Hub; design originals in a separate private design repository** and are linked into this checkout; signing keys and keystores live only in its separate `.secrets` repository. Read through the links; commit private edits in Hub (`commit-docs.sh`), not in this repository. Never leak private contents into public files, logs or commits. See `AGENTS.md` "Private assets (private Hub)".
 
 [PROTOCOL]: 变更时更新此头部，然后检查子目录 CLAUDE.md
