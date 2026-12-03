@@ -225,7 +225,7 @@ func (s *Shell) lspBind(code *editor.State, path string) {
 	code.OnInput = s.lspInput
 	code.OnDefinition = func(offset int) {
 		d := &s.lsp.doc
-		if d.path != path {
+		if d.path != path || d.buf == nil {
 			return
 		}
 		if st := s.lspManager().Status(path); st.State == lsp.StateMissing {
@@ -243,7 +243,7 @@ func (s *Shell) lspBind(code *editor.State, path string) {
 				line, col, length = lspTargetBytes(locs[0])
 			}
 			s.applyOnUI(func() {
-				if s.lsp.doc.buf != buf || buf.Version() != version {
+				if buf == nil || s.lsp.doc.buf != buf || buf.Version() != version {
 					return
 				}
 				s.lspGoToAt(locs, err, line, col, length)
