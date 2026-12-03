@@ -30,19 +30,21 @@ type conflictRow struct {
 }
 
 type conflictSheetState struct {
-	open     bool
-	loading  bool
-	err      string
-	path     string
-	sides    gitworkbench.ConflictSides
-	rows     []conflictRow
-	hunks    []*gitworkbench.ConflictHunk
-	choices  []gitworkbench.HunkChoice
-	derived  string // the Result the choices make
-	result   *editor.State
-	showBase bool
-	list     ui.ListState
-	gen      int
+	open       bool
+	loading    bool
+	applying   bool
+	discardAsk bool
+	err        string
+	path       string
+	sides      gitworkbench.ConflictSides
+	rows       []conflictRow
+	hunks      []*gitworkbench.ConflictHunk
+	choices    []gitworkbench.HunkChoice
+	derived    string // the Result the choices make
+	result     *editor.State
+	showBase   bool
+	list       ui.ListState
+	gen        int
 }
 
 func (s *Shell) openConflictEditor(path string) {
@@ -164,7 +166,8 @@ func (s *Shell) conflictSheet(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	ui.Modal(c, &cs.open, func() {
+	modalOpen := true
+	ui.Modal(c, &modalOpen, func() {
 		windowW, windowH := c.Size()
 		w := clampF(windowW-80, 520, 1120)
 		h := clampF(windowH-80, 320, 720)
@@ -179,25 +182,45 @@ func (s *Shell) conflictSheet(c *ui.Context) {
 			switch {
 			case cs.loading:
 				busyNote(c, "Reading the three versions…")
-			case cs.err != "":
+			case cs.err != "" && !cs.sides.Editable:
 				ui.Text(c, cs.err).FontSize(Typography().Body).TextColor(t.Warning)
 			case !cs.sides.Editable:
 				s.conflictWholeFile(c)
 			default:
+				if cs.err != "" {
+					ui.Text(c, cs.err).FontSize(Typography().BodySmall).TextColor(t.Danger)
+				}
 				s.conflictEditor(c)
+			}
+			if cs.discardAsk {
+				ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "Discard manual edits to the conflict result?").FontSize(Typography().BodySmall).FontWeight(WeightMedium).Grow(1).MinWidth(0)
+					if compactButton(c, "Keep Editing").Clicked() {
+						cs.discardAsk = false
+					}
+					if compactButton(c, "Discard Edits").Clicked() {
+						cs.discardAsk = false
+						cs.open = false
+					}
+				})
+				return
 			}
 			ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 				if cs.sides.Editable && !cs.loading {
 					s.conflictStatus(c)
 					ui.Spacer(c)
 				}
-				if regularButton(c, "Cancel").Clicked() {
-					cs.open = false
+				if regularButton(c, "Cancel").Disabled(cs.applying).Clicked() {
+					if cs.edited() {
+						cs.discardAsk = true
+					} else {
+						cs.open = false
+					}
 				}
 				if cs.sides.Editable && !cs.loading {
 					content := cs.result.Buffer.String()
 					blocked := gitworkbench.HasConflictMarkers(content)
-					apply := regularPrimaryButton(c, "Apply & Stage").Disabled(blocked || s.git.opBusy)
+					apply := regularPrimaryButton(c, "Apply & Stage").Disabled(blocked || cs.applying || s.git.opBusy)
 					if blocked {
 						tipped(c, apply, "Decide every conflict first, or edit the markers out of the Result.")
 					}
@@ -208,6 +231,16 @@ func (s *Shell) conflictSheet(c *ui.Context) {
 			})
 		})
 	})
+	if !modalOpen && cs.open {
+		if cs.applying {
+			return
+		}
+		if cs.edited() {
+			cs.discardAsk = true
+		} else {
+			cs.open = false
+		}
+	}
 }
 
 func (s *Shell) conflictStatus(c *ui.Context) {
@@ -384,10 +417,25 @@ func conflictChoiceLabel(ch gitworkbench.HunkChoice) (string, StatusTone) {
 
 func (s *Shell) applyConflictResult(content string) {
 	cs := &s.gitMore.conflict
-	path := cs.path
-	cs.open = false
+	path, gen := cs.path, cs.gen
+	cs.applying = true
+	cs.discardAsk = false
+	cs.err = ""
 	s.runGitOp("Resolve Conflict", func(ctx context.Context, root string) (string, error) {
-		if err := s.git.runner.ResolveWith(ctx, root, path, content); err != nil {
+		err := s.git.runner.ResolveWith(ctx, root, path, content)
+		s.applyOnUI(func() {
+			cur := &s.gitMore.conflict
+			if cur.gen != gen {
+				return
+			}
+			cur.applying = false
+			if err != nil {
+				cur.err = gitFailureText(err)
+				return
+			}
+			cur.open = false
+		})
+		if err != nil {
 			return "", err
 		}
 		return "Resolved " + path + " and staged it", nil
