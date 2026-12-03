@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/thewei/solco-gitkit/filesview"
+	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
 // openFilePreview records the tree selection and routes it through the
@@ -134,8 +135,14 @@ func (s *Shell) beginNativeText(path string, flavor filesview.Flavor) {
 	// The gutter is drawn against the file's version in HEAD; what Git knows
 	// is read here, on the UI lane, and the blob itself in the background.
 	baseRel, baseNew, wantBase := s.diffBasePlan(path)
-	runner := s.git.runner
-	gitRoot := s.git.root
+	var runner *gitworkbench.Runner
+	var gitRoot string
+	if s.git != nil {
+		runner = s.git.runner
+		gitRoot = s.git.root
+	} else {
+		wantBase = false
+	}
 	type loaded struct {
 		preview  filesview.Preview
 		editable bool // whole, valid UTF-8: safe to write back
