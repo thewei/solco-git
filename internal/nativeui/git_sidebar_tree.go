@@ -265,8 +265,11 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						shown++
 						st := stash
 						s.gitTreeRow(c, gitTreeItem{title: stashTitle(st.Subject), tooltip: st.Ref + "  " + st.Subject, kind: "Stash", glyph: iconStash, commit: st.Base, review: st.Hash, name: st.Ref}, func() {
-							s.copyToClipboard(st.Ref)
+							s.openApplyStashDialog(st)
 						}, func(m *ui.Menu) {
+							if m.Item("Pop Stash").Disabled(s.git.opBusy).Chosen() {
+								s.popStash(st.Ref)
+							}
 							if m.Item("Apply Stash…").Disabled(s.git.opBusy).Chosen() {
 								s.openApplyStashDialog(st)
 							}
