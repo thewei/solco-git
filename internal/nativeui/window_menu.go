@@ -125,6 +125,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 		repo("Fetch", "", func(sh *Shell) { sh.fetchRepo() }),
 		repo("Fetch All", "", func(sh *Shell) { sh.fetchAll(false) }),
 		repo("Fetch All and Prune", "", func(sh *Shell) { sh.fetchAll(true) }),
+		do("Fetch All Open Repositories", "", w.fetchAllOpenRepositories),
 		{Label: "Pull", Submenu: []*mygo.MenuItem{
 			repo("Fast-Forward Only", "", func(sh *Shell) { sh.pullRepo() }),
 			repo("Merge", "", func(sh *Shell) { sh.pullWith(gitworkbench.PullMerge, "Pull and Merge") }),
@@ -215,6 +216,21 @@ func (w *Window) MenuBar() *mygo.Menu {
 			repo("Keyboard Shortcuts", "", func(sh *Shell) { sh.openKeyHelpForView() }),
 		}},
 	})
+}
+
+// fetchAllOpenRepositories triggers a quiet fetch on every open repository that
+// has already been visited this session.
+func (w *Window) fetchAllOpenRepositories() {
+	count := 0
+	for _, ws := range w.repositories {
+		if ws.sh.git != nil && ws.sh.git.root != "" && !ws.sh.git.opBusy {
+			ws.sh.fetchRepo()
+			count++
+		}
+	}
+	if count > 0 {
+		w.notice("Fetching " + plural(count, "repository", "repositories") + "…")
+	}
 }
 
 // clearRecent empties the recent list.
