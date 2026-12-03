@@ -73,12 +73,21 @@ func (s *Shell) applyPatchFile() {
 	if s.git == nil || s.git.root == "" || s.git.opBusy {
 		return
 	}
+	root := s.git.root
+	win := s.win
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent: s.win, Title: "Choose a patch to apply", Message: "The patch is applied to the working tree only — nothing is staged or committed. Repository ▸ Recovery… can take it back.",
+			Parent: win, Title: "Choose a patch to apply", Message: "The patch is applied to the working tree only — nothing is staged or committed. Repository ▸ Recovery… can take it back.",
 		})
 		s.applyOnUI(func() {
 			if err != nil || len(paths) == 0 || paths[0] == "" {
+				return
+			}
+			if s.git == nil || s.git.root != root {
+				s.pendingToast = "Repository changed. Reopen Apply Patch to continue."
+				return
+			}
+			if s.git.opBusy {
 				return
 			}
 			file := paths[0]
