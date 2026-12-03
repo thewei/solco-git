@@ -39,10 +39,20 @@ func (s *Shell) keyHelpSheet(c *ui.Context) {
 	t := c.Theme()
 	own, anywhere := keysIn(st.ctx)
 	ui.Modal(c, &st.open, func() {
-		ui.Column(c).Width(460).MaxWidth(560).MinWidth(0).Gap(Spacing().M).Children(func() {
+		w, _ := modalBounds(c, 460, 0, 320, 0)
+		_, windowH := c.Size()
+		maxH := float32(460)
+		if windowH > 0 {
+			maxH = clampF(windowH-180, 180, 560)
+		}
+		ui.Column(c).Width(w).MaxWidth(560).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Keyboard Shortcuts")
-			s.keyHelpGroup(c, st.ctx.title(), own)
-			s.keyHelpGroup(c, keysAny.title(), anywhere)
+			ui.Scroll(c).FillWidth().MaxHeight(maxH).Children(func() {
+				ui.Column(c).FillWidth().Gap(Spacing().M).Children(func() {
+					s.keyHelpGroup(c, st.ctx.title(), own)
+					s.keyHelpGroup(c, keysAny.title(), anywhere)
+				})
+			})
 			ui.Text(c, "These keys work while a list holds the keyboard, not while you type in a field.").
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			ui.Row(c).FillWidth().Children(func() {
