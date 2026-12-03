@@ -152,7 +152,7 @@ func (s *Shell) gdDiffList(c *ui.Context, pal *gdPalette) {
 	// The file at the top follows the scrolling, and the tree with it.
 	if first, _ := s.git.gdList.Visible(); first >= 0 && first < len(s.git.gdRows) && s.git.gdRows[first].kind != gdRowEnd {
 		file := int(s.git.gdRows[first].file)
-		if file != s.git.gdCurrent && timeSince(s.git.revealAt) > 1200*time.Millisecond {
+		if file != s.git.gdCurrent && timeSince(s.git.revealAt) > 350*time.Millisecond {
 			s.git.gdCurrent = file
 			if top := s.git.gdFiles[file].cf.Path; top != "" {
 				s.syncChangesSelectionFromDiff(top)
