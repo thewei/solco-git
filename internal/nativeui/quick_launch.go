@@ -18,11 +18,12 @@ import (
 
 // quickLaunch is the palette's state: open, the query, the highlighted row.
 type quickLaunch struct {
-	open  bool
-	tab   int // quickTabFiles / quickTabText / quickTabRepos
-	query string
-	sel   int
-	qo    *quickOpenState // the Files / Text tabs' rows and preview (quick_open.go)
+	open   bool
+	tab    int // quickTabFiles / quickTabText / quickTabRepos
+	query  string
+	sel    int
+	reveal bool
+	qo     *quickOpenState // the Files / Text tabs' rows and preview (quick_open.go)
 }
 
 // quickItem is one row of Quick Launch.
@@ -182,18 +183,20 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	field := searchField(c, &q.query).FillWidth().AutoFocus().Label("Quick Launch").
 		Placeholder("Open a repository, or type a folder path")
 	if field.Changed() {
-		q.sel = 0
+		q.sel, q.reveal = 0, true
 	}
 	if field.Shortcut(0, ui.KeyDown) {
-		q.sel = min(q.sel+1, max(len(items)-1, 0))
+		q.sel, q.reveal = min(q.sel+1, max(len(items)-1, 0)), true
 	}
 	if field.Shortcut(0, ui.KeyUp) {
-		q.sel = max(q.sel-1, 0)
+		q.sel, q.reveal = max(q.sel-1, 0), true
 	}
 	if field.Submitted() && len(items) > 0 {
 		w.launch(items[q.sel])
 		return
 	}
+	reveal := q.reveal
+	q.reveal = false
 	ui.Scroll(c).FillWidth().MaxHeight(switcherListMaxHeight + 60).Children(func() {
 		ui.Column(c).FillWidth().Gap(1).Children(func() {
 			section := ""
@@ -210,7 +213,11 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 					ui.Text(c, head).FontSize(Typography().BodySmall).FontWeight(WeightMedium).
 						TextColor(t.TextMuted).Padding(6, 10, 2)
 				}
-				if w.quickRow(c, k, item, q.query, i == q.sel, "quick").Clicked() {
+				row := w.quickRow(c, k, item, q.query, i == q.sel, "quick")
+				if reveal && i == q.sel {
+					row.ScrollIntoView()
+				}
+				if row.Clicked() {
 					w.launch(item)
 				}
 			}
