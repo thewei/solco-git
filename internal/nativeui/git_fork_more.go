@@ -255,6 +255,18 @@ func (s *Shell) remoteMenu(m *ui.Menu, remote string) {
 	if m.Item("Fetch").Disabled(s.git.opBusy).Chosen() {
 		s.fetchRemote(remote)
 	}
+	rawURL := s.remoteURL(remote)
+	if webURL := remoteWebURL(rawURL); webURL != "" {
+		if m.Item("Open in Browser").Chosen() {
+			go func() { _ = mygo.Shell.OpenExternal(webURL) }()
+		}
+	}
+	if rawURL != "" {
+		if m.Item("Copy Remote URL").Chosen() {
+			s.copyToClipboard(rawURL)
+			s.pendingToast = "Copied remote URL"
+		}
+	}
 	m.Separator()
 	if m.Item("Edit Remote URL…").Disabled(s.git.opBusy).Chosen() {
 		s.openRemoteDialog("url", remote)
@@ -266,6 +278,36 @@ func (s *Shell) remoteMenu(m *ui.Menu, remote string) {
 		s.openConfirm("git-remove-remote", remote, "Remove Remote “"+remote+"”?",
 			"Forgets the remote and its remote-tracking branches. Nothing changes on the server.")
 	}
+}
+
+// remoteWebURL converts an SSH or HTTPS Git remote URL into a safe browser URL.
+func remoteWebURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	var web string
+	switch {
+	case strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "http://"):
+		web = raw
+	case strings.HasPrefix(raw, "ssh://"):
+		rest := strings.TrimPrefix(raw, "ssh://")
+		if _, after, ok := strings.Cut(rest, "@"); ok {
+			rest = after
+		}
+		web = "https://" + rest
+	default:
+		if _, after, ok := strings.Cut(raw, "@"); ok {
+			if host, path, ok2 := strings.Cut(after, ":"); ok2 && host != "" && path != "" {
+				web = "https://" + host + "/" + path
+			}
+		}
+	}
+	web = strings.TrimSuffix(web, ".git")
+	if !safeExternalURL(web) {
+		return ""
+	}
+	return web
 }
 
 // remoteURL is the configured fetch address of a remote ("" when unknown).
