@@ -285,7 +285,7 @@ func (m *Manager) startLocked(sl *slot) {
 // restarts it (within the limit) while documents are still open.
 func (m *Manager) exited(sl *slot, cl *client) {
 	m.mu.Lock()
-	if sl.cl != cl || m.closed || cl.closing {
+	if sl.cl != cl || m.closed || cl.closing.Load() {
 		m.mu.Unlock()
 		return
 	}

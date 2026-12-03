@@ -16,6 +16,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/sourcegraph/jsonrpc2"
@@ -49,7 +51,7 @@ type client struct {
 	caps     Caps
 	syncKind int
 	done     chan struct{} // closed when the connection ends (the server exited or crashed)
-	closing  bool
+	closing  atomic.Bool
 }
 
 type stdio struct {
@@ -64,6 +66,7 @@ func startClient(ctx context.Context, argv []string, root string, sink diagSink)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = root
 	cmd.Env = childEnv()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -310,7 +313,7 @@ func (c *client) definition(ctx context.Context, path string, pos Position) ([]L
 // close ends the server in order — shutdown, exit — and kills it when it
 // does not go.
 func (c *client) close() {
-	c.closing = true
+	c.closing.Store(true)
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	_ = c.conn.Call(ctx, "shutdown", nil, nil)
@@ -325,6 +328,9 @@ func (c *client) close() {
 
 func (c *client) kill() {
 	if c.cmd.Process != nil {
+		if pid := c.cmd.Process.Pid; pid > 0 {
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+		}
 		_ = c.cmd.Process.Kill()
 	}
 	_ = c.conn.Close()
