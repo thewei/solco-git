@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -97,10 +98,10 @@ func (s *Shell) lspRelease() {
 	*d = lspDocState{}
 }
 
-// lspWanted: the open file has a server kind and is whole text.
+// lspWanted: the open file has a server kind and is whole text under MaxDocBytes.
 func (s *Shell) lspWanted() bool {
 	st := &s.rightPanel
-	if st.nativeCode == nil || st.nativeCode.Buffer == nil || st.nativePreviewPath == "" || st.nativeText == nil || st.nativeText.Truncated {
+	if st.nativeCode == nil || st.nativeCode.Buffer == nil || st.nativePreviewPath == "" || st.nativeText == nil || st.nativeText.Truncated || st.previewSize > lsp.MaxDocBytes {
 		return false
 	}
 	_, _, ok := lsp.SpecFor(st.nativePreviewPath)
@@ -399,10 +400,16 @@ func (s *Shell) lspFoot(c *ui.Context) {
 	case lsp.StateIdle, lsp.StateStarting:
 		ui.Text(c, st.Name+" starting…").FontSize(typ.Caption).TextColor(muted).SingleLine()
 	case lsp.StateOff:
-		tipped(c, ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			dot(ToneAttention)
-			ui.Text(c, st.Note).FontSize(typ.Caption).TextColor(muted).SingleLine()
-		}), "Reopen the repository to try again.")
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			tipped(c, ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+				dot(ToneAttention)
+				ui.Text(c, st.Note).FontSize(typ.Caption).TextColor(muted).SingleLine()
+			}), "Click Restart to start the language server again.")
+			if compactButton(c.Key("lsp-restart"), "Restart").Clicked() {
+				s.lspManager().Restart(path)
+				s.lspPush()
+			}
+		})
 	case lsp.StateRunning:
 		problems := d.errors + d.warnings
 		tip := st.Name
@@ -444,17 +451,31 @@ func (s *Shell) lspFoot(c *ui.Context) {
 // stats a dozen directories, so the answer is kept a few seconds; a test
 // sets fixed.
 type languageServers struct {
-	fixed []lsp.Detected
-	at    time.Time
-	last  []lsp.Detected
+	mu       sync.Mutex
+	fixed    []lsp.Detected
+	at       time.Time
+	last     []lsp.Detected
+	scanning bool
 }
 
 func (l *languageServers) list() []lsp.Detected {
 	if l.fixed != nil {
 		return l.fixed
 	}
-	if l.last == nil || time.Since(l.at) > 5*time.Second {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.last == nil {
 		l.last, l.at = lsp.Detect(), time.Now()
+		return l.last
+	}
+	if !l.scanning && time.Since(l.at) > 5*time.Second {
+		l.scanning = true
+		go func() {
+			detected := lsp.Detect()
+			l.mu.Lock()
+			l.last, l.at, l.scanning = detected, time.Now(), false
+			l.mu.Unlock()
+		}()
 	}
 	return l.last
 }

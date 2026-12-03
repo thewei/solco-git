@@ -80,9 +80,10 @@ type Manager struct {
 	hooks   Hooks
 	resolve func(Spec) []string // Spec.Resolve; tests swap it
 
-	mu     sync.Mutex
-	slots  map[string]*slot
-	closed bool
+	mu       sync.Mutex
+	slots    map[string]*slot
+	resolved map[string][]string // Spec.ID -> cached resolve result (nil slice = not installed)
+	closed   bool
 }
 
 // NewManager makes a manager for a repository root. Nothing starts until a
@@ -92,7 +93,7 @@ func NewManager(root string, hooks Hooks, resolve func(Spec) []string) *Manager 
 	if resolve == nil {
 		resolve = Spec.Resolve
 	}
-	return &Manager{root: root, hooks: hooks, resolve: resolve, slots: map[string]*slot{}}
+	return &Manager{root: root, hooks: hooks, resolve: resolve, slots: map[string]*slot{}, resolved: map[string][]string{}}
 }
 
 func (m *Manager) changed() {
@@ -101,12 +102,23 @@ func (m *Manager) changed() {
 	}
 }
 
+// resolveCached returns the installed command for sp, caching the lookup per
+// Manager so per-frame Status() calls never stat PATH repeatedly. m.mu is held.
+func (m *Manager) resolveCached(sp Spec) []string {
+	if argv, ok := m.resolved[sp.ID]; ok {
+		return argv
+	}
+	argv := m.resolve(sp)
+	m.resolved[sp.ID] = argv
+	return argv
+}
+
 // slotFor finds or creates the slot of a spec. Called with m.mu held.
 func (m *Manager) slotFor(sp Spec) *slot {
 	if sl := m.slots[sp.ID]; sl != nil {
 		return sl
 	}
-	sl := &slot{spec: sp, argv: m.resolve(sp), docs: map[string]*doc{},
+	sl := &slot{spec: sp, argv: m.resolveCached(sp), docs: map[string]*doc{},
 		sent: map[string]uint64{}, saved: map[string]int{}}
 	if sl.argv == nil {
 		sl.state = StateMissing
@@ -126,13 +138,40 @@ func (m *Manager) Status(path string) Status {
 	sl := m.slots[sp.ID]
 	if sl == nil {
 		// Never opened here: report what Open would find, without starting it.
-		argv := m.resolve(sp)
+		argv := m.resolveCached(sp)
 		if argv == nil {
 			return Status{State: StateMissing, Name: sp.Name}
 		}
 		return Status{State: StateIdle, Name: baseName(argv[0])}
 	}
 	return Status{State: sl.state, Name: commandName(sl), Note: sl.note}
+}
+
+// Restart clears a StateOff server's crash budget and starts it again if any
+// document of that language is open.
+func (m *Manager) Restart(path string) {
+	sp, _, ok := SpecFor(path)
+	if !ok {
+		return
+	}
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return
+	}
+	sl := m.slots[sp.ID]
+	if sl == nil || sl.argv == nil || sl.state != StateOff {
+		m.mu.Unlock()
+		return
+	}
+	sl.starts = nil
+	sl.note = ""
+	sl.state = StateIdle
+	if len(sl.docs) > 0 {
+		m.startLocked(sl)
+	}
+	m.mu.Unlock()
+	m.changed()
 }
 
 func commandName(sl *slot) string {
