@@ -478,7 +478,7 @@ func (s *Shell) gdPaneDivider(c *ui.Context) {
 		s.stagedPaneSized = true
 	}
 	if s.splitFinished("staged", drag) {
-		s.savePaneSizes()
+		s.savePaneSize("staged")
 	}
 }
 

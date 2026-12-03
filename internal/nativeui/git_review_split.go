@@ -50,7 +50,7 @@ func (s *Shell) gitSplitReviewSurface(c *ui.Context) {
 				s.gitUpperSized = true
 			}
 			if s.splitFinished("history", drag) {
-				s.savePaneSizes()
+				s.savePaneSize("history")
 			}
 			s.gitCommitReview(c)
 			return
@@ -148,7 +148,7 @@ func (s *Shell) gitFileNavigationColumn(c *ui.Context, body func()) {
 		s.gitFilePaneWidth = clampF(width+drag.DX, gitFilePaneMinWidth, maxWidth)
 	}
 	if s.splitFinished("filenav", drag) {
-		s.savePaneSizes()
+		s.savePaneSize("filenav")
 	}
 }
 

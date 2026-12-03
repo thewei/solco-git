@@ -41,24 +41,38 @@ func (s *Shell) splitFinished(key string, drag splitDrag) bool {
 	return drag.Reset || (was && !drag.Held)
 }
 
-// savePaneSizes writes the four sizes into the preferences; a size still at its
-// default is stored as 0, so a later change of the default reaches it.
-func (s *Shell) savePaneSizes() {
-	var p settings.PaneSizes
-	if s.stagedPaneSized {
-		p.StagedHeight = int(s.stagedPaneHeight)
-	}
-	if s.gitUpperSized {
-		p.HistoryHeight = int(s.gitUpperHeight)
-	}
-	if s.gitFilePaneWidth != gitFilePaneDefaultWidth {
-		p.FileNavWidth = int(s.gitFilePaneWidth)
-	}
-	if s.term.height != 0 && s.term.height != termDefaultHeight {
-		p.TerminalHeight = int(s.term.height)
-	}
+// savePaneSize writes one resized seam into the preferences without overwriting
+// sizes saved by other open repositories; a size still at its default is stored
+// as 0 so a later change of the default reaches it.
+func (s *Shell) savePaneSize(key string) {
 	s.applySettings(func(cfg *settings.Settings) error {
-		cfg.Window.Panes = p
+		p := &cfg.Window.Panes
+		switch key {
+		case "staged":
+			if s.stagedPaneSized {
+				p.StagedHeight = int(s.stagedPaneHeight)
+			} else {
+				p.StagedHeight = 0
+			}
+		case "history":
+			if s.gitUpperSized {
+				p.HistoryHeight = int(s.gitUpperHeight)
+			} else {
+				p.HistoryHeight = 0
+			}
+		case "filenav":
+			if s.gitFilePaneWidth != gitFilePaneDefaultWidth {
+				p.FileNavWidth = int(s.gitFilePaneWidth)
+			} else {
+				p.FileNavWidth = 0
+			}
+		case "terminal":
+			if s.term.height != 0 && s.term.height != termDefaultHeight {
+				p.TerminalHeight = int(s.term.height)
+			} else {
+				p.TerminalHeight = 0
+			}
+		}
 		return nil
 	})
 }

@@ -230,7 +230,7 @@ func (s *Shell) terminalDrawer(c *ui.Context, pageH float32) {
 		height = d.height
 	}
 	if s.splitFinished("terminal", drag) {
-		s.savePaneSizes()
+		s.savePaneSize("terminal")
 	}
 	ui.Column(c).FillWidth().Height(height).Shrink(0).MinHeight(0).Children(func() {
 		ui.Row(c).FillWidth().Height(sectionHeadHeight).Shrink(0).Padding(0, 10).Gap(8).AlignItems(ui.Center).Children(func() {
