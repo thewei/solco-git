@@ -379,6 +379,9 @@ func (w *Window) selectRepository(i int) {
 	if from := w.activeShell(); from != nil && from.holdCommitNavigation() {
 		return
 	}
+	if w.hasProtectedModal() {
+		return
+	}
 	w.active = i
 	sh := w.repositories[i].sh
 	seen := sh.git != nil && sh.git.root != ""
@@ -425,13 +428,18 @@ func (w *Window) dropRepository(id, to int) {
 	if from < 0 || to < 0 || to >= len(w.repositories) || from == to {
 		return
 	}
-	front := w.repositories[w.active]
+	var frontID int
+	if w.active >= 0 && w.active < len(w.repositories) {
+		frontID = w.repositories[w.active].id
+	}
 	ws := w.repositories[from]
 	// A new slice, not an edit in place: a view that is still ranging over the
 	// old list this frame must not see a repository twice.
 	order := slices.Delete(slices.Clone(w.repositories), from, from+1)
 	w.repositories = slices.Insert(order, to, ws)
-	w.active = w.indexOfID(front.id)
+	if frontID != 0 {
+		w.active = w.indexOfID(frontID)
+	}
 	w.saveState()
 }
 
