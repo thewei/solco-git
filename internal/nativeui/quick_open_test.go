@@ -281,3 +281,11 @@ func TestTheLocatedRowReadsApartFromTheOpenFile(t *testing.T) {
 	}
 	saveEvidence(t, "located-face", tt)
 }
+
+func TestSplitMatchUnicodeCaseFold(t *testing.T) {
+	// Kelvin sign (U+212A, 3 bytes) folds to "k" (1 byte): must not panic on a short name.
+	pre, mid, post := splitMatch("ka", "\u212A")
+	if pre != "" || mid != "k" || post != "a" {
+		t.Fatalf("splitMatch(\"ka\", \"K\") = (%q, %q, %q), want (\"\", \"k\", \"a\")", pre, mid, post)
+	}
+}

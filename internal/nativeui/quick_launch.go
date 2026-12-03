@@ -323,14 +323,15 @@ func splitMatch(name, query string) (pre, mid, post string) {
 		return name, "", ""
 	}
 	lower := strings.ToLower(name)
-	at := strings.Index(lower, strings.ToLower(tokens[0]))
+	tok := strings.ToLower(tokens[0])
+	at := strings.Index(lower, tok)
 	if at < 0 || len(lower) != len(name) { // a case fold that changes length cannot be sliced by byte
-		at = -1
-	}
-	if at < 0 {
 		return name, "", ""
 	}
-	end := at + len(tokens[0])
+	end := at + len(tok)
+	if end > len(name) {
+		return name, "", ""
+	}
 	return name[:at], name[at:end], name[end:]
 }
 
