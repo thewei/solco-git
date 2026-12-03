@@ -31,6 +31,9 @@ func (s *Shell) gitSequencerActions(c *ui.Context) {
 	if state.Kind == gitworkbench.SequencerUnsupported {
 		ui.Text(c, "This Git operation must be resolved in Terminal.").
 			FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
+		if compactButton(c, "Open Terminal").Clicked() {
+			s.openTerminal()
+		}
 	} else {
 		continueButton := compactButton(c, "Continue "+gitOperationLabel(state.Kind))
 		continueButton.Disabled(s.git.opBusy || state.Unmerged > 0)
@@ -67,9 +70,10 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 			ui.Text(c, "No conflicts left. Review the staged result, then continue.").
 				FontSize(Typography().Caption)
 		}
+		expanded := s.gitConflictFilesExpanded || len(state.UnmergedPaths) <= 5
 		ui.Row(c).FillWidth().Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 			s.gitSequencerActions(c)
-			if len(state.UnmergedPaths) > 0 {
+			if len(state.UnmergedPaths) > 5 {
 				label := "Show conflict files"
 				if s.gitConflictFilesExpanded {
 					label = "Hide conflict files"
@@ -79,13 +83,22 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 				}
 			}
 		})
-		if s.gitConflictFilesExpanded {
+		if expanded && len(state.UnmergedPaths) > 0 {
 			ui.Column(c).FillWidth().Gap(Spacing().XXS).Children(func() {
 				ui.Text(c, "Files needing resolution").FontSize(Typography().Caption).FontWeight(WeightSemibold)
 				for _, path := range state.UnmergedPaths {
 					_, index := s.gdFileForPath(path)
-					ui.Row(c).FillWidth().Gap(Spacing().XS).AlignItems(ui.Center).Children(func() {
-						link := tipped(c.Key("review-"+path), compactButton(c.Key("review-"+path), "Review Conflict: "+path).MaxWidth(210), path)
+					ui.Row(c).FillWidth().Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
+						link := tipped(c.Key("review-"+path), ui.ButtonBase(c.Key("review-"+path)).
+							Height(Controls().CompactHeight).Padding(0, 6).Radius(Radius().Control).
+							Grow(1).MinWidth(0).AlignItems(ui.Center).Label("Review Conflict: "+path), path)
+						if link.Hovered() && index >= 0 {
+							link.Background(designTokens(c.Theme().Dark).SidebarHover)
+						}
+						link.Children(func() {
+							ui.Text(c, path).Font(gdCodeFont()).FontSize(Typography().BodySmall).
+								SingleLine().Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
+						})
 						link.Disabled(index < 0)
 						if link.Clicked() && index >= 0 {
 							s.revealDiffFile(path)
