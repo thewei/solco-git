@@ -260,12 +260,16 @@ func (s *Shell) unstageFiles(paths []string) {
 // untracked files (deleted; both keep a recovery point, see git_recovery.go).
 func (s *Shell) discardChanges(paths []string) {
 	tracked, untracked := s.splitTrackedUntracked(paths)
-	if len(tracked) > 0 {
+	switch {
+	case len(tracked) > 0 && len(untracked) > 0:
+		s.openConfirm("git-discard-mixed", joinPathsTarget(tracked)+"\x01"+joinPathsTarget(untracked),
+			"Discard "+pluralFiles(len(tracked))+" & Delete "+pluralFiles(len(untracked))+"?",
+			"Tracked changes are discarded and untracked files are deleted. Solco Git keeps a recovery point: Repository ▸ Recovery… puts them back.")
+	case len(tracked) > 0:
 		s.openConfirm("git-discard", joinPathsTarget(tracked),
 			"Discard Changes in "+pluralFiles(len(tracked))+"?",
 			"Solco Git keeps a recovery point: Repository ▸ Recovery… puts the edits back.")
-	}
-	if len(untracked) > 0 {
+	case len(untracked) > 0:
 		s.openConfirm("git-delete-untracked", joinPathsTarget(untracked),
 			"Delete "+pluralFiles(len(untracked))+"?",
 			"Solco Git keeps a recovery point: Repository ▸ Recovery… puts the files back.")
@@ -663,6 +667,23 @@ func (s *Shell) runGitConfirm(kind, target string) {
 				return "", err
 			}
 			return "Deleted " + pluralFiles(len(paths)), nil
+		})
+	case "git-discard-mixed":
+		trackedPart, untrackedPart, _ := strings.Cut(target, "\x01")
+		tracked := splitPathsTarget(trackedPart)
+		untracked := splitPathsTarget(untrackedPart)
+		s.runGitOp("Discard", func(ctx context.Context, root string) (string, error) {
+			if len(tracked) > 0 {
+				if err := s.git.runner.Discard(ctx, root, tracked); err != nil {
+					return "", err
+				}
+			}
+			if len(untracked) > 0 {
+				if err := s.git.runner.DeleteUntracked(root, untracked); err != nil {
+					return "", err
+				}
+			}
+			return "Discarded " + pluralFiles(len(tracked)) + " and deleted " + pluralFiles(len(untracked)), nil
 		})
 	case "git-delete-branch":
 		s.runGitOp("Delete Branch", func(ctx context.Context, root string) (string, error) {
