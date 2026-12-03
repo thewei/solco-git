@@ -8,6 +8,7 @@ package nativeui
  */
 
 import (
+	"bufio"
 	"context"
 	"os"
 	"path/filepath"
@@ -236,11 +237,15 @@ func (s *Shell) lspBind(code *editor.State, path string) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			locs, err := mgr.Definition(ctx, path, ver, offset)
+			var line, col, length int
+			if err == nil && len(locs) > 0 {
+				line, col, length = lspTargetBytes(locs[0])
+			}
 			s.applyOnUI(func() {
 				if s.lsp.doc.buf != buf || buf.Version() != version {
 					return
 				}
-				s.lspGoTo(locs, err)
+				s.lspGoToAt(locs, err, line, col, length)
 			})
 		}()
 	}
@@ -257,6 +262,14 @@ func buf0(d *lspDocState) uint64 {
 // lspGoTo opens the first definition: inside the repository it lands in
 // Files, anywhere else it says where it is.
 func (s *Shell) lspGoTo(locs []lsp.Location, err error) {
+	var line, col, length int
+	if err == nil && len(locs) > 0 {
+		line, col, length = lspTargetBytes(locs[0])
+	}
+	s.lspGoToAt(locs, err, line, col, length)
+}
+
+func (s *Shell) lspGoToAt(locs []lsp.Location, err error, line, col, length int) {
 	if err != nil {
 		s.pendingToast = "Go to definition didn't get an answer."
 		return
@@ -266,7 +279,6 @@ func (s *Shell) lspGoTo(locs []lsp.Location, err error) {
 		return
 	}
 	loc := locs[0]
-	line, col, length := lspTargetBytes(loc)
 	if rel, ok := s.underRoot(loc.Path); ok {
 		s.revealFileAt(filepath.Join(s.dir, rel), line, col, length)
 		if len(locs) > 1 {
@@ -278,14 +290,21 @@ func (s *Shell) lspGoTo(locs []lsp.Location, err error) {
 }
 
 // lspTargetBytes turns a location's UTF-16 range into the byte line, column
-// and length Files' reveal takes, by reading the target's own line.
+// and length Files' reveal takes, by streaming only up to the target line.
 func lspTargetBytes(loc lsp.Location) (line, col, length int) {
 	line = loc.Range.Start.Line
 	text := ""
-	if b, err := os.ReadFile(loc.Path); err == nil {
-		lines := strings.Split(string(b), "\n")
-		if line >= 0 && line < len(lines) {
-			text = strings.TrimSuffix(lines[line], "\r")
+	if line >= 0 {
+		if f, err := os.Open(loc.Path); err == nil {
+			defer f.Close()
+			sc := bufio.NewScanner(f)
+			sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+			for i := 0; sc.Scan(); i++ {
+				if i == line {
+					text = strings.TrimSuffix(sc.Text(), "\r")
+					break
+				}
+			}
 		}
 	}
 	col = lsp.ByteCol(text, loc.Range.Start.Character)

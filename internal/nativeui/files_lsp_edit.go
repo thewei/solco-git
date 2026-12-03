@@ -390,52 +390,76 @@ func (s *Shell) lspRenameApply(job *lspRenameJob) {
 		path string
 		text string
 	}
-	var writes []closed
 	var open []lsp.TextEdit
+	var closedFiles []lsp.FileEdit
 	for _, f := range job.files {
 		if samePath(f.Path, d.path) {
 			open = f.Edits
 			continue
 		}
-		data, err := os.ReadFile(f.Path)
-		if err != nil || !utf8.Valid(data) {
-			s.pendingToast = "Couldn't read " + filepath.Base(f.Path) + " — nothing was changed."
+		closedFiles = append(closedFiles, f)
+	}
+	root := s.rightPanel.currentRoot
+	docPath := d.path
+	runDisk := func() (wrote, failed []string, readErr string) {
+		var writes []closed
+		for _, f := range closedFiles {
+			data, err := os.ReadFile(f.Path)
+			if err != nil || !utf8.Valid(data) {
+				return nil, nil, filepath.Base(f.Path)
+			}
+			writes = append(writes, closed{f.Path, lsp.ApplyEdits(string(data), f.Edits)})
+		}
+		for _, w := range writes {
+			text := w.text
+			if err := writeAtomic(w.path, root, func(out io.Writer) error {
+				_, err := out.Write([]byte(text))
+				return err
+			}); err != nil {
+				failed = append(failed, filepath.Base(w.path))
+				continue
+			}
+			wrote = append(wrote, w.path)
+		}
+		return wrote, failed, ""
+	}
+	finish := func(wrote, failed []string, readErr string) {
+		s.lsp.rename = nil
+		if readErr != "" {
+			s.pendingToast = "Couldn't read " + readErr + " — nothing was changed."
 			return
 		}
-		writes = append(writes, closed{f.Path, lsp.ApplyEdits(string(data), f.Edits)})
-	}
-	var wrote []string
-	var failed []string
-	for _, w := range writes {
-		text := w.text
-		if err := writeAtomic(w.path, s.rightPanel.currentRoot, func(out io.Writer) error {
-			_, err := out.Write([]byte(text))
-			return err
-		}); err != nil {
-			failed = append(failed, filepath.Base(w.path))
-			continue
+		if len(open) > 0 && s.lsp.doc.buf == job.buf && job.buf.Version() == job.version {
+			s.applyServerEdits(job.buf, open)
 		}
-		wrote = append(wrote, w.path)
+		if s.lsp.mgr != nil && len(wrote) > 0 {
+			s.lsp.mgr.FilesChanged(wrote)
+		}
+		if len(wrote) > 0 {
+			s.afterWrite()
+		}
+		n := len(wrote)
+		if len(open) > 0 {
+			n++
+		}
+		msg := "Renamed to " + job.newName + " in " + itoa(n) + " file" + pluralS(n) + "."
+		if len(open) > 0 {
+			msg += " Save " + filepath.Base(docPath) + " to keep its changes."
+		}
+		if len(failed) > 0 {
+			msg = "Renamed in " + itoa(n) + " file" + pluralS(n) + "; couldn't write " + strings.Join(failed, ", ") + "."
+		}
+		s.pendingToast = msg
 	}
-	if len(open) > 0 {
-		s.applyServerEdits(job.buf, open)
+	if s.win == nil || len(closedFiles) == 0 {
+		wrote, failed, readErr := runDisk()
+		finish(wrote, failed, readErr)
+		return
 	}
-	if s.lsp.mgr != nil && len(wrote) > 0 {
-		s.lsp.mgr.FilesChanged(wrote)
-	}
-	n := len(wrote)
-	if len(open) > 0 {
-		n++
-	}
-	msg := "Renamed to " + job.newName + " in " + itoa(n) + " file" + pluralS(n) + "."
-	if len(open) > 0 {
-		msg += " Save " + filepath.Base(d.path) + " to keep its changes."
-	}
-	if len(failed) > 0 {
-		msg = "Renamed in " + itoa(n) + " file" + pluralS(n) + "; couldn't write " + strings.Join(failed, ", ") + "."
-	}
-	s.pendingToast = msg
-	s.lsp.rename = nil
+	go func() {
+		wrote, failed, readErr := runDisk()
+		s.applyOnUI(func() { finish(wrote, failed, readErr) })
+	}()
 }
 
 // lspRenameSheet is the sheet a rename that touches the unsaved file waits
