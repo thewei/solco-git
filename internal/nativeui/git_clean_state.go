@@ -31,30 +31,37 @@ func (s *Shell) cleanStateAction(c *ui.Context) func() {
 	st := s.git.upstream
 	busy := s.git.opBusy || s.git.sequencerChecked && s.git.sequencer.Active()
 	return func() {
-		switch {
-		case st.Diverged():
-			// Push is refused for sure and a fast-forward pull too: the one
-			// way forward is to bring the remote's work in.
-			if compactPrimaryButton(c, "Merge "+st.Remote+"/"+st.Branch+"…").Disabled(busy).Clicked() {
-				s.openMergeDialog(st.Remote + "/" + st.Branch)
+		ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
+			switch {
+			case st.Diverged():
+				// Push is refused for sure and a fast-forward pull too: the one
+				// way forward is to bring the remote's work in.
+				if compactPrimaryButton(c, "Merge "+st.Remote+"/"+st.Branch+"…").Disabled(busy).Clicked() {
+					s.openMergeDialog(st.Remote + "/" + st.Branch)
+				}
+			case !st.OK:
+				if compactPrimaryButton(c, "Publish Branch").Disabled(busy).Clicked() {
+					s.pushRepo()
+				}
+			case st.Ahead > 0:
+				if compactPrimaryButton(c, "Push "+itoa(st.Ahead)+" commit"+pluralS(st.Ahead)).Disabled(busy).Clicked() {
+					s.pushRepo()
+				}
+			case st.Behind > 0:
+				if compactPrimaryButton(c, "Pull "+itoa(st.Behind)+" commit"+pluralS(st.Behind)).Disabled(busy).Clicked() {
+					s.pullRepo()
+				}
+			default:
+				if compactButton(c, "Fetch").Disabled(busy).Clicked() {
+					s.fetchRepo()
+				}
 			}
-		case !st.OK:
-			if compactPrimaryButton(c, "Publish Branch").Disabled(busy).Clicked() {
-				s.pushRepo()
+			if s.git.snapshot != nil && !s.git.snapshot.NoHead && len(s.git.commits) > 0 {
+				if compactButton(c, "Amend Last Commit…").Disabled(busy).Clicked() {
+					s.openReword(s.git.commits[0])
+				}
 			}
-		case st.Ahead > 0:
-			if compactPrimaryButton(c, "Push "+itoa(st.Ahead)+" commit"+pluralS(st.Ahead)).Disabled(busy).Clicked() {
-				s.pushRepo()
-			}
-		case st.Behind > 0:
-			if compactPrimaryButton(c, "Pull "+itoa(st.Behind)+" commit"+pluralS(st.Behind)).Disabled(busy).Clicked() {
-				s.pullRepo()
-			}
-		default:
-			if compactButton(c, "Fetch").Disabled(busy).Clicked() {
-				s.fetchRepo()
-			}
-		}
+		})
 	}
 }
 
