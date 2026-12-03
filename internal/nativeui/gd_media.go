@@ -234,7 +234,7 @@ func (s *Shell) gdMediaRow(c *ui.Context, pal *gdPalette, f *gdFile) {
 		}
 	}
 	const pad, gap = 16, 16
-	room := (s.gdCardWidth(c) - 2*pad - float32(sides-1)*gap) / float32(sides)
+	room := max((s.gdCardWidth(c)-2*pad-float32(sides-1)*gap)/float32(sides), 60)
 	sideViews := func() {
 		if m.before.present {
 			s.gdMediaSideView(c, pal, beforeLabel, pal.delText, &m.before, room)
@@ -270,8 +270,8 @@ func (s *Shell) gdMediaSideView(c *ui.Context, pal *gdPalette, label string, col
 			ui.Text(c, caption).FontSize(typ.BodySmall).TextColor(pal.gapText).SingleLine()
 		})
 		switch {
-		case side.bmp != nil:
-			scale := min(1, room/float32(side.w), gdMediaMaxH/float32(side.h))
+		case side.bmp != nil && side.w > 0 && side.h > 0:
+			scale := min(1, max(room, 60)/float32(side.w), gdMediaMaxH/float32(side.h))
 			ui.Box(c).Border(1, pal.cardBorder).Radius(Radius().Control).Children(func() {
 				ui.Image(c, side.bmp).Size(float32(side.w)*scale, float32(side.h)*scale)
 			})

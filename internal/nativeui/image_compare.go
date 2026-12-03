@@ -115,7 +115,7 @@ func (s *Shell) imageCompareView(c *ui.Context, pal *gdPalette, m *gdMedia, room
 		canvas.Draw(func(p *ui.Painter, r ui.Rect) {
 			drawImageCompare(p, r, mode, before, after, scale, split, onion, accent)
 		})
-		ui.Row(c).Width(max(cw, 220)).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).FillWidth().MaxWidth(max(cw, 220)).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "Before").FontSize(typ.BodySmall).FontWeight(WeightSemibold).TextColor(pal.delText).Shrink(0)
 			if st.mode == compareSwipe {
 				ui.Slider(c.Key("compare-split"), &st.split, 0, 1).Label("Swipe position").Grow(1).MinWidth(0)
