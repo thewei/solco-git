@@ -121,8 +121,12 @@ func (s *Shell) dialogs(c *ui.Context) {
 		}
 		if s.surface.current() == RepositorySurfaceCommit {
 			ui.Modal(c, &s.commitDialogOpen, func() {
-				_, height := c.Size()
-				ui.Column(c).Width(680).MaxWidth(760).Height(min(height-100, 600)).
+				width, height := c.Size()
+				w := float32(680)
+				if width > 0 {
+					w = min(w, max(width-64, 340))
+				}
+				ui.Column(c).Width(w).MaxWidth(760).Height(min(height-100, 600)).
 					MinHeight(240).MinWidth(0).Gap(Spacing().L).Children(func() {
 					modalTitle(c, "Commit Changes")
 					s.commitSurface(c)
