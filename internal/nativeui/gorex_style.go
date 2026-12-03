@@ -185,6 +185,7 @@ func gorexIconFace(c *ui.Context, b ui.Element, k *gorexColors, svg *ui.SVG, too
 	}
 	gorexToggleFace(b, k, selected)
 	b.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
+	pressFeedback(b)
 	col := k.iconMuted
 	if b.Hovered() || selected {
 		col = k.text

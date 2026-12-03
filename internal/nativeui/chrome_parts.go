@@ -121,6 +121,8 @@ func bandAction(c *ui.Context, k *gorexColors, glyph *ui.SVG, label, tip string,
 	b := tipped(c, ui.ButtonBase(c.Key("band:"+label)).Height(Controls().RegularHeight).Padding(0, 10).Gap(6).
 		Radius(Radius().Row).AlignItems(ui.Center).Shrink(0).Label(label), tip)
 	gorexToggleFace(b, k, false)
+	b.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
+	pressFeedback(b)
 	ink := t.TextMuted
 	if on || b.Hovered() {
 		ink = t.Text
