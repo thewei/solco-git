@@ -217,7 +217,7 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	}
 	reveal := q.reveal
 	q.reveal = false
-	listMaxH := switcherListMaxHeight + 60
+	listMaxH := float32(switcherListMaxHeight + 60)
 	if _, windowH := c.Size(); windowH > 0 {
 		listMaxH = clampF(windowH-200, 140, switcherListMaxHeight+60)
 	}
