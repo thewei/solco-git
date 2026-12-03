@@ -2,6 +2,7 @@ package nativeui
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -119,7 +120,7 @@ func (s *Shell) setGraphHidden(refs []string, hide bool) {
 			list = append(list, ref)
 		}
 		slices.Sort(list)
-		all := st.Workbench.GraphHidden
+		all := maps.Clone(st.Workbench.GraphHidden)
 		if all == nil {
 			all = map[string][]string{}
 		}

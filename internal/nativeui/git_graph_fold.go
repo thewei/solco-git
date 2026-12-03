@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -172,7 +173,7 @@ func (s *Shell) setFolded(hash string, fold bool) {
 		if fold {
 			list = append(list, hash)
 		}
-		all := st.Workbench.GraphFolded
+		all := maps.Clone(st.Workbench.GraphFolded)
 		if all == nil {
 			all = map[string][]string{}
 		}

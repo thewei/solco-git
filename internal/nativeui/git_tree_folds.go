@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"maps"
 	"strings"
 
 	"github.com/thewei/solco-git/internal/settings"
@@ -48,7 +49,7 @@ func (s *Shell) setGitFolded(key string, closed bool) {
 	}
 	root := s.git.root
 	s.applySettings(func(st *settings.Settings) error {
-		all := st.Workbench.TreeFolds
+		all := maps.Clone(st.Workbench.TreeFolds)
 		if all == nil {
 			all = map[string]map[string]bool{}
 		}
