@@ -43,34 +43,36 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 	busySequencer := s.git.sequencerChecked && s.git.sequencer.Active()
 	canStage := !s.git.opBusy && len(stage) > 0 && (!busySequencer || s.git.sequencer.Unmerged == 0)
 	canUnstage := !s.git.opBusy && len(unstage) > 0 && !busySequencer
-	if m.Item("Stage All").Disabled(!canStage).Chosen() {
-		s.stageFiles(stage)
-	}
-	if m.Item("Unstage All").Disabled(!canUnstage).Chosen() {
-		s.unstageFiles(unstage)
-	}
-	if m.Item("Hide Untracked Files").Checked(s.changes.hideUntracked).Chosen() {
-		s.changes.hideUntracked = !s.changes.hideUntracked
-		s.changesTree = nil
-		s.git.gdRowsDirty = true
-	}
-	var unstaged, untracked []string
-	for _, f := range snap.Files {
-		switch {
-		case f.Untracked:
-			untracked = append(untracked, f.Path)
-		case f.Unstaged && f.Status != gitworkbench.StatusConflicted:
-			unstaged = append(unstaged, f.Path)
+	if !s.commitsMode {
+		if m.Item("Stage All").Disabled(!canStage).Chosen() {
+			s.stageFiles(stage)
 		}
+		if m.Item("Unstage All").Disabled(!canUnstage).Chosen() {
+			s.unstageFiles(unstage)
+		}
+		if m.Item("Hide Untracked Files").Checked(s.changes.hideUntracked).Chosen() {
+			s.changes.hideUntracked = !s.changes.hideUntracked
+			s.changesTree = nil
+			s.git.gdRowsDirty = true
+		}
+		var unstaged, untracked []string
+		for _, f := range snap.Files {
+			switch {
+			case f.Untracked:
+				untracked = append(untracked, f.Path)
+			case f.Unstaged && f.Status != gitworkbench.StatusConflicted:
+				unstaged = append(unstaged, f.Path)
+			}
+		}
+		idle := s.git.opBusy || busySequencer
+		if m.Item("Discard All Unstaged Changes…").Disabled(idle || len(unstaged) == 0).Chosen() {
+			s.discardChanges(unstaged)
+		}
+		if m.Item("Delete All Untracked Files…").Disabled(idle || len(untracked) == 0).Chosen() {
+			s.discardChanges(untracked)
+		}
+		m.Separator()
 	}
-	idle := s.git.opBusy || busySequencer
-	if m.Item("Discard All Unstaged Changes…").Disabled(idle || len(unstaged) == 0).Chosen() {
-		s.discardChanges(unstaged)
-	}
-	if m.Item("Delete All Untracked Files…").Disabled(idle || len(untracked) == 0).Chosen() {
-		s.discardChanges(untracked)
-	}
-	m.Separator()
 	canSync := !s.git.opBusy && !busySequencer && snap.Branch != ""
 	// The four rarer remote variants share one submenu; plain Fetch / Pull /
 	// Push are the toolbar icons.
@@ -121,8 +123,14 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 		s.undoLastCommit()
 	}
 	m.Separator()
-	if m.Item("View Commits").Chosen() {
-		s.showGitCommits()
+	if s.commitsMode {
+		if m.Item("View Changes").Chosen() {
+			s.showView(viewChanges)
+		}
+	} else {
+		if m.Item("View Commits").Chosen() {
+			s.showGitCommits()
+		}
 	}
 	if m.Item("Hide Stashes in Commit List").Checked(s.settings.Workbench.HideStashes).Chosen() {
 		hide := !s.settings.Workbench.HideStashes
@@ -130,6 +138,7 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 			st.Workbench.HideStashes = hide
 			return nil
 		})
+		s.loadBranches()
 	}
 	if m.Item("Reflog…").Chosen() {
 		s.openReflogSheet()
