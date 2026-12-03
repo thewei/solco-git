@@ -59,7 +59,8 @@ func (s *Shell) recoverySheet(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Modal(c, &r.open, func() {
-		ui.Column(c).Width(640).MaxWidth(900).Height(480).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
+		w, h := modalBounds(c, 640, 480, 340, 240)
+		ui.Column(c).Width(w).MaxWidth(900).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Recovery")
 			ui.Text(c, "Edits you discarded, files, branches and stashes you deleted here, newest first. Recover puts them back unless they changed since.").
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)

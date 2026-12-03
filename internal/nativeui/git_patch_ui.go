@@ -482,7 +482,8 @@ func (s *Shell) patchDestSheet(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Modal(c, &d.open, func() {
-		ui.Column(c).Width(620).MaxWidth(780).Height(460).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
+		w, h := modalBounds(c, 620, 460, 340, 240)
+		ui.Column(c).Width(w).MaxWidth(780).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Move to Which Commit?")
 			ui.Text(c, "The chosen changes join the commit you click. A commit older than this one takes them as an addition, a newer one only if they still apply there.").
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(580)

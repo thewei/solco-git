@@ -465,7 +465,8 @@ func (s *Shell) historySheet(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Modal(c, &h.open, func() {
-		ui.Column(c).Width(660).MaxWidth(820).Gap(Spacing().M).Children(func() {
+		w, _ := modalBounds(c, 660, 0, 340, 0)
+		ui.Column(c).Width(w).MaxWidth(820).Gap(Spacing().M).Children(func() {
 			modalTitle(c, h.title)
 			ui.Text(c, h.intro).FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(620)
 			if h.warn != "" {

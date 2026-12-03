@@ -491,7 +491,8 @@ func (s *Shell) fileSheet(c *ui.Context) {
 		title = "Blame " + filepath.Base(f.path)
 	}
 	ui.Modal(c, &f.open, func() {
-		ui.Column(c).Width(760).MaxWidth(900).Height(520).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
+		w, h := modalBounds(c, 760, 520, 340, 240)
+		ui.Column(c).Width(w).MaxWidth(900).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, title)
 			ui.Text(c, f.path).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
 			switch {
@@ -648,7 +649,8 @@ func (s *Shell) rebaseSheet(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Modal(c, &r.open, func() {
-		ui.Column(c).Width(720).MaxWidth(820).Height(560).MinHeight(260).MinWidth(0).Gap(Spacing().M).Children(func() {
+		w, h := modalBounds(c, 720, 560, 340, 260)
+		ui.Column(c).Width(w).MaxWidth(820).Height(h).MinHeight(260).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Interactive Rebase")
 			if r.loading {
 				busyNote(c, "Reading commits…")

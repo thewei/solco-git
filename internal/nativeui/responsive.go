@@ -1,5 +1,7 @@
 package nativeui
 
+import "github.com/egoist/mygo/ui"
+
 // Responsive breakpoints and hysteresis auto-fold aligned with Solco.app.
 const (
 	// windowCompactBelow: under this width the sidebar auto-folds so the
@@ -43,3 +45,17 @@ func (f *autoFold) step(w, collapseBelow, restoreAbove float32, collapsed *bool)
 }
 
 func (f *autoFold) userToggled() { f.auto = false }
+
+// modalBounds clamps a modal's preferred width and height to the current
+// window so no sheet overflows or clips its footer on compact windows.
+func modalBounds(c *ui.Context, wantW, wantH, minW, minH float32) (w, h float32) {
+	windowW, windowH := c.Size()
+	w, h = wantW, wantH
+	if windowW > 0 {
+		w = min(wantW, max(windowW-64, minW))
+	}
+	if windowH > 0 && wantH > 0 {
+		h = min(wantH, max(windowH-80, minH))
+	}
+	return w, h
+}

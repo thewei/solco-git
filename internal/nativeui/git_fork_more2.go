@@ -292,7 +292,8 @@ func (s *Shell) reflogSheet(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Modal(c, &r.open, func() {
-		ui.Column(c).Width(760).MaxWidth(900).Height(520).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
+		w, h := modalBounds(c, 760, 520, 340, 240)
+		ui.Column(c).Width(w).MaxWidth(900).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Reflog")
 			ui.Text(c, "Where HEAD has been, newest first. Right-click an entry to go back to it.").
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)

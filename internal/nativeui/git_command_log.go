@@ -42,7 +42,8 @@ func (s *Shell) commandLogSheet(c *ui.Context) {
 	root := s.git.root
 	entries := sharedCommandLog().Entries(root, st.reads)
 	ui.Modal(c, &st.open, func() {
-		ui.Column(c).Width(820).MaxWidth(1000).Height(520).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
+		w, h := modalBounds(c, 820, 520, 340, 240)
+		ui.Column(c).Width(w).MaxWidth(1000).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Command Log")
 			ui.Text(c, "The Git commands Solco Git ran in this repository since it started, newest first. Click one to copy it. Nothing is saved to disk.").
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)

@@ -271,7 +271,8 @@ func (s *Shell) courierSheet(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Modal(c, &st.open, func() {
-		ui.Column(c).Width(620).MaxWidth(780).Gap(Spacing().M).Children(func() {
+		w, _ := modalBounds(c, 620, 0, 340, 0)
+		ui.Column(c).Width(w).MaxWidth(780).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Send to Another Worktree")
 			ui.Text(c, st.title).Font(gdCodeFont()).FontSize(Typography().Body).SingleLine().Ellipsis("…").MaxWidth(580)
 			ui.Text(c, "The changes arrive in that worktree's files, unstaged. Nothing is committed or staged there, and Undo Git Action (⌥⌘Z) in it takes them back.").
