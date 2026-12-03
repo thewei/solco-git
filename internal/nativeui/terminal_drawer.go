@@ -323,7 +323,9 @@ func (s *Shell) terminalToggle(c *ui.Context) {
 	if s.term.open {
 		label = "Hide terminal"
 	}
-	if gorexIconButton(c, k, iconTerminal, label, label, s.term.open, gorexIconBtn, gorexIconGlyph).Clicked() {
+	btn := gorexIconButton(c, k, iconTerminal, label, "", s.term.open, gorexIconBtn, gorexIconGlyph)
+	tipped(c, btn, label, tipKeys(acceleratorKeycaps(accelTerminal)))
+	if btn.Clicked() {
 		s.openTerminal()
 	}
 }
