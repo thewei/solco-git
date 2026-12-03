@@ -212,9 +212,13 @@ func (s *Shell) lspFormatThen(after func()) {
 		defer cancel()
 		edits, err := mgr.Format(ctx, path, ver)
 		s.applyOnUI(func() {
-			moved := s.lsp.doc.buf != buf || buf.Version() != version
+			switched := s.lsp.doc.buf != buf
+			moved := switched || buf.Version() != version
 			switch {
 			case after != nil:
+				if switched {
+					return
+				}
 				if !moved && err == nil && len(edits) > 0 {
 					s.applyServerEdits(buf, edits)
 				}
