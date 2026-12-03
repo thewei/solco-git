@@ -7,7 +7,9 @@ package main
 import (
 	"log/slog"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -154,7 +156,11 @@ func main() {
 		raiseMain = showMain
 		window.SetRaise(showMain)
 		mygo.App.OnActivate(func(hasVisibleWindows bool) { showMain() })
-		mygo.App.OnSecondInstance(func(args []string, workingDir string) { showMain() })
+		mygo.App.OnSecondInstance(func(args []string, workingDir string) {
+			routeArgs(window, args, workingDir)
+			showMain()
+		})
+		routeArgs(window, os.Args[1:], "")
 		slog.Info("main window shown", "bounds", win.Bounds())
 	})
 
@@ -164,6 +170,25 @@ func main() {
 	closeWindow()
 	if err := applog.Close(); err != nil {
 		slog.Warn("close application log", "error", err)
+	}
+}
+
+func routeArgs(window *nativeui.Window, args []string, workingDir string) {
+	for _, a := range args {
+		if a == "" || strings.HasPrefix(a, "-") || strings.HasPrefix(a, "solcogit://") {
+			continue
+		}
+		p := a
+		if !filepath.IsAbs(p) && workingDir != "" {
+			p = filepath.Join(workingDir, p)
+		} else if !filepath.IsAbs(p) {
+			if abs, err := filepath.Abs(p); err == nil {
+				p = abs
+			}
+		}
+		if _, err := os.Stat(p); err == nil {
+			window.OpenPath(p)
+		}
 	}
 }
 
