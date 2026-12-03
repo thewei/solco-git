@@ -112,10 +112,11 @@ func main() {
 			Title:  "Solco Git",
 			Width:  1280,
 			Height: 800,
-			// Sidebar + a usable content column: below this the repository
-			// bar and diff gutters squeeze into unreadability.
-			MinWidth:  900,
-			MinHeight: 560,
+			// A usable content column with the sidebar folded: the window folds
+			// the sidebar automatically below windowCompactBelow (responsive.go),
+			// matching Solco.app's 600x420 floor.
+			MinWidth:  600,
+			MinHeight: 420,
 			// The last bounds (position, size, maximized) come back unless
 			// Settings turned restoration off.
 			StateKey: window.WindowStateKey(),

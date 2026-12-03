@@ -66,6 +66,7 @@ type Window struct {
 	// them back at the end).
 	sidebarW         float32
 	sidebarCollapsed bool
+	sidebarFold      autoFold
 	sidebarSlideW    float32
 	sidebarWDragging bool
 

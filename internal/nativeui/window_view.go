@@ -95,6 +95,11 @@ func (w *Window) View(c *ui.Context) {
 	}
 	w.shortcuts(c)
 	w.toasts(c, sh)
+	if sh != nil {
+		windowW, _ := c.Size()
+		w.sidebarFold.step(windowW, windowCompactBelow, windowRestoreAbove, &w.sidebarCollapsed)
+		sh.sidebarCollapsed = w.sidebarCollapsed
+	}
 
 	tokens := designTokens(theme.Dark)
 	ui.Column(c).Fill().Children(func() {
@@ -153,6 +158,7 @@ func (w *Window) toasts(c *ui.Context, sh *Shell) {
 // menu).
 func (w *Window) toggleSidebar() {
 	w.sidebarCollapsed = !w.sidebarCollapsed
+	w.sidebarFold.userToggled()
 	w.picker.open = false // its chip changes place with the sidebar
 	if sh := w.activeShell(); sh != nil {
 		sh.sidebarCollapsed = w.sidebarCollapsed
