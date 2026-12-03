@@ -150,14 +150,15 @@ func gdFuzzyMatch(s, query string) bool {
 	if query == "" {
 		return true
 	}
-	s, query = strings.ToLower(s), strings.ToLower(query)
+	s = strings.ToLower(s)
+	q := []rune(strings.ToLower(query))
 	i := 0
 	for _, r := range s {
-		if i < len(query) && r == rune(query[i]) {
+		if i < len(q) && r == q[i] {
 			i++
 		}
 	}
-	return i >= len(query)
+	return i >= len(q)
 }
 
 // gdAbbreviateHome writes the home directory as ~.

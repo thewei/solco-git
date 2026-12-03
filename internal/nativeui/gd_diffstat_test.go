@@ -41,3 +41,12 @@ func TestFileRowsShowTheProportionBar(t *testing.T) {
 		t.Fatal("the changed file's row has no proportion bar")
 	}
 }
+
+func TestGDFuzzyMatchUnicode(t *testing.T) {
+	if !gdFuzzyMatch("docs/中文文档.md", "文档") {
+		t.Fatal("gdFuzzyMatch must match multi-byte UTF-8 runes")
+	}
+	if gdFuzzyMatch("docs/中文文档.md", "档文") {
+		t.Fatal("gdFuzzyMatch must preserve rune order")
+	}
+}
