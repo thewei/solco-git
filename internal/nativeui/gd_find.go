@@ -135,7 +135,7 @@ type gdAnchor struct {
 	row  int
 }
 
-// gdStepFile jumps to the next (+1) or previous (-1) changed file card in the diff.
+// gdStepFile jumps to the next (+1) or previous (-1) visible changed file card in the diff.
 func (s *Shell) gdStepFile(delta int) {
 	if s.git == nil || len(s.git.gdFiles) == 0 {
 		return
@@ -143,21 +143,45 @@ func (s *Shell) gdStepFile(delta int) {
 	if s.git.gdRowsDirty {
 		s.buildGdRows()
 	}
+	type headerRow struct {
+		file int
+		row  int
+	}
+	var visible []headerRow
+	for i := range s.git.gdRows {
+		if s.git.gdRows[i].kind == gdRowHeader {
+			visible = append(visible, headerRow{file: int(s.git.gdRows[i].file), row: i})
+		}
+	}
+	if len(visible) == 0 {
+		return
+	}
 	cur := s.git.gdSelFile
 	if cur < 0 || cur >= len(s.git.gdFiles) {
 		cur = s.git.gdCurrent
 	}
-	next := clamp(cur+delta, 0, len(s.git.gdFiles)-1)
-	s.git.gdSelFile = next
-	s.git.gdSelHunk = -1
-	s.git.gdCurrent = next
-	s.selectGdTreeFile(next)
-	for i := range s.git.gdRows {
-		if s.git.gdRows[i].kind == gdRowHeader && int(s.git.gdRows[i].file) == next {
-			s.git.gdList.ScrollTo(i, ui.Start)
+	pos := -1
+	for i, h := range visible {
+		if h.file == cur {
+			pos = i
 			break
 		}
 	}
+	target := 0
+	if pos < 0 {
+		if delta < 0 {
+			target = len(visible) - 1
+		}
+	} else {
+		target = clamp(pos+delta, 0, len(visible)-1)
+	}
+	next := visible[target]
+	s.git.gdSelFile = next.file
+	s.git.gdSelHunk = -1
+	s.git.gdCurrent = next.file
+	s.git.revealAt = timeNow()
+	s.selectGdTreeFile(next.file)
+	s.git.gdList.ScrollTo(next.row, ui.Start)
 }
 
 // gdAnchors lists the hunks in the order they show.
