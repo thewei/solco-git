@@ -665,7 +665,13 @@ type gdSides struct{ from, to string }
 // Changes". Reading HEAD and the work tree for a commit made the unchanged
 // lines past its last hunk come from the later work.
 func (s *Shell) gdContentSides() gdSides {
+	if s.git == nil {
+		return gdSides{}
+	}
 	if !s.gdReviewingCommit() {
+		if s.git.snapshot == nil {
+			return gdSides{}
+		}
 		return gdSides{from: s.git.snapshot.Head}
 	}
 	snap := s.git.commitSnap
