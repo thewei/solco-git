@@ -35,18 +35,20 @@ func (s *Shell) runCheckoutRemote(ref string) {
 
 // openRenameBranch asks for a local branch's new name.
 func (s *Shell) openRenameBranch(name string) {
-	if s.git == nil || s.git.root == "" || s.git.opBusy {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	s.openTextDialog("git-rename-branch", s.git.root+"\x00"+name, "Rename Branch", "New name for "+name, name)
 	s.dialogAction = "Rename"
 }
 
 // openCreateAt asks for a branch name to create at one exact commit.
 func (s *Shell) openCreateAt(kind, hash string) {
-	if s.git == nil || s.git.root == "" || s.git.opBusy || !gitworkbenchFullHash(hash) {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || !gitworkbenchFullHash(hash) || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	s.openTextDialog(kind, s.git.root+"\x00"+hash, "New Branch Here ("+hash[:8]+")", "Branch name", "")
 	s.dialogAction = "Create"
 }
@@ -62,6 +64,9 @@ func (s *Shell) submitRefDialog(kind, target, value string) {
 	}
 	switch kind {
 	case "git-rename-branch":
+		if value == subject {
+			return
+		}
 		s.runGitOp("Rename Branch", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.RenameBranch(ctx, root, subject, value); err != nil {
 				return "", err
