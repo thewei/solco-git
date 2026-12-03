@@ -3,6 +3,7 @@ package nativeui
 import (
 	"strings"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -143,6 +144,30 @@ func (s *Shell) dialogs(c *ui.Context) {
 			modalTitle(c, s.dialogTitle)
 			submit := false
 			captionedField(c, s.dialogLabel, "", func() {
+				if s.dialogKind == "git-add-worktree" {
+					ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
+						submit = textField(c, &s.dialogValue).Label(s.dialogLabel).AutoFocus().Width(300).Submitted()
+						if regularButton(c, "Browse…").Disabled(s.win == nil).Clicked() && s.win != nil {
+							win := s.win
+							go func() {
+								paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+									Parent:    win,
+									Title:     "Choose Worktree Folder",
+									Directory: true,
+								})
+								if err == nil && len(paths) > 0 && paths[0] != "" {
+									picked := paths[0]
+									s.applyOnUI(func() {
+										if s.dialogOpen && s.dialogKind == "git-add-worktree" {
+											s.dialogValue = picked
+										}
+									})
+								}
+							}()
+						}
+					})
+					return
+				}
 				submit = textField(c, &s.dialogValue).Label(s.dialogLabel).AutoFocus().Width(360).Submitted()
 			})
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
