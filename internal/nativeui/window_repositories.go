@@ -89,9 +89,16 @@ func (w *Window) repositorySwitcher(c *ui.Context, k *gorexColors) {
 		chip = ui.ButtonBase(c.Key("foot-repository")).FillWidth().Height(Controls().RegularHeight).
 			Radius(Radius().Row).Padding(0, 8).Gap(6).AlignItems(ui.Center).Label("Repository: " + label)
 		tipped(c, chip, tildePath(front.sh.dir))
-		if chip.Hovered() {
-			chip.Background(t.SurfaceHover)
+		tokens := designTokens(t.Dark)
+		switch {
+		case chip.Pressed():
+			chip.Background(tokens.SidebarSelectStrong)
+		case w.picker.open && !w.sidebarCollapsed:
+			chip.Background(tokens.SidebarSelect)
+		case chip.Hovered():
+			chip.Background(tokens.SidebarHover)
 		}
+		chip.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
 		chip.Children(func() {
 			ui.Box(c).Size(14, 14).Shrink(0).Center().Children(func() {
 				ui.Icon(c, iconFolder).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).PassThrough()
