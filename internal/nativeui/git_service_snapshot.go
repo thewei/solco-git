@@ -28,9 +28,13 @@ func (s *Shell) ensureGitSnapshot(force bool) {
 		}
 	}
 	if s.git.refreshing {
+		if force {
+			s.git.refreshPending = true
+		}
 		return
 	}
 	s.git.refreshing = true
+	s.git.refreshPending = false
 	gen := s.git.snapshotGen.Add(1)
 
 	go func() {
@@ -41,6 +45,9 @@ func (s *Shell) ensureGitSnapshot(force bool) {
 			slog.Warn("git snapshot refresh failed", "err_class", gitErrClass(err))
 		}
 		s.applyGuarded(s.git.snapshotGen.Load, gen, func() {
+			if s.git == nil {
+				return
+			}
 			s.git.refreshing = false
 			if snap != nil && snap.Root == s.git.root {
 				if strings.HasPrefix(s.errText, "Could not refresh repository:") {
@@ -49,6 +56,10 @@ func (s *Shell) ensureGitSnapshot(force bool) {
 				s.applyGitSnapshot(snap)
 			} else if err != nil && force && root == s.git.root {
 				s.errText = "Could not refresh repository: " + gitFailureText(err)
+			}
+			if s.git.refreshPending && root == s.git.root {
+				s.git.refreshPending = false
+				s.ensureGitSnapshot(true)
 			}
 		})
 	}()
@@ -220,6 +231,9 @@ func (s *Shell) loadBranches() {
 			}
 		}
 		s.applyGuarded(s.git.branchesGen.Load, gen, func() {
+			if s.git == nil {
+				return
+			}
 			s.git.branchesLoading = false
 			s.git.commitsLoading = false
 			if root == s.git.root {

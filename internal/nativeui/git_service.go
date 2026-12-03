@@ -46,7 +46,8 @@ type gitService struct {
 
 	// changes presentation
 	snapshot   *gitworkbench.ChangesSnapshot
-	refreshing bool
+	refreshing     bool
+	refreshPending bool
 
 	// godiff-style review state (gd_*.go): per-file view state, the lazy
 	// row model, find and j/k selection. All touched only on the UI lane.
