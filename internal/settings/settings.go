@@ -35,6 +35,19 @@ type GeneralSettings struct {
 	// HighContrast ("Increase contrast") swaps the muted separators and text
 	// for stronger ones, for the whole app.
 	HighContrast bool `json:"high_contrast,omitempty"`
+	// Opacity is the window shell opacity in [0.50, 1.00]; 0 means 1.00 (opaque).
+	Opacity float64 `json:"opacity,omitempty"`
+}
+
+// EffectiveOpacity returns the window shell opacity, clamped to [0.50, 1.00].
+func (g GeneralSettings) EffectiveOpacity() float64 {
+	if g.Opacity <= 0 || g.Opacity >= 1.0 {
+		return 1.0
+	}
+	if g.Opacity < 0.50 {
+		return 0.50
+	}
+	return g.Opacity
 }
 
 // WorkbenchSettings are the cosmetics the Git workbench remembers. Git itself

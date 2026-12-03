@@ -181,11 +181,24 @@ func (w *Window) WindowStateKey() string {
 	return "main"
 }
 
+// EffectiveOpacity returns the window's effective opacity in [0.50, 1.00].
+func (w *Window) EffectiveOpacity() float64 {
+	return w.settings.General.EffectiveOpacity()
+}
+
+// syncWindowOpacity applies Settings -> Appearance -> Window opacity to the attached window.
+func (w *Window) syncWindowOpacity() {
+	if w.win != nil {
+		w.win.SetOpacity(w.settings.General.EffectiveOpacity())
+	}
+}
+
 // AttachWindow binds the native window, restores the repositories of the last
 // run and starts the front repository's refresh poll.
 func (w *Window) AttachWindow(win *mygo.Window) {
 	w.win = win
 	w.syncThemeSource()
+	w.syncWindowOpacity()
 	win.OnFileDrop(func(e *mygo.FileDropEvent) {
 		paths := e.Paths
 		w.onUI(func() { w.dropFolders(paths) })

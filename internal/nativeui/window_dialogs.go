@@ -8,6 +8,9 @@ package nativeui
  */
 
 import (
+	"fmt"
+	"math"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/thewei/solco-git/internal/settings"
@@ -65,6 +68,15 @@ func (w *Window) settingsSheet(c *ui.Context) {
 							if on, changed := settingSwitch(c, "Increase contrast", cfg.General.HighContrast); changed {
 								w.change(func(v *settings.Settings) { v.General.HighContrast = on })
 							}
+						}),
+						row("Window opacity", "", func() {
+							pct := math.Round(cfg.General.EffectiveOpacity() * 100)
+							ui.Row(c).AlignItems(ui.Center).Gap(Spacing().M).Children(func() {
+								if ui.Slider(c, &pct, 50, 100).Step(1).Width(160).Label("Window opacity").Changed() {
+									w.change(func(v *settings.Settings) { v.General.Opacity = pct / 100 })
+								}
+								ui.Text(c, fmt.Sprintf("%d%%", int(pct))).Width(36).FontSize(Typography().Body).TextColor(c.Theme().TextMuted)
+							})
 						}),
 					)
 					w.editorGroup(c, cfg)
@@ -169,12 +181,18 @@ func (w *Window) languageServersGroup(c *ui.Context) {
 // change writes one preference.
 func (w *Window) change(edit func(*settings.Settings)) {
 	prevAppearance := w.settings.General.Appearance
+	prevOpacity := w.settings.General.EffectiveOpacity()
 	updated, err := w.mutateSettings(func(cfg *settings.Settings) error {
 		edit(cfg)
 		return nil
 	})
-	if err == nil && updated.General.Appearance != prevAppearance {
-		w.syncThemeSource()
+	if err == nil {
+		if updated.General.Appearance != prevAppearance {
+			w.syncThemeSource()
+		}
+		if updated.General.EffectiveOpacity() != prevOpacity {
+			w.syncWindowOpacity()
+		}
 	}
 }
 

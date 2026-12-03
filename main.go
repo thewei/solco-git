@@ -124,6 +124,7 @@ func main() {
 			TitleBarStyle:        mygo.TitleBarHidden,
 			TrafficLightPosition: &mygo.Point{X: 16, Y: 15},
 			BackgroundColor:      "light-dark(#fcfcfc, #0a0a0a)",
+			Opacity:              window.EffectiveOpacity(),
 			Content:              ui.View(window.View),
 		}
 		if runtime.GOOS == "darwin" {
