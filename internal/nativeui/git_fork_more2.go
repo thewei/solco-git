@@ -364,7 +364,7 @@ func (s *Shell) reflogRow(c *ui.Context, e gitworkbench.ReflogEntry) {
 			ui.Text(c, kind).FontSize(Typography().Caption).FontWeight(WeightMedium).TextColor(t.TextMuted).SingleLine()
 		})
 		ui.Text(c, detail).FontSize(Typography().Body).Grow(1).MinWidth(0).SingleLine()
-		ui.Text(c, e.Hash[:8]).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.Accent).Shrink(0).SingleLine()
+		ui.Text(c, e.Hash[:min(8, len(e.Hash))]).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.Accent).Shrink(0).SingleLine()
 		ui.Text(c, gdRelativeTime(e.Time)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
 			Width(72).TextAlign(ui.End).Shrink(0).SingleLine()
 	})
