@@ -78,7 +78,7 @@ func TestViewedIsAWordedPillOnlyWhereThereIsRoom(t *testing.T) {
 	if !roomy.HasText("Viewed") {
 		t.Fatalf("a roomy card shows the Viewed pill; texts: %q", roomy.Texts())
 	}
-	narrow := newTester(w, 640, 800, true) // the center is far under gdHeaderRoomy
+	narrow := newTester(w, 520, 800, true) // under gdHeaderRoomy even with responsive sidebar auto-collapse
 	settle(narrow, pump, 4)
 	if narrow.HasText("Viewed") {
 		t.Errorf("a narrow card must not draw a Viewed box; texts: %q", narrow.Texts())
