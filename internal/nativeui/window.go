@@ -200,6 +200,14 @@ func (w *Window) AttachWindow(win *mygo.Window) {
 	w.win = win
 	w.syncThemeSource()
 	w.syncWindowOpacity()
+	mygo.Theme.OnUpdated(func() {
+		w.onUI(func() {
+			w.syncTerminalsTheme()
+			if w.win != nil {
+				w.win.Invalidate()
+			}
+		})
+	})
 	win.OnFileDrop(func(e *mygo.FileDropEvent) {
 		paths := e.Paths
 		w.onUI(func() { w.dropFolders(paths) })
@@ -749,6 +757,15 @@ func (w *Window) syncThemeSource() {
 		return
 	}
 	mygo.Theme.SetSource(themeSourceFor(w.settings.General.Appearance))
+	w.syncTerminalsTheme()
+}
+
+// syncTerminalsTheme refreshes any open terminal drawers when appearance changes.
+func (w *Window) syncTerminalsTheme() {
+	dark := w.resolvedDark(mygo.Theme.IsDark())
+	for _, ws := range w.repositories {
+		ws.sh.syncTerminalTheme(dark)
+	}
 }
 
 // resolvedDark maps the appearance preference onto the system's scheme.
