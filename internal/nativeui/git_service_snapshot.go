@@ -2,7 +2,9 @@ package nativeui
 
 import (
 	"context"
+	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -34,11 +36,19 @@ func (s *Shell) ensureGitSnapshot(force bool) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*gitworkbench.ReadTimeout)
 		defer cancel()
-		snap, _ := s.git.cache.Refresh(ctx, root)
+		snap, err := s.git.cache.Refresh(ctx, root)
+		if err != nil {
+			slog.Warn("git snapshot refresh failed", "err_class", gitErrClass(err))
+		}
 		s.applyGuarded(s.git.snapshotGen.Load, gen, func() {
 			s.git.refreshing = false
 			if snap != nil && snap.Root == s.git.root {
+				if strings.HasPrefix(s.errText, "Could not refresh repository:") {
+					s.errText = ""
+				}
 				s.applyGitSnapshot(snap)
+			} else if err != nil && force && root == s.git.root {
+				s.errText = "Could not refresh repository: " + gitFailureText(err)
 			}
 		})
 	}()
@@ -184,37 +194,67 @@ func (s *Shell) loadBranches() {
 	graphQuery := gitworkbench.GraphQuery{Limit: s.graphWindow(), Hidden: slices.Clone(s.graphHiddenList())}
 
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), 3*gitworkbench.ReadTimeout)
 		defer cancel()
 		branches, err := s.git.runner.ListBranches(ctx, root)
-		remoteBranches, _ := s.git.runner.ListRemoteBranches(ctx, root)
-		upstream, _ := s.git.runner.Upstream(ctx, root)
-		stashes, _ := s.git.runner.StashList(ctx, root)
-		tags, _ := s.git.runner.ListTags(ctx, root)
-		worktrees, _ := s.git.runner.ListWorktrees(ctx, root)
-		remotes, _ := s.git.runner.ListRemotes(ctx, root)
-		submodules, _ := s.git.runner.ListSubmodules(ctx, root)
-		commits, _ := s.git.runner.ListCommitGraph(ctx, root, graphQuery)
+		remoteBranches, remoteErr := s.git.runner.ListRemoteBranches(ctx, root)
+		upstream, upstreamErr := s.git.runner.Upstream(ctx, root)
+		stashes, stashErr := s.git.runner.StashList(ctx, root)
+		tags, tagErr := s.git.runner.ListTags(ctx, root)
+		worktrees, wtErr := s.git.runner.ListWorktrees(ctx, root)
+		remotes, remErr := s.git.runner.ListRemotes(ctx, root)
+		submodules, subErr := s.git.runner.ListSubmodules(ctx, root)
+		commits, commitErr := s.git.runner.ListCommitGraph(ctx, root, graphQuery)
 		sequencer, sequencerErr := s.git.runner.SequencerState(ctx, root)
+		for _, part := range []struct {
+			name string
+			err  error
+		}{
+			{"branches", err}, {"remote_branches", remoteErr}, {"upstream", upstreamErr},
+			{"stashes", stashErr}, {"tags", tagErr}, {"worktrees", wtErr},
+			{"remotes", remErr}, {"submodules", subErr}, {"commits", commitErr},
+			{"sequencer", sequencerErr},
+		} {
+			if part.err != nil {
+				slog.Warn("git refs read failed", "part", part.name, "err_class", gitErrClass(part.err))
+			}
+		}
 		s.applyGuarded(s.git.branchesGen.Load, gen, func() {
 			s.git.branchesLoading = false
 			s.git.commitsLoading = false
 			if root == s.git.root {
 				s.git.refsRead = true
 			}
-			if err != nil || root != s.git.root {
+			if root != s.git.root {
 				return
 			}
-			s.git.branches = branches
-			s.git.remoteBranches = remoteBranches
-			s.git.upstream = upstream
-			s.git.stashes = stashes
-			s.git.tags = tags
-			s.git.worktrees = worktrees
-			s.git.remotes, s.git.submodules = remotes, submodules
+			if err == nil {
+				s.git.branches = branches
+			}
+			if remoteErr == nil {
+				s.git.remoteBranches = remoteBranches
+			}
+			if upstreamErr == nil {
+				s.git.upstream = upstream
+			}
+			if stashErr == nil {
+				s.git.stashes = stashes
+			}
+			if tagErr == nil {
+				s.git.tags = tags
+			}
+			if wtErr == nil {
+				s.git.worktrees = worktrees
+			}
+			if remErr == nil {
+				s.git.remotes = remotes
+			}
+			if subErr == nil {
+				s.git.submodules = submodules
+			}
 			// A graph re-read (eye, widened window) that started after this
 			// one began owns the list.
-			if s.git.graphGen.Load() == graphGen {
+			if commitErr == nil && s.git.graphGen.Load() == graphGen {
 				s.git.commits = commits
 			} else {
 				commits = s.git.commits
@@ -225,8 +265,10 @@ func (s *Shell) loadBranches() {
 			if s.commitsMode && !s.gdReviewingCommit() && len(commits) > 0 {
 				s.reviewCommit(commits[0].Hash)
 			}
-			s.git.sequencer = sequencer
-			s.git.sequencerChecked = sequencerErr == nil
+			if sequencerErr == nil {
+				s.git.sequencer = sequencer
+				s.git.sequencerChecked = true
+			}
 		})
 	}()
 }
