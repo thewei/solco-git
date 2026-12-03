@@ -11,6 +11,7 @@ import (
 	"context"
 	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"github.com/egoist/mygo"
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -236,13 +237,14 @@ func (w *Window) MenuBar() *mygo.Menu {
 // repository that has already been visited this session.
 func (w *Window) fetchAllOpenRepositories() {
 	type target struct {
-		sh   *Shell
-		root string
+		sh     *Shell
+		runner *gitworkbench.Runner
+		root   string
 	}
 	var targets []target
 	for _, ws := range w.repositories {
-		if ws.sh.git != nil && ws.sh.git.root != "" && !ws.sh.git.opBusy {
-			targets = append(targets, target{sh: ws.sh, root: ws.sh.git.root})
+		if ws.sh.git != nil && ws.sh.git.runner != nil && ws.sh.git.root != "" && !ws.sh.git.opBusy {
+			targets = append(targets, target{sh: ws.sh, runner: ws.sh.git.runner, root: ws.sh.git.root})
 		}
 	}
 	if len(targets) == 0 {
@@ -254,28 +256,49 @@ func (w *Window) fetchAllOpenRepositories() {
 		const maxConcurrentFetch = 3
 		sem := make(chan struct{}, maxConcurrentFetch)
 		var wg sync.WaitGroup
+		var succeeded, failed, skipped atomic.Int32
 		for _, t := range targets {
 			wg.Add(1)
 			sem <- struct{}{}
-			go func(sh *Shell, root string) {
+			go func(t target) {
 				defer wg.Done()
 				defer func() { <-sem }()
 				ctx, cancel := context.WithTimeout(context.Background(), gitNetworkTimeout)
 				defer cancel()
-				remote := sh.git.runner.DefaultRemote(ctx, root)
-				if err := sh.git.runner.Fetch(ctx, root, remote); err == nil {
-					sh.applyOnUI(func() {
-						if sh.git != nil && sh.git.root == root {
-							sh.git.cache.Invalidate(root)
-							sh.checkFetchedAt(true)
-							sh.ensureGitSnapshot(true)
-							sh.loadBranches()
-						}
-					})
+				remote := t.runner.DefaultRemote(ctx, t.root)
+				if remote == "" {
+					skipped.Add(1)
+					return
 				}
-			}(t.sh, t.root)
+				if err := t.runner.Fetch(ctx, t.root, remote); err != nil {
+					failed.Add(1)
+					return
+				}
+				succeeded.Add(1)
+				t.sh.applyOnUI(func() {
+					if t.sh.git != nil && t.sh.git.root == t.root {
+						t.sh.git.cache.Invalidate(t.root)
+						t.sh.checkFetchedAt(true)
+						t.sh.ensureGitSnapshot(true)
+						t.sh.loadBranches()
+					}
+				})
+			}(t)
 		}
 		wg.Wait()
+		okN, failN := int(succeeded.Load()), int(failed.Load())
+		w.onUI(func() {
+			switch {
+			case failN > 0 && okN > 0:
+				w.notice("Fetched " + plural(okN, "repository", "repositories") + ", " + itoa(failN) + " failed")
+			case failN > 0:
+				w.notice("Fetch failed for " + plural(failN, "repository", "repositories"))
+			case okN > 0:
+				w.notice("Fetched " + plural(okN, "repository", "repositories"))
+			default:
+				w.notice("No remotes configured to fetch")
+			}
+		})
 	}()
 }
 
