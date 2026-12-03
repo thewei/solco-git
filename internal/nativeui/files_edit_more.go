@@ -104,19 +104,25 @@ func (s *Shell) endCompare() {
 
 // saveAs is Save As…: the native panel, then saveAsTo.
 func (s *Shell) saveAs() {
-	e := &s.edit
-	if !s.canEdit() || !e.editing || s.win == nil {
+	st, e := &s.rightPanel, &s.edit
+	if !s.canEdit() || !e.editing || st.nativeCode == nil || s.win == nil {
 		return
 	}
-	win, def := s.win, e.path
+	win, origPath, origBuf := s.win, e.path, st.nativeCode.Buffer
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent: win, Title: "Save As", DefaultPath: def, CreateDirectories: true,
+			Parent: win, Title: "Save As", DefaultPath: origPath, CreateDirectories: true,
 		})
 		if err != nil || path == "" {
 			return
 		}
-		s.applyOnWindow(func() { s.saveAsTo(path) })
+		s.applyOnWindow(func() {
+			if s.edit.path != origPath || s.rightPanel.nativeCode == nil || s.rightPanel.nativeCode.Buffer != origBuf {
+				s.pendingToast = "Active file changed — Save As cancelled."
+				return
+			}
+			s.saveAsTo(path)
+		})
 	}()
 }
 
