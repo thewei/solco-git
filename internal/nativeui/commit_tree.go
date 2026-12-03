@@ -74,7 +74,13 @@ func (s *Shell) loadTreeDir(dir string) {
 				return
 			}
 			if err != nil {
-				ts.err = gitFailureText(err)
+				delete(ts.asked, dir)
+				if dir == "" {
+					ts.err = gitFailureText(err)
+				} else {
+					delete(ts.open, dir)
+					s.pendingToast = "Can't read folder " + dir + ": " + gitFailureText(err)
+				}
 				return
 			}
 			if entries == nil {
@@ -107,7 +113,13 @@ func (s *Shell) commitTreeList(c *ui.Context) {
 	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 		switch {
 		case ts.err != "":
-			emptyState(c, "Can't read this commit's tree", ts.err)
+			ui.Column(c).Grow(1).Center().Gap(Spacing().S).Children(func() {
+				emptyState(c, "Can't read this commit's tree", ts.err)
+				if compactButton(c, "Retry").Clicked() {
+					ts.err = ""
+					s.loadTreeDir("")
+				}
+			})
 		case ts.dirs[""] == nil:
 			ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c).Size(15, 15) })
 		default:
