@@ -279,6 +279,7 @@ func (s *Shell) migrateFilesSelection(oldPath, newPath string) {
 func (s *Shell) invalidateFilesTree(dir, removed string) {
 	st := &s.rightPanel
 	delete(st.cachedDirEntries, dir)
+	delete(st.dirErrors, dir)
 	if removed == "" {
 		return
 	}
@@ -286,6 +287,11 @@ func (s *Shell) invalidateFilesTree(dir, removed string) {
 	for path := range st.cachedDirEntries {
 		if path == removed || strings.HasPrefix(path, prefix) {
 			delete(st.cachedDirEntries, path)
+		}
+	}
+	for path := range st.dirErrors {
+		if path == removed || strings.HasPrefix(path, prefix) {
+			delete(st.dirErrors, path)
 		}
 	}
 	for path := range st.expandedDirs {

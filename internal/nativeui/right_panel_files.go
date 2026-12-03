@@ -73,6 +73,7 @@ func (s *Shell) refreshFiles() {
 	s.rightPanel.filesGen.Add(1)
 	s.rightPanel.cachedDirEntries = make(map[string][]filesview.Entry)
 	s.rightPanel.loadingDirs = make(map[string]bool)
+	s.rightPanel.dirErrors = make(map[string]string)
 	s.rightPanel.ignoredRoot = ""
 	s.rightPanel.ignoredSet = filesview.NewIgnoreSet(nil)
 	s.filesSearchInvalidate()
@@ -126,9 +127,18 @@ func (s *Shell) requestDirectory(dir string) {
 		// takes beginDirectoryLoad below — render never blocks on IO there.
 		entries, err := filesview.ListDirect(dir, root)
 		delete(s.rightPanel.loadingDirs, dir)
-		if err == nil && s.rightPanel.currentRoot == root {
-			s.rightPanel.cachedDirEntries[dir] = entries
+		if s.rightPanel.currentRoot != root {
+			return
 		}
+		if err != nil {
+			if s.rightPanel.dirErrors == nil {
+				s.rightPanel.dirErrors = make(map[string]string)
+			}
+			s.rightPanel.dirErrors[dir] = "Can't read folder"
+			return
+		}
+		delete(s.rightPanel.dirErrors, dir)
+		s.rightPanel.cachedDirEntries[dir] = entries
 		return
 	}
 	// One generation per root, not per directory: expanding siblings
@@ -152,8 +162,13 @@ func (s *Shell) beginDirectoryLoad(dir, root string, gen uint64) {
 				return
 			}
 			if err != nil {
+				if s.rightPanel.dirErrors == nil {
+					s.rightPanel.dirErrors = map[string]string{}
+				}
+				s.rightPanel.dirErrors[dir] = "Can't read folder"
 				return
 			}
+			delete(s.rightPanel.dirErrors, dir)
 			s.rightPanel.cachedDirEntries[dir] = entries
 		})
 	}()
@@ -218,6 +233,17 @@ func (s *Shell) filesIgnored(e filesview.Entry) bool {
 func (s *Shell) renderDirectoryLevel(c *ui.Context, dir string, level int) {
 	entries, ok := s.rightPanel.cachedDirEntries[dir]
 	if !ok {
+		if msg := s.rightPanel.dirErrors[dir]; msg != "" {
+			t := c.Theme()
+			ui.Row(c).FillWidth().Padding(2, 0, 2, treeGlyphX(level)).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, msg).FontSize(Typography().Micro).TextColor(t.Warning).SingleLine()
+				if sectionTextAction(c, "Retry", "Try reading this folder again").Clicked() {
+					delete(s.rightPanel.dirErrors, dir)
+					s.requestDirectory(dir)
+				}
+			})
+			return
+		}
 		s.requestDirectory(dir)
 		if s.rightPanel.loadingDirs[dir] {
 			ui.Row(c).FillWidth().Padding(2, 0, 2, treeGlyphX(level)).Children(func() {

@@ -15,6 +15,7 @@ type rightPanelState struct {
 	expandedDirs     map[string]bool
 	cachedDirEntries map[string][]filesview.Entry
 	loadingDirs      map[string]bool
+	dirErrors        map[string]string
 	currentRoot      string
 	selectedFilePath string
 	// located is a file the tree points at without having opened it (⌘↵ in
@@ -68,6 +69,7 @@ func defaultRightPanelState() rightPanelState {
 		expandedDirs:     make(map[string]bool),
 		cachedDirEntries: make(map[string][]filesview.Entry),
 		loadingDirs:      make(map[string]bool),
+		dirErrors:        make(map[string]string),
 		ignoredSet:       filesview.NewIgnoreSet(nil),
 	}
 }
@@ -85,6 +87,7 @@ func (s *Shell) syncRightPanelRoot() {
 	s.rightPanel.expandedDirs = make(map[string]bool)
 	s.rightPanel.cachedDirEntries = make(map[string][]filesview.Entry)
 	s.rightPanel.loadingDirs = make(map[string]bool)
+	s.rightPanel.dirErrors = make(map[string]string)
 	s.rightPanel.ignoredRoot = ""
 	s.rightPanel.ignoredSet = filesview.NewIgnoreSet(nil)
 	s.filesSearchReset()
