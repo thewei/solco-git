@@ -103,7 +103,11 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						}
 						s.gitTreeRow(c, item, func() {
 							if !worktree.Bare {
-								s.openExternalPath(worktree.Path)
+								if s.w != nil {
+									s.w.OpenRepository(worktree.Path, "", "")
+								} else {
+									s.openExternalPath(worktree.Path)
+								}
 							}
 						}, func(m *ui.Menu) {
 							s.worktreeMenu(m, worktree, worktree.Path == s.git.worktrees[0].Path)
