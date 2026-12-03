@@ -225,6 +225,9 @@ func (mp *markdownPreview) buildRow(c *ui.Context, i int, opts *markdown.Options
 func (mp *markdownPreview) rowSource(i int) string { return mp.rowMarks(i).src }
 
 func (mp *markdownPreview) rowMarks(i int) markedRow {
+	if mp.rows == nil || i < 0 || i >= len(mp.rows.rows) {
+		return markedRow{emph: -1}
+	}
 	f := &mp.find
 	row := &mp.rows.rows[i]
 	if !f.open || f.hitsFor == "" || len(f.hits) == 0 {
@@ -297,7 +300,7 @@ func markMatches(src, lq string, emph int) (string, []int) {
 			case n.Kind == parser.Image, n.Kind == parser.Link && n.Auto:
 				k = n.Next
 				continue
-			case n.Kind == parser.Text && src[n.Start:n.End] == n.Text:
+			case n.Kind == parser.Text && n.Start >= 0 && n.End >= n.Start && n.End <= len(src) && src[n.Start:n.End] == n.Text:
 				lt := strings.ToLower(n.Text)
 				if len(lt) != len(n.Text) {
 					break // case folding changed the length: offsets would not line up
