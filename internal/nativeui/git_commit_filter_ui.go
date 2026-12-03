@@ -82,6 +82,7 @@ func (s *Shell) reloadCommitFilter() {
 			f.loading = false
 			if err != nil {
 				f.err = gitFailureText(err)
+				s.pendingToast = "Commit filter failed: " + f.err
 				return
 			}
 			f.commits = commits
