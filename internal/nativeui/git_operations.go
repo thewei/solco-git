@@ -602,7 +602,8 @@ func (s *Shell) reviewCommitVs(hash string, compare bool, base string) {
 			meta = found
 		}
 		s.applyOnUI(func() {
-			if s.git == nil || s.git.root != root || s.git.source != gdSourceCommit || s.git.commitHash != hash {
+			if s.git == nil || s.git.root != root || s.git.source != gdSourceCommit ||
+				s.git.commitHash != hash || s.git.compare != compare || s.git.pairBase != base {
 				return
 			}
 			if err != nil {
