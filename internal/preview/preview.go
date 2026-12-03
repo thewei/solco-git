@@ -52,7 +52,8 @@ func IsLoopbackURL(rawURL string) bool {
 // NormalizePreviewTarget validates and returns a clean loopback preview URL.
 func NormalizePreviewTarget(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
-	if !strings.HasPrefix(raw, "http://") && !strings.HasPrefix(raw, "https://") {
+	lower := strings.ToLower(raw)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
 		raw = "http://" + raw
 	}
 	if !IsLoopbackURL(raw) {
