@@ -28,6 +28,8 @@ import (
 type Shell struct {
 	// w is the window that hosts this repository; nil in headless tests.
 	w *Window
+	// iconDone is the icon action just pressed, drawn as a check for a second (icon_action.go).
+	iconDone iconDoneState
 	// win is the window handle every UI-lane hop goes through; nil without a
 	// window (headless tests), which then run inline.
 	win *mygo.Window
