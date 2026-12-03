@@ -50,6 +50,20 @@ func (s *Shell) filesPreviewBody(c *ui.Context, selected string) {
 		s.nativePreviewBody(c)
 		if (st.nativeMarkdown == nil && st.nativeSVG == nil) || st.previewSource {
 			s.filesPreviewFoot(c)
+		} else {
+			t := c.Theme()
+			kind := "Rendered Markdown"
+			if st.nativeSVG != nil {
+				kind = "SVG Preview"
+			}
+			ui.Row(c).FillWidth().Height(24).Shrink(0).Padding(0, 12).Gap(10).AlignItems(ui.Center).
+				BorderWidth(1, 0, 0, 0).BorderColor(s.tokens(t.Dark).BorderSubtle).Children(func() {
+				ui.Text(c, kind).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+				ui.Spacer(c)
+				if s.canEdit() {
+					ui.Text(c, "Switch to Source or click Edit to modify").FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+				}
+			})
 		}
 	}
 }
