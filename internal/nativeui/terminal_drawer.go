@@ -8,11 +8,13 @@ package nativeui
  */
 
 import (
+	"context"
 	"log/slog"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
@@ -200,7 +202,9 @@ func (s *Shell) termBusy() bool {
 	if _, err := strconv.Atoi(pid); err != nil {
 		return false
 	}
-	out, err := exec.Command("pgrep", "-P", pid).Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "pgrep", "-P", pid).Output()
 	return err == nil && len(strings.TrimSpace(string(out))) > 0
 }
 
