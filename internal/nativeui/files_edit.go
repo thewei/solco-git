@@ -66,6 +66,9 @@ type fileEditState struct {
 // editResetFor drops the edit state when the preview moves to another file.
 func (s *Shell) editResetFor(path string) {
 	if s.edit.path != path {
+		if s.edit.autoTimer != nil {
+			s.edit.autoTimer.Stop()
+		}
 		s.edit = fileEditState{path: path}
 	}
 }

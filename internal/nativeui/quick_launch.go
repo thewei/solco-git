@@ -183,6 +183,14 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 			w.quickReposBody(c, q, k)
 		})
 	})
+	if !q.open && q.qo != nil {
+		if q.qo.cancel != nil {
+			q.qo.cancel()
+			q.qo.cancel = nil
+		}
+		q.qo.gen.Add(1)
+		q.qo.prevGen.Add(1)
+	}
 }
 
 // quickReposBody is the Repos tab, the former Quick Launch: the repositories
