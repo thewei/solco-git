@@ -30,13 +30,21 @@ func (w *Window) settingsSheet(c *ui.Context) {
 	}
 	cfg := w.settings
 	ui.Modal(c, &w.settingsOpen, func() {
-		ui.Column(c).Width(520).MaxWidth(560).Gap(Spacing().L).Children(func() {
+		windowW, windowH := c.Size()
+		wCol := float32(520)
+		if windowW > 0 {
+			wCol = min(wCol, max(windowW-64, 340))
+		}
+		maxH := float32(600)
+		if windowH > 0 {
+			maxH = clampF(windowH-160, 260, 720)
+		}
+		ui.Column(c).Width(wCol).MaxWidth(560).Gap(Spacing().L).Children(func() {
 			modalTitle(c, "Settings")
-			// The list is as tall as the window allows (460 at least, as it was
-			// for every window), and a hairline under it says a row cut by the
-			// edge goes on rather than looking clipped by mistake (2026-11-16).
-			_, windowH := c.Size()
-			ui.Scroll(c).FillWidth().MaxHeight(clampF(windowH-180, 460, 720)).
+			// The list is as tall as the window allows, and a hairline under it
+			// says a row cut by the edge goes on rather than looking clipped by
+			// mistake (2026-11-16).
+			ui.Scroll(c).FillWidth().MaxHeight(maxH).
 				BorderWidth(0, 0, 1, 0).BorderColor(designTokens(c.Theme().Dark).BorderSubtle).Children(func() {
 				ui.Column(c).FillWidth().Gap(Spacing().L).Children(func() {
 					w.repositoriesGroup(c)
