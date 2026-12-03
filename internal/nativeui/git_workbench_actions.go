@@ -14,23 +14,6 @@ func (s *Shell) gitHeaderToolsShown() bool {
 		s.surface.current() == RepositorySurfaceDiff && !s.gdReviewingCommit() && s.gitSnapshot() != nil
 }
 
-// gitHeaderTools is the Changes view's share of the title bar's trailing
-// tools (2026-10-30; it was a toolbar row above the diff): the file list
-// toggle, Fetch/Pull/Push with the ahead/behind counts, and the Split/Unified
-// switch. It sits ahead of the page Actions, so Actions keeps its place from
-// the right edge on every route. The less common actions are in that Actions
-// menu (gitActionItems). The branch selector lives in the repo bar, and the
-// Commit entry is the bottom composer.
-func (s *Shell) gitHeaderTools(c *ui.Context) {
-	sp := Spacing()
-	ui.Row(c).Gap(sp.XS).AlignItems(ui.Center).Shrink(0).Children(func() {
-		s.gitFilePaneToggle(c)
-		s.gdSyncButtons(c, gdPaletteFor(c.Theme()))
-		// Split/Unified must remain reachable even when actions compact.
-		s.gdLayoutControl(c)
-	})
-}
-
 // gitActionItems adds the Git actions to the page Actions menu of the
 // Changes view: batch stage/unstage, stash, undo, and the way to Commits and
 // Git settings.

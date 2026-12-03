@@ -188,50 +188,6 @@ func (s *Shell) gdScrollSideways(ev ui.InputEvent, width float32) bool {
 	return true
 }
 
-// gdSyncButtons is the toolbar's fetch/pull/push cluster with the
-// ahead/behind counts of the current branch.
-func (s *Shell) gdSyncButtons(c *ui.Context, pal *gdPalette) {
-	if s.git == nil || s.git.root == "" || s.currentBranchName() == "" {
-		return
-	}
-	if st := s.git.upstream; st.OK && (st.Ahead > 0 || st.Behind > 0) {
-		counts := ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			if st.Ahead > 0 {
-				ui.Text(c, "↑"+itoa(st.Ahead)).Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(pal.addText)
-			}
-			if st.Behind > 0 {
-				ui.Text(c, "↓"+itoa(st.Behind)).Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(pal.delText)
-			}
-		})
-		tipped(c, counts, "Ahead/behind "+st.Remote+"/"+st.Branch)
-	}
-	if s.git.opBusy {
-		// A running Git operation (a slow push above all) used to look
-		// exactly like a dead button: dimmed icons, no motion, no word.
-		// The cluster shows the work until the lane frees up.
-		tipped(c, ui.Spinner(c).Size(14, 14).Label("Git operation in progress…"), "Git operation in progress…")
-		return
-	}
-	button := func(svg *ui.SVG, tip string, action func(), off ...bool) {
-		b := gdIconButton(c, svg, tip)
-		if s.git.sequencerChecked && s.git.sequencer.Active() || len(off) > 0 && off[0] {
-			b.Disabled(true)
-		}
-		if b.Clicked() {
-			action()
-		}
-	}
-	button(iconFetch, "Fetch", s.fetchRepo)
-	button(iconPull, "Pull (fast-forward only)", s.pullRepo)
-	// A diverged branch cannot be pushed: Git refuses it for sure, so the
-	// button says why instead of inviting a guaranteed failure.
-	if s.git.upstream.Diverged() {
-		button(iconPush, "Can't push: "+s.git.upstream.Remote+"/"+s.git.upstream.Branch+" has commits you don't — merge or rebase first", s.pushRepo, true)
-		return
-	}
-	button(iconPush, "Push", s.pushRepo)
-}
-
 // gdDiffRow draws one row of the surface.
 func (s *Shell) gdDiffRow(c *ui.Context, pal *gdPalette, i int) {
 	r := &s.git.gdRows[i]
