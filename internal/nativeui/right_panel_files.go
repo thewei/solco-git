@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/thewei/solco-gitkit/filesview"
+	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
 // filesToolView renders the Files tree from background directory snapshots
@@ -191,24 +192,29 @@ func (s *Shell) requestIgnoreSet() {
 		}
 		st.ignoredSet = filesview.NewIgnoreSet(paths)
 		// The selection predates the set: an entry picked during the
-		// lookup window may now be hidden — drop it, which clears the preview.
-		if sel := st.selectedFilePath; sel != "" && !st.showIgnored {
+		// lookup window may now be hidden — drop it (unless dirty) and clear the preview.
+		if sel := st.selectedFilePath; sel != "" && !st.showIgnored && !s.fileDirty() {
 			if rel, err := filepath.Rel(root, sel); err == nil {
 				if st.ignoredSet.Ignored(filepath.Base(sel), rel) {
 					st.selectedFilePath = ""
+					s.clearNativeFilesPreview()
 				}
 			}
 		}
 	}
 	if s.win == nil {
-		paths, err := filesview.GitIgnorePaths(context.Background(), root)
+		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
+		defer cancel()
+		paths, err := filesview.GitIgnorePaths(ctx, root)
 		if err == nil {
 			apply(paths)
 		}
 		return
 	}
 	go func() {
-		paths, err := filesview.GitIgnorePaths(context.Background(), root)
+		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
+		defer cancel()
+		paths, err := filesview.GitIgnorePaths(ctx, root)
 		s.applyGuarded(s.rightPanel.filesGen.Load, gen, func() {
 			if err != nil {
 				return // keep the fixed-name set; never toast a probe failure

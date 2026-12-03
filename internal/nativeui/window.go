@@ -846,11 +846,16 @@ func (w *Window) syncThemeSource() {
 	w.syncTerminalsTheme()
 }
 
-// syncTerminalsTheme refreshes any open terminal drawers when appearance changes.
+// syncTerminalsTheme refreshes any open terminal drawers and AVIF/ICO WebViews when appearance changes.
 func (w *Window) syncTerminalsTheme() {
 	dark := w.resolvedDark(mygo.Theme.IsDark())
 	for _, ws := range w.repositories {
 		ws.sh.syncTerminalTheme(dark)
+		if ws.sh.rightPanel.webImage && ws.sh.filesWebview != nil && ws.sh.rightPanel.selectedFilePath != "" {
+			path := ws.sh.rightPanel.selectedFilePath
+			ws.sh.dropFilesWebview()
+			ws.sh.beginWebImage(path)
+		}
 	}
 }
 
