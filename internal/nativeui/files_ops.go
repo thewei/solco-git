@@ -100,7 +100,7 @@ func (s *Shell) untrackedRel(abs string) string {
 		return ""
 	}
 	rel, err := filepath.Rel(s.git.root, abs)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return ""
 	}
 	rel = filepath.ToSlash(rel)
