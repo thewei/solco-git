@@ -189,7 +189,9 @@ func (s *Shell) multiPushLists(c *ui.Context) {
 		return
 	}
 	rows := len(d.branches) + len(d.tags)
-	height := min(float32(rows)*28+72, 320)
+	_, winH := c.Size()
+	maxH := min(max(winH-240, float32(110)), float32(320))
+	height := min(float32(rows)*28+72, maxH)
 	ui.Scroll(c).FillWidth().Height(height).Children(func() {
 		ui.Column(c).FillWidth().Gap(2).Children(func() {
 			s.multiPushSection(c, "Branches", d.branches, "Nothing to send: every branch is up to date with "+d.remote+".", func(ref gitworkbench.PushRef) {

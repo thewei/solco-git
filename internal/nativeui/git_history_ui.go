@@ -466,6 +466,15 @@ func (s *Shell) historySheet(c *ui.Context) {
 	t := c.Theme()
 	ui.Modal(c, &h.open, func() {
 		w, _ := modalBounds(c, 660, 0, 340, 0)
+		_, winH := c.Size()
+		reserved := float32(210)
+		if h.needsMsg {
+			reserved += 116
+		}
+		if h.warn != "" {
+			reserved += 44
+		}
+		listMax := min(max(winH-reserved, float32(96)), float32(300))
 		ui.Column(c).Width(w).MaxWidth(820).Gap(Spacing().M).Children(func() {
 			modalTitle(c, h.title)
 			ui.Text(c, h.intro).FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(620)
@@ -480,7 +489,7 @@ func (s *Shell) historySheet(c *ui.Context) {
 					return
 				}
 				historyLineView(c, h.lines[i])
-			}).MaxHeight(300).MinHeight(0)
+			}).MaxHeight(listMax).MinHeight(0)
 			if h.needsMsg {
 				textArea(c, &h.msg).FillWidth().Height(96).Label(h.field)
 			}

@@ -337,6 +337,8 @@ func (s *Shell) courierDestinationList(c *ui.Context, st *courierState) {
 
 func (s *Shell) courierPreviewPane(c *ui.Context, st *courierState) {
 	t := c.Theme()
+	_, winH := c.Size()
+	previewMax := min(max(winH-340, float32(80)), float32(200))
 	switch {
 	case st.checking:
 		busyNote(c, "Checking that it fits…")
@@ -345,15 +347,21 @@ func (s *Shell) courierPreviewPane(c *ui.Context, st *courierState) {
 	case st.preview == nil:
 	case !st.preview.Clean:
 		ui.Text(c, "It does not fit there, so nothing can be sent:").FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.Warning)
-		ui.Text(c, st.preview.Problem).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(580)
+		ui.Scroll(c).FillWidth().MaxHeight(previewMax).MinHeight(0).Children(func() {
+			ui.Text(c, st.preview.Problem).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(580)
+		})
 	default:
 		ui.Text(c, "Fits cleanly — "+pluralFiles(len(st.preview.Files))).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.Success)
-		for _, f := range st.preview.Files {
-			ui.Row(c).Gap(10).Children(func() {
-				ui.Text(c, gdStatText(f.Added, f.Removed, itoa, "−")).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Width(80).Shrink(0)
-				ui.Text(c, f.Path).Font(gdCodeFont()).FontSize(Typography().BodySmall).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+		ui.Scroll(c).FillWidth().MaxHeight(previewMax).MinHeight(0).Children(func() {
+			ui.Column(c).FillWidth().Gap(2).Children(func() {
+				for _, f := range st.preview.Files {
+					ui.Row(c).Gap(10).Children(func() {
+						ui.Text(c, gdStatText(f.Added, f.Removed, itoa, "−")).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Width(80).Shrink(0)
+						ui.Text(c, f.Path).Font(gdCodeFont()).FontSize(Typography().BodySmall).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+					})
+				}
 			})
-		}
+		})
 	}
 }
 
