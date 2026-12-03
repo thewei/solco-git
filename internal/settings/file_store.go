@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 const FileName = "settings.json"
@@ -35,15 +36,22 @@ func (s *FileStore) Load(ctx context.Context) (Settings, error) {
 
 	value := Default()
 	if err := json.Unmarshal(data, &value); err != nil {
+		s.backupCorrupt(data, "corrupt")
 		return Default(), fmt.Errorf("decode settings: %w", err)
 	}
 	if value.SchemaVersion == 0 {
 		value.SchemaVersion = CurrentSchemaVersion
 	}
 	if value.SchemaVersion > CurrentSchemaVersion {
+		s.backupCorrupt(data, fmt.Sprintf("v%d", value.SchemaVersion))
 		return Default(), fmt.Errorf("settings schema %d is newer than supported %d", value.SchemaVersion, CurrentSchemaVersion)
 	}
 	return value, nil
+}
+
+func (s *FileStore) backupCorrupt(data []byte, tag string) {
+	backup := fmt.Sprintf("%s.%s-%s.bak", s.path, tag, time.Now().UTC().Format("20060102-150405"))
+	_ = os.WriteFile(backup, data, 0o600)
 }
 
 func (s *FileStore) Save(ctx context.Context, value Settings) error {

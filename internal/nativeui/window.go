@@ -132,8 +132,9 @@ func NewWindow(store settings.Store) *Window {
 	}
 	cfg, err := store.Load(context.Background())
 	if err != nil {
-		slog.Warn("load settings failed; starting from defaults", "error", err)
+		slog.Warn("load settings failed; starting from defaults", "err_class", errClass(err))
 		cfg = settings.Default()
+		w.toast = "Settings could not be loaded — using defaults (a backup was saved)."
 	}
 	w.settings = normalizeSettings(cfg)
 	highContrast.Store(w.settings.General.HighContrast)
