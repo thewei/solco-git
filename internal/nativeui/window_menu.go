@@ -22,6 +22,8 @@ import (
 // it changes.
 type menuState struct {
 	hasRepo        bool
+	canSave        bool
+	canSaveAs      bool
 	canBack        bool
 	canForward     bool
 	hideStashes    bool
@@ -39,8 +41,12 @@ func terminalMenuLabel(inSolco bool) string {
 }
 
 func (w *Window) currentMenuState() menuState {
+	sh := w.activeShell()
+	canSaveAs := sh != nil && sh.currentView() == viewFiles && sh.canEdit() && sh.edit.editing
+	canSave := canSaveAs && sh.fileDirty()
 	state := menuState{
-		hasRepo: w.activeShell() != nil, canBack: w.nav.canBack(), canForward: w.nav.canForward(),
+		hasRepo: sh != nil, canSave: canSave, canSaveAs: canSaveAs,
+		canBack: w.nav.canBack(), canForward: w.nav.canForward(),
 		hideStashes: w.settings.Workbench.HideStashes, hideMovedLines: w.settings.Workbench.HideMovedLines,
 		inSolco: w.settings.Workbench.TerminalInSolco,
 	}
@@ -107,6 +113,12 @@ func (w *Window) MenuBar() *mygo.Menu {
 	} else {
 		recent = append(recent, mygo.Separator(), do("Clear Menu", "", w.clearRecent))
 	}
+	sh := w.activeShell()
+	canEditFile := sh != nil && sh.currentView() == viewFiles && sh.canEdit() && sh.edit.editing
+	saveItem := repo("Save", accelSave, func(sh *Shell) { sh.saveRequested() })
+	saveItem.Disabled = !canEditFile
+	saveAsItem := repo("Save As…", accelSaveAs, func(sh *Shell) { sh.saveAs() })
+	saveAsItem.Disabled = !canEditFile
 	fileMenu := []*mygo.MenuItem{
 		do("Open Repository…", accelOpen, w.pickRepositoryFolder),
 		{Label: "Open Recent", Submenu: recent},
@@ -114,8 +126,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 		repo("Go to File…", accelGoToFile, func(*Shell) { w.openQuickTab(quickTabFiles) }),
 		repo("Find in Files…", accelFindInFiles, func(*Shell) { w.openQuickTab(quickTabText) }),
 		mygo.Separator(),
-		repo("Save", accelSave, func(sh *Shell) { sh.saveRequested() }),
-		repo("Save As…", accelSaveAs, func(sh *Shell) { sh.saveAs() }),
+		saveItem,
+		saveAsItem,
 		mygo.Separator(),
 		do("Close Window", accelCloseWindow, w.closeWindow),
 		mygo.Separator(),

@@ -116,6 +116,9 @@ func (s *Shell) setEditing(on bool) {
 	if on && hasRenderedView(e.path) {
 		st.previewSource = true // the formatted view is of the file on disk
 	}
+	if s.w != nil {
+		s.w.refreshMenu()
+	}
 }
 
 // saveEdit writes the buffer to disk (⌘S, the Save button) and reports
