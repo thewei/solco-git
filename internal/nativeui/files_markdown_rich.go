@@ -266,8 +266,8 @@ func mermaidReason(err error) string {
 	var se *sketch.Error
 	if errors.As(err, &se) && se.Message != "" {
 		msg := se.Message
-		if len(msg) > 200 {
-			msg = msg[:200] + "…"
+		if runes := []rune(msg); len(runes) > 200 {
+			msg = string(runes[:200]) + "…"
 		}
 		return msg
 	}
