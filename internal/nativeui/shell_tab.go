@@ -135,22 +135,36 @@ func (s *Shell) selectChangedFile(file string) {
 	}
 }
 
-// Close lets go of what the repository started: the Auto-fetch timer, an in-flight
-// root resolution and the static preview server.
+// Close lets go of what the repository started: timers, in-flight operations,
+// searches, preview windows/servers, embedded WebView, terminal, and LSP.
 func (s *Shell) Close() {
 	if s.gitMore.autoFetchTimer != nil {
 		s.gitMore.autoFetchTimer.Stop()
 		s.gitMore.autoFetchTimer = nil
 	}
-	if s.git != nil && s.git.rootCancel != nil {
-		s.git.rootCancel()
-		s.git.rootCancel = nil
+	if s.git != nil {
+		if s.git.rootCancel != nil {
+			s.git.rootCancel()
+			s.git.rootCancel = nil
+		}
+		if s.git.opCancel != nil {
+			s.git.opCancel()
+			s.git.opCancel = nil
+		}
 	}
+	if s.filesSearch.cancel != nil {
+		s.filesSearch.cancel()
+		s.filesSearch.cancel = nil
+	}
+	s.commitCursorRelease()
+	s.dropFilesWebview()
+	s.previews.CloseAll()
 	s.closeStaticPreview()
 	s.closeTerminal()
 	s.lspClose()
 	if t := s.edit.autoTimer; t != nil {
 		t.Stop()
+		s.edit.autoTimer = nil
 	}
 }
 

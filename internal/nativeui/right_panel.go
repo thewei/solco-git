@@ -141,3 +141,19 @@ func (m *previewManager) controllerFor(targetURL string) *preview.WindowControll
 	m.controllers[targetURL] = c
 	return c
 }
+
+// CloseAll closes every preview window managed for this repository.
+func (m *previewManager) CloseAll() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	controllers := m.controllers
+	m.controllers = map[string]*preview.WindowController{}
+	m.mu.Unlock()
+	for _, c := range controllers {
+		if c != nil {
+			c.Close()
+		}
+	}
+}

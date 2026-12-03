@@ -155,6 +155,17 @@ func (c *WindowController) open(targetURL string, navigate bool) (*mygo.Window, 
 	return win, nil
 }
 
+// Close closes the preview window if it is still open.
+func (c *WindowController) Close() {
+	c.mu.Lock()
+	win := c.win
+	c.win = nil
+	c.mu.Unlock()
+	if win != nil && !win.IsDestroyed() {
+		win.Close()
+	}
+}
+
 func openExternalBrowser(rawURL string) error {
 	return mygo.Shell.OpenExternal(rawURL)
 }
