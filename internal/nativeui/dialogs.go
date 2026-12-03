@@ -145,7 +145,8 @@ func (s *Shell) dialogs(c *ui.Context) {
 				if action == "" {
 					action = "Save"
 				}
-				if regularPrimaryButton(c, action).Clicked() {
+				empty := strings.TrimSpace(s.dialogValue) == ""
+				if regularPrimaryButton(c, action).Disabled(empty).Clicked() && !empty {
 					submit = true
 				}
 			})
