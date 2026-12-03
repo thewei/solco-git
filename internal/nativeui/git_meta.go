@@ -97,6 +97,9 @@ func (s *Shell) ensureGitMeta(root string) {
 		defer cancel()
 		snap, err := s.git.cache.Refresh(ctx, root)
 		s.applyOnUI(func() {
+			if s.git == nil || s.git.meta == nil {
+				return
+			}
 			s.git.meta.mu.Lock()
 			defer s.git.meta.mu.Unlock()
 			entry := s.git.meta.entries[root]
@@ -154,10 +157,13 @@ func (s *Shell) resolveGitRootAsync(cwd string) {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
 		defer cancel()
 		root, err := s.git.runner.ResolveRoot(ctx, cwd)
 		s.applyOnUI(func() {
+			if s.git == nil || s.git.meta == nil {
+				return
+			}
 			s.git.meta.mu.Lock()
 			delete(s.git.meta.pendingRoots, cwd)
 			s.git.meta.mu.Unlock()
