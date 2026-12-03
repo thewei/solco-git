@@ -3,6 +3,7 @@ package nativeui
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -555,10 +556,17 @@ func (s *Shell) loadGdContents() {
 		return
 	}
 	root := s.git.root
+	runner := s.git.runner
 	sides := s.gdContentSides()
 	gen := s.git.gdLoadGen.Add(1)
-	for _, f := range pending {
+	type pendingJob struct {
+		file *gdFile
+		cf   gitworkbench.ChangeFile
+	}
+	items := make([]pendingJob, len(pending))
+	for i, f := range pending {
 		f.loadGen = gen
+		items[i] = pendingJob{file: f, cf: *f.cf}
 	}
 
 	go func() {
@@ -585,12 +593,12 @@ func (s *Shell) loadGdContents() {
 		}()
 		go func() {
 			defer close(jobs)
-			for _, f := range pending {
+			for i := range items {
 				if s.git == nil || s.git.gdLoadGen.Load() != gen {
 					return
 				}
-				job := s.gdReadFile(root, sides, f.cf)
-				job.file = f
+				job := gdReadFile(runner, root, sides, &items[i].cf)
+				job.file = items[i].file
 				jobs <- job
 			}
 		}()
@@ -684,8 +692,8 @@ func (s *Shell) gdContentSides() gdSides {
 
 // gdReadFile reads both sides of one change: the old side's lines through
 // the bounded Git runner, the new side's from its revision or, without one,
-// from disk.
-func (s *Shell) gdReadFile(root string, sides gdSides, cf *gitworkbench.ChangeFile) *gdLoaded {
+// from disk (capped at gdMaxContent to avoid OOM on large worktree files).
+func gdReadFile(runner *gitworkbench.Runner, root string, sides gdSides, cf *gitworkbench.ChangeFile) *gdLoaded {
 	l := &gdLoaded{path: cf.Path, oldPath: cf.Path}
 	if cf.OldPath != "" {
 		l.oldPath = cf.OldPath
@@ -695,10 +703,10 @@ func (s *Shell) gdReadFile(root string, sides gdSides, cf *gitworkbench.ChangeFi
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
 	defer cancel()
-	hasOld := sides.from != "" && cf.Status != gitworkbench.StatusAdded && cf.Status != gitworkbench.StatusUntracked
+	hasOld := runner != nil && sides.from != "" && cf.Status != gitworkbench.StatusAdded && cf.Status != gitworkbench.StatusUntracked
 	hasNew := cf.Status != gitworkbench.StatusDeleted
 	if hasOld {
-		if data, err := s.git.runner.Read(ctx, root, "show", sides.from+":"+l.oldPath); err == nil && len(data) <= gdMaxContent {
+		if data, err := runner.Read(ctx, root, "show", sides.from+":"+l.oldPath); err == nil && len(data) <= gdMaxContent {
 			l.oldLines = gdReadSide(data)
 		}
 	}
@@ -706,15 +714,30 @@ func (s *Shell) gdReadFile(root string, sides gdSides, cf *gitworkbench.ChangeFi
 		var data []byte
 		var err error
 		if sides.to != "" {
-			data, err = s.git.runner.Read(ctx, root, "show", sides.to+":"+cf.Path)
+			if runner != nil {
+				data, err = runner.Read(ctx, root, "show", sides.to+":"+cf.Path)
+			}
 		} else {
-			data, err = os.ReadFile(filepath.Join(root, filepath.FromSlash(cf.Path)))
+			data, err = readFileBounded(filepath.Join(root, filepath.FromSlash(cf.Path)), gdMaxContent)
 		}
 		if err == nil && len(data) <= gdMaxContent {
 			l.newLines = gdReadSide(data)
 		}
 	}
 	return l
+}
+
+func readFileBounded(path string, maxBytes int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 // apply gives the contents to their file, on the UI lane.
