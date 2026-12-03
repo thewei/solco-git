@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 )
 
@@ -48,9 +49,12 @@ func CaptureStderr(dir string) (stop func(), err error) {
 		_ = file.Close()
 		return nil, fmt.Errorf("redirect stderr: %w", err)
 	}
+	var once sync.Once
 	return func() {
-		_ = syscall.Dup2(saved, 2)
-		_ = syscall.Close(saved)
-		_ = file.Close()
+		once.Do(func() {
+			_ = syscall.Dup2(saved, 2)
+			_ = syscall.Close(saved)
+			_ = file.Close()
+		})
 	}, nil
 }
