@@ -84,6 +84,8 @@ var keymapBase = []keyAction{
 	{ctx: keysChanges, caps: []string{"↑", "↓"}, label: "Move between files (J K too)"},
 	{ctx: keysChanges, caps: []string{"⇧", "↑", "↓"}, label: "Choose several files"},
 	{ctx: keysChanges, caps: []string{"↩"}, label: "Open the diff"},
+	{ctx: keysChanges, caps: []string{"⌘", "↩"}, label: "Commit changes (in Quick Commit)"},
+	{ctx: keysChanges, caps: []string{"Esc"}, label: "Return to Changes list (from Quick Commit)"},
 	{ctx: keysChanges, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: "Filter files",
 		run: func(s *Shell, _ keyContext) { s.changesSearchOpen = true }},
 

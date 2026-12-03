@@ -12,6 +12,7 @@ import "github.com/egoist/mygo/ui"
 type keyHelpState struct {
 	open bool
 	ctx  keyContext
+	tab  int // 0: ctx, 1: Diff, 2: References, 3: Global & Editor
 }
 
 func (s *Shell) openKeyHelp(ctx keyContext) {
@@ -21,7 +22,14 @@ func (s *Shell) openKeyHelp(ctx keyContext) {
 		}
 		s.w.dismissTransientModals()
 	}
-	s.gitMore.keys = keyHelpState{open: true, ctx: ctx}
+	tab := 0
+	switch ctx {
+	case keysDiff:
+		tab = 1
+	case keysRefs:
+		tab = 2
+	}
+	s.gitMore.keys = keyHelpState{open: true, ctx: ctx, tab: tab}
 }
 
 // openKeyHelpForView is the Help menu's entry: the keys of the view in front
@@ -37,29 +45,84 @@ func (s *Shell) openKeyHelpForView() {
 	s.openKeyHelp(ctx)
 }
 
+func globalShortcutRows() []keyAction {
+	return []keyAction{
+		{caps: acceleratorKeycaps(accelChanges), label: "Changes view"},
+		{caps: acceleratorKeycaps(accelCommits), label: "Commits view"},
+		{caps: acceleratorKeycaps(accelFiles), label: "Files view"},
+		{caps: sidebarToggleBinding.keycaps(), label: "Toggle Sidebar"},
+		{caps: acceleratorKeycaps(accelTerminal), label: "Toggle Terminal"},
+		{caps: acceleratorKeycaps(accelGoToFile), label: "Go to File…"},
+		{caps: acceleratorKeycaps(accelFindInFiles), label: "Find in Files…"},
+		{caps: acceleratorKeycaps(accelQuickLaunch), label: "Quick Launch…"},
+		{caps: acceleratorKeycaps(accelRefresh), label: "Refresh current view"},
+		{caps: acceleratorKeycaps(accelBack), label: "Navigate Back"},
+		{caps: acceleratorKeycaps(accelForward), label: "Navigate Forward"},
+		{caps: acceleratorKeycaps(accelNextRepository), label: "Next Repository"},
+		{caps: acceleratorKeycaps(accelPrevRepository), label: "Previous Repository"},
+		{caps: acceleratorKeycaps(accelUndoGit), label: "Undo Git Action…"},
+		{caps: acceleratorKeycaps(accelRedoGit), label: "Redo Git Action…"},
+		{caps: acceleratorKeycaps(accelSettings), label: "Settings…"},
+	}
+}
+
+func editorShortcutRows() []keyAction {
+	return []keyAction{
+		{caps: []string{"⌘", "F"}, label: "Find in Diff / File"},
+		{caps: acceleratorKeycaps(accelSave), label: "Save open file"},
+		{caps: acceleratorKeycaps(accelSaveAs), label: "Save As…"},
+		{caps: []string{"F12"}, label: "Go to Definition (LSP)"},
+		{caps: []string{"F2"}, label: "Rename Symbol (LSP)"},
+		{caps: []string{"⌥", "⇧", "F"}, label: "Format Document (LSP)"},
+	}
+}
+
 func (s *Shell) keyHelpSheet(c *ui.Context) {
 	st := &s.gitMore.keys
 	if !st.open {
 		return
 	}
 	t := c.Theme()
-	own, anywhere := keysIn(st.ctx)
 	ui.Modal(c, &st.open, func() {
-		w, _ := modalBounds(c, 460, 0, 320, 0)
+		w, _ := modalBounds(c, 500, 0, 340, 0)
 		_, windowH := c.Size()
 		maxH := float32(460)
 		if windowH > 0 {
-			maxH = clampF(windowH-180, 180, 560)
+			maxH = clampF(windowH-220, 160, 560)
 		}
-		ui.Column(c).Width(w).MaxWidth(560).MinWidth(0).Gap(Spacing().M).Children(func() {
+		ui.Column(c).Width(w).MaxWidth(580).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Keyboard Shortcuts")
+			baseTitle := st.ctx.title()
+			if st.ctx == keysDiff || st.ctx == keysRefs {
+				baseTitle = keysChanges.title()
+			}
+			segmentedControl(c, &st.tab, baseTitle, "Diff", "References", "Global").FillWidth().Label("Shortcut category")
 			ui.Scroll(c).FillWidth().MaxHeight(maxH).Children(func() {
 				ui.Column(c).FillWidth().Gap(Spacing().M).Children(func() {
-					s.keyHelpGroup(c, st.ctx.title(), own)
-					s.keyHelpGroup(c, keysAny.title(), anywhere)
+					switch st.tab {
+					case 1:
+						own, anywhere := keysIn(keysDiff)
+						s.keyHelpGroup(c, keysDiff.title(), own)
+						s.keyHelpGroup(c, keysAny.title(), anywhere)
+					case 2:
+						own, anywhere := keysIn(keysRefs)
+						s.keyHelpGroup(c, keysRefs.title(), own)
+						s.keyHelpGroup(c, keysAny.title(), anywhere)
+					case 3:
+						s.keyHelpGroup(c, "Window & Navigation", globalShortcutRows())
+						s.keyHelpGroup(c, "Editor & LSP", editorShortcutRows())
+					default:
+						ctx := st.ctx
+						if ctx == keysDiff || ctx == keysRefs {
+							ctx = keysChanges
+						}
+						own, anywhere := keysIn(ctx)
+						s.keyHelpGroup(c, ctx.title(), own)
+						s.keyHelpGroup(c, keysAny.title(), anywhere)
+					}
 				})
 			})
-			ui.Text(c, "These keys work while a list holds the keyboard, not while you type in a field.").
+			ui.Text(c, "Single-letter keys work while a list or diff holds keyboard focus, not while typing in a field.").
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			ui.Row(c).FillWidth().Children(func() {
 				ui.Spacer(c)
