@@ -112,9 +112,11 @@ func (s *Shell) openGitNotice(op string, err error, paths []string, paused bool)
 	case (op == "Rebase" || op == "Interactive Rebase" || op == "Pull and Rebase") && len(paths) > 0:
 		n.title = "Rebase Stopped on Conflicts"
 		n.body = "The rebase was cancelled and nothing changed. Merge instead, or rebase in the Terminal and resolve the conflicts there."
+		n.retryLabel = "Open Terminal"
+		n.retry = s.openTerminal
 	case checkoutOps[op] && len(paths) > 0:
 		n.title = "Can't Switch Yet"
-		n.body = "These files have local changes that the checkout would overwrite. Commit, stash or discard them first, or let Solco stash them, switch and reapply them. Nothing was changed."
+		n.body = "These files have local changes that the checkout would overwrite. Commit, stash or discard them first, or let Solco Git stash them, switch and reapply them. Nothing was changed."
 	case paused:
 		n.title = "Merge Needs Your Help"
 		n.body = "These files conflict. The merge is paused in your working tree: resolve them in Local Changes, then continue — or abort to go back."
