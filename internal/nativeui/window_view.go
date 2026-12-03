@@ -193,7 +193,7 @@ func (w *Window) sidebarSlide(c *ui.Context, sh *Shell) {
 				column.Background(tokens.Sidebar)
 			}
 			column.Children(func() {
-				ui.Box(c).FillWidth().Shrink(0).Height(max(c.TitleBar().Height, 38)).DragWindow()
+				ui.Box(c).FillWidth().Shrink(0).Height(titlebarHeight(c.TitleBar().Height)).DragWindow()
 				sh.sidebarColumn(c)
 			})
 			// The line is the handle's trailing pixel: the border sits flush
@@ -245,7 +245,7 @@ func (w *Window) sidebarToggle(c *ui.Context) {
 	if !w.sidebarCollapsed {
 		label = "Hide Sidebar"
 	}
-	y := (max(bar.Height, 38) - gorexIconBtn) / 2
+	y := (titlebarHeight(bar.Height) - gorexIconBtn) / 2
 	ui.Row(c).Absolute().Left(sidebarToggleX(bar)).Top(y).Gap(sidebarNavGap).AlignItems(ui.Center).Children(func() {
 		toggle := gorexIconButton(c, k, iconPanel, label, "", false, gorexIconBtn, gorexIconGlyph)
 		tipped(c, toggle, label, tipKeys(sidebarToggleBinding.keycaps()))
