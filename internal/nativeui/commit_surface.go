@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
 // commitSurface renders the single fenced Commit editor inside its native
@@ -137,6 +138,29 @@ func (s *Shell) commitSurface(c *ui.Context) {
 						s.surface.commit.Selected[cf.Path] = checked
 					}).FillWidth().Height(listH)
 				})
+
+				// Pre-commit guardrail warnings (non-blocking).
+				var guardWarnings []string
+				for _, cf := range snap.Files {
+					if !s.surface.commit.Selected[cf.Path] {
+						continue
+					}
+					if cf.Status == gitworkbench.StatusConflicted {
+						guardWarnings = append(guardWarnings, cf.Path+" still has unresolved conflicts")
+					} else if cf.TooLarge {
+						guardWarnings = append(guardWarnings, cf.Path+" is a large file")
+					}
+				}
+				if len(guardWarnings) > 0 {
+					msg := guardWarnings[0]
+					if len(guardWarnings) > 1 {
+						msg += " (and " + itoa(len(guardWarnings)-1) + " more)"
+					}
+					ui.Row(c).FillWidth().Padding(sp.S, sp.M).Background(t.Warning.Alpha(0.12)).
+						Radius(Radius().Control).Children(func() {
+						ui.Text(c, "Check before committing: "+msg).FontSize(Typography().Caption).TextColor(t.Warning).Grow(1)
+					})
+				}
 
 				// Error / result area.
 				if s.surface.commit.ErrText != "" {
