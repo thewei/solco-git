@@ -43,6 +43,7 @@ type conflictSheetState struct {
 	derived    string // the Result the choices make
 	result     *editor.State
 	showBase   bool
+	expanded   map[int]bool
 	list       ui.ListState
 	gen        int
 }
@@ -250,6 +251,8 @@ func (s *Shell) conflictStatus(c *ui.Context) {
 	switch {
 	case cs.edited():
 		text = "Result edited by hand"
+	case len(cs.hunks) == 0:
+		text = "No conflict markers found"
 	case cs.undecided() > 0:
 		text = itoa(cs.undecided()) + " of " + itoa(len(cs.hunks)) + " conflicts left"
 	default:
@@ -324,11 +327,26 @@ func (s *Shell) conflictRowView(c *ui.Context, row conflictRow) {
 
 // conflictCode draws a block of lines in the code font.
 func conflictCode(c *ui.Context, text string, color, bg ui.Color) {
-	shown, more := capLines(text, conflictShownLines)
+	conflictCodeCap(c, text, color, bg, conflictShownLines, nil)
+}
+
+func conflictCodeCap(c *ui.Context, text string, color, bg ui.Color, limit int, onToggle func()) {
+	shown, more := text, 0
+	if limit > 0 {
+		shown, more = capLines(text, limit)
+	}
 	ui.Column(c).FillWidth().Background(bg).Padding(2, Spacing().S).Children(func() {
 		ui.Text(c, strings.TrimSuffix(shown, "\n")).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(color)
-		if more > 0 {
+		if more > 0 && onToggle != nil {
+			if sectionTextAction(c, "Show "+itoa(more)+" more lines", "Expand full conflict hunk").Clicked() {
+				onToggle()
+			}
+		} else if more > 0 {
 			ui.Text(c, "… "+itoa(more)+" more lines").FontSize(Typography().Caption).TextColor(color)
+		} else if limit == 0 && onToggle != nil {
+			if sectionTextAction(c, "Show fewer lines", "Collapse conflict hunk").Clicked() {
+				onToggle()
+			}
 		}
 	})
 }
@@ -367,6 +385,9 @@ func (s *Shell) conflictHunkCard(c *ui.Context, n int) {
 					b = compactButton(c.Key(key+name), name)
 				}
 				b.Disabled(locked)
+				if locked {
+					tip = "Result was edited manually — click Reset Result to use hunk choices again"
+				}
 				tipped(c, b, tip)
 				if b.Clicked() {
 					cs.choose(n, ch)
@@ -379,17 +400,27 @@ func (s *Shell) conflictHunkCard(c *ui.Context, n int) {
 				pick("Base", gitworkbench.ChoiceBase, "Go back to the common ancestor's lines")
 			}
 		})
+		limit := conflictShownLines
+		if cs.expanded[n] {
+			limit = 0
+		}
+		toggleExpand := func() {
+			if cs.expanded == nil {
+				cs.expanded = map[int]bool{}
+			}
+			cs.expanded[n] = !cs.expanded[n]
+		}
 		ui.Row(c).FillWidth().Children(func() {
-			conflictSide(c, "Current", h.Ours, pal.addBg, pal.addBar, pal.code)
-			conflictSide(c, "Incoming", h.Theirs, pal.selected, t.Accent, pal.code)
+			conflictSide(c, "Current", h.Ours, pal.addBg, pal.addBar, pal.code, limit, toggleExpand)
+			conflictSide(c, "Incoming", h.Theirs, pal.selected, t.Accent, pal.code, limit, toggleExpand)
 			if cs.showBase {
-				conflictSide(c, "Base", h.Base, pal.emptySide, pal.muted, pal.muted)
+				conflictSide(c, "Base", h.Base, pal.emptySide, pal.muted, pal.muted, limit, toggleExpand)
 			}
 		})
 	})
 }
 
-func conflictSide(c *ui.Context, title, text string, bg, bar, color ui.Color) {
+func conflictSide(c *ui.Context, title, text string, bg, bar, color ui.Color, limit int, onToggle func()) {
 	typ := Typography()
 	ui.Column(c).Grow(1).Basis(0).MinWidth(0).Background(bg).BorderWidth(0, 0, 0, 3).BorderColor(bar).Children(func() {
 		ui.Text(c, title).FontSize(typ.Caption).FontWeight(WeightMedium).TextColor(color).Padding(Spacing().XS, Spacing().S, 0)
@@ -397,7 +428,7 @@ func conflictSide(c *ui.Context, title, text string, bg, bar, color ui.Color) {
 			ui.Text(c, "(no lines)").FontSize(typ.Caption).TextColor(color).Padding(2, Spacing().S, Spacing().XS)
 			return
 		}
-		conflictCode(c, text, color, ui.Transparent)
+		conflictCodeCap(c, text, color, ui.Transparent, limit, onToggle)
 	})
 }
 

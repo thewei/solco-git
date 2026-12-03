@@ -158,18 +158,21 @@ func (s *Shell) gitNoticeDialog(c *ui.Context) {
 		return
 	}
 	ui.Modal(c, &n.open, func() {
-		ui.Column(c).Width(430).MaxWidth(480).Gap(Spacing().L).Children(func() {
+		w, _ := modalBounds(c, 430, 0, 320, 0)
+		ui.Column(c).Width(w).MaxWidth(480).MinWidth(0).Gap(Spacing().L).Children(func() {
 			modalTitle(c, n.title)
 			ui.Text(c, n.body).FontSize(Typography().Body)
 			if len(n.paths) > 0 {
-				ui.Column(c).Gap(Spacing().XS).Children(func() {
-					for i, path := range n.paths {
-						if i == gitNoticeMaxPaths {
-							ui.Text(c, "and "+itoa(len(n.paths)-i)+" more").FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
-							break
+				ui.Scroll(c).FillWidth().MaxHeight(160).Children(func() {
+					ui.Column(c).FillWidth().Gap(Spacing().XS).Children(func() {
+						for i, path := range n.paths {
+							if i == gitNoticeMaxPaths {
+								ui.Text(c, "and "+itoa(len(n.paths)-i)+" more").FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
+								break
+							}
+							ui.Text(c, path).FontSize(Typography().BodySmall).Font(gdCodeFont()).SingleLine().Ellipsis("…")
 						}
-						ui.Text(c, path).FontSize(Typography().BodySmall).Font(gdCodeFont()).SingleLine()
-					}
+					})
 				})
 			}
 			ui.Row(c).FillWidth().Justify(ui.End).Gap(Spacing().M).Children(func() {
