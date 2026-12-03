@@ -93,10 +93,13 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 		var conflictPaths []string
 		var mergePaused bool
 		if err != nil && integrationOps[name] {
-			if ge, ok := gitworkbench.GitError(err); ok && len(ge.Paths) > 0 {
+			probeCtx, probeCancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
+			st, serr := s.git.runner.SequencerState(probeCtx, root)
+			probeCancel()
+			if serr == nil && st.Active() && st.Unmerged > 0 {
+				conflictPaths, mergePaused = st.UnmergedPaths, true
+			} else if ge, ok := gitworkbench.GitError(err); ok && len(ge.Paths) > 0 {
 				conflictPaths = ge.Paths
-			} else if st, serr := s.git.runner.SequencerState(ctx, root); serr == nil {
-				conflictPaths, mergePaused = st.UnmergedPaths, st.Kind == gitworkbench.SequencerMerge && st.Unmerged > 0
 			}
 		}
 		slog.Info("git op done", "op", name, "duration_ms", time.Since(started).Milliseconds(), "ok", err == nil, "err_class", gitErrClass(err))

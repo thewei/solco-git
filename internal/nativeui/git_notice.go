@@ -18,6 +18,8 @@ var integrationOps = map[string]bool{
 	"Pull and Merge":     true,
 	"Pull and Rebase":    true,
 	"Squash Merge":       true,
+	"Cherry-pick Commit": true,
+	"Revert Commit":      true,
 }
 
 // checkoutOps are the checkouts whose refusal by local files deserves a dialog
@@ -118,8 +120,19 @@ func (s *Shell) openGitNotice(op string, err error, paths []string, paused bool)
 		n.title = "Can't Switch Yet"
 		n.body = "These files have local changes that the checkout would overwrite. Commit, stash or discard them first, or let Solco Git stash them, switch and reapply them. Nothing was changed."
 	case paused:
-		n.title = "Merge Needs Your Help"
-		n.body = "These files conflict. The merge is paused in your working tree: resolve them in Local Changes, then continue — or abort to go back."
+		opName := "Merge"
+		switch op {
+		case "Cherry-pick Commit":
+			opName = "Cherry-pick"
+		case "Revert Commit":
+			opName = "Revert"
+		}
+		n.title = opName + " Needs Your Help"
+		n.body = "These files conflict. The " + strings.ToLower(opName) + " is paused in your working tree: resolve them in Local Changes, then continue — or abort to go back."
+		if s.currentView() != viewChanges {
+			n.retryLabel = "Open Local Changes"
+			n.retry = func() { s.showView(viewChanges) }
+		}
 	case op == "Fast-forward Merge":
 		n.title = "Can't Fast-Forward"
 		n.body = capitalizeFirst(reason)
