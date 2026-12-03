@@ -330,7 +330,7 @@ func (s *Shell) gitTreeRow(c *ui.Context, it gitTreeItem, action func(), menu fu
 			})
 		}
 	}
-	key := gitRefRowKey(it.title, it.tooltip)
+	key := gitRefRowKey(it.kind, it.title, it.tooltip)
 	if it.name != "" {
 		s.refRows[key] = refTarget{kind: it.kind, name: it.name, current: it.current}
 	}
@@ -375,9 +375,11 @@ func (s *Shell) gitTreeRow(c *ui.Context, it gitTreeItem, action func(), menu fu
 	}
 }
 
-// gitRefRowKey is a ref row's identity: its title and tooltip, which no two
-// rows of one tree share.
-func gitRefRowKey(title, tooltip string) string { return "git-ref:" + title + "@" + tooltip }
+// gitRefRowKey is a ref row's identity: its kind, title and tooltip, keeping
+// same-named branches, tags, remotes and folders distinct.
+func gitRefRowKey(kind, title, tooltip string) string {
+	return "git-ref:" + kind + ":" + title + "@" + tooltip
+}
 
 // upstreamBadge is "↑1 ↓2" for a branch ahead/behind its upstream, "" when
 // level or untracked.

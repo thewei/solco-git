@@ -35,7 +35,7 @@ type gitSidebarTarget struct {
 // gitRefTarget is the row of a ref in its slash-grouped tree.
 func gitRefTarget(section, scope, full string) gitSidebarTarget {
 	parts := strings.Split(full, "/")
-	t := gitSidebarTarget{section: section, key: gitRefRowKey(parts[len(parts)-1], full)}
+	t := gitSidebarTarget{section: section, key: gitRefRowKey(gitRefKinds[scope], parts[len(parts)-1], full)}
 	for i := 1; i < len(parts); i++ {
 		t.folders = append(t.folders, scope+"/"+strings.Join(parts[:i], "/"))
 	}
@@ -115,11 +115,11 @@ func (x gitChipIndex) chips(cm gitworkbench.CommitInfo, hidden map[string]bool) 
 	}
 	for _, wt := range x.detached[cm.Hash] {
 		out = append(out, gitChip{text: filepath.Base(wt.Path), tip: tildePath(wt.Path) + "\nDetached worktree", glyph: iconWorktree, tone: chipToneWorktree,
-			target: gitSidebarTarget{section: "Worktrees", key: gitRefRowKey(gitWorktreeLabel(wt), wt.Path)}})
+			target: gitSidebarTarget{section: "Worktrees", key: gitRefRowKey("Worktree", gitWorktreeLabel(wt), wt.Path)}})
 	}
 	for _, st := range x.stashes[cm.Hash] {
 		out = append(out, gitChip{text: st.Ref, tip: st.Ref + "\n" + strings.TrimSpace(st.Subject), glyph: iconStash, tone: chipToneStash,
-			target: gitSidebarTarget{section: "Stashes", key: gitRefRowKey(st.Ref+"  "+st.Subject, st.Subject)}, review: st.Hash})
+			target: gitSidebarTarget{section: "Stashes", key: gitRefRowKey("Stash", stashTitle(st.Subject), st.Ref+"  "+st.Subject)}, review: st.Hash})
 	}
 	return out
 }
