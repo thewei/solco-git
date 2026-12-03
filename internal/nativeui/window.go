@@ -133,6 +133,7 @@ func NewWindow(store settings.Store) *Window {
 		cfg = settings.Default()
 	}
 	w.settings = normalizeSettings(cfg)
+	highContrast.Store(w.settings.General.HighContrast)
 	if width := float32(w.settings.Window.SidebarWidth); width > 0 {
 		w.sidebarW = clampF(width, sidebarMinWidth, sidebarMaxWidth)
 	}

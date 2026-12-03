@@ -74,6 +74,7 @@ func slideWidth(host ui.Element, key any, closed bool, openWidth float32, draggi
 // View is the window's one frame: the active repository's workbench inside the
 // shared chrome, or the welcome page when no repository is open.
 func (w *Window) View(c *ui.Context) {
+	highContrast.Store(w.settings.General.HighContrast)
 	// Every popup menu of the window is drawn in-window, in the app's own
 	// theme, instead of as an NSMenu popup outside it.
 	c.SetMenuPresentation(ui.PopoverMenus)
