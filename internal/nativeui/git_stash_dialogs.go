@@ -87,11 +87,12 @@ func (s *Shell) saveStashDialog(c *ui.Context, d *stashDialogState) {
 	submit := false
 	ui.Modal(c, &d.open, func() {
 		modalTitle(c, "Save Stash")
-		ui.Column(c).Width(420).MaxWidth(480).Gap(Spacing().M).Children(func() {
+		w, _ := modalBounds(c, 420, 0, 320, 0)
+		ui.Column(c).Width(w).MaxWidth(480).Gap(Spacing().M).Children(func() {
 			ui.Text(c, "Save your local changes to a new stash. Staged and unstaged changes are stashed, new files included.").
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			captionedField(c, "Stash message", "Optional.", func() {
-				submit = textField(c.Key("stash-message"), &d.message).Label("Stash message").AutoFocus().Width(420).Submitted()
+				submit = textField(c.Key("stash-message"), &d.message).Label("Stash message").AutoFocus().FillWidth().Submitted()
 			})
 			if len(d.files) > 1 {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
@@ -165,7 +166,8 @@ func (s *Shell) applyStashDialog(c *ui.Context, d *stashDialogState) {
 	submit := false
 	ui.Modal(c, &d.open, func() {
 		modalTitle(c, "Apply Stash")
-		ui.Column(c).Width(420).MaxWidth(480).Gap(Spacing().M).Children(func() {
+		w, _ := modalBounds(c, 420, 0, 320, 0)
+		ui.Column(c).Width(w).MaxWidth(480).Gap(Spacing().M).Children(func() {
 			ui.Text(c, "Apply changes of the stash to your working directory.").FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "Stash:").FontSize(Typography().BodySmall).FontWeight(WeightMedium)
