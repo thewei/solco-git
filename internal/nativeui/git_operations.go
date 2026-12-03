@@ -186,8 +186,8 @@ func firstErrLine(err error) string {
 	if i := strings.IndexByte(line, '\n'); i > 0 {
 		line = line[:i]
 	}
-	if len(line) > 200 {
-		line = line[:200]
+	if runes := []rune(line); len(runes) > 200 {
+		line = string(runes[:200]) + "…"
 	}
 	return strings.TrimSpace(line)
 }
