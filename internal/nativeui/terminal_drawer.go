@@ -27,10 +27,10 @@ const (
 	termPageChrome    float32 = 60  // the title band and its margins, out of the window height
 	termPidEnv                = "SOLCO_GIT_TERMINAL_PID_FILE"
 
-	// termWrapper writes its own pid and becomes the user's login shell (the
-	// name starts with "-", as terminal apps start it), so the pid stays the
-	// shell's.
-	termWrapper = `printf %s "$$" > "$` + termPidEnv + `"; sh=${SHELL:-/bin/zsh}; exec -a "-${sh##*/}" "$sh"`
+	// termWrapper writes its own pid, drops launching color-suppression env
+	// vars, ensures a UTF-8 locale when launched from Finder, and becomes the
+	// user's login shell so the pid stays the shell's.
+	termWrapper = `printf %s "$$" > "$` + termPidEnv + `"; unset NO_COLOR FORCE_COLOR; [ "${TERM:-}" = "dumb" ] && unset TERM; [ -z "${LANG:-}" ] && [ -z "${LC_ALL:-}" ] && export LANG=en_US.UTF-8; sh=${SHELL:-/bin/zsh}; exec -a "-${sh##*/}" "$sh"`
 )
 
 // termDrawer is one repository's terminal: whether the drawer is showing, the
@@ -84,6 +84,23 @@ func (s *Shell) openTerminal() {
 	}()
 }
 
+// syncTerminalTheme updates the drawer's terminal theme when appearance changes.
+func (s *Shell) syncTerminalTheme(dark bool) {
+	if s.term.t == nil {
+		return
+	}
+	t := terminalDrawerTheme(dark)
+	s.term.t.SetTheme(t, t)
+}
+
+func terminalDrawerTheme(dark bool) *terminal.Theme {
+	light, darkTheme := gorexTerminalThemes()
+	if dark {
+		return darkTheme
+	}
+	return light
+}
+
 // toggleTerminal shows or hides the drawer; the first time it starts the shell.
 func (s *Shell) toggleTerminal() {
 	d := &s.term
@@ -112,10 +129,12 @@ func (s *Shell) startTerminal() {
 	d.pidFile = file.Name()
 	d.gen++
 	gen := d.gen
+	dark := s.resolvedDark(s.win != nil && s.webTheme() == "dark")
 	t, err := terminal.New(terminal.Options{
 		Command: []string{"/bin/sh", "-c", termWrapper},
 		Dir:     s.dir,
 		Env:     []string{termPidEnv + "=" + d.pidFile},
+		Theme:   terminalDrawerTheme(dark),
 		OnTitle: func(title string) {
 			s.applyOnUI(func() {
 				if gen == d.gen {

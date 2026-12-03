@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -194,6 +195,21 @@ func gorexIconFace(c *ui.Context, b ui.Element, k *gorexColors, svg *ui.SVG, too
 		ui.Icon(c, svg).Size(iconSize, iconSize).TextColor(col)
 	})
 	return b
+}
+
+// gorexTerminalThemes returns light and dark terminal palettes aligned with Solco.app.
+func gorexTerminalThemes() (light, dark *terminal.Theme) {
+	return &terminal.Theme{
+			Foreground: ui.Hex("#2a2d31"),
+			Background: designRoles(false).Surface,
+			Cursor:     ui.Hex("#3a3d42"),
+			Selection:  ui.RGBA(46, 111, 208, 0.2),
+		}, &terminal.Theme{
+			Foreground: ui.Hex("#d8dae0"),
+			Background: designRoles(true).Surface,
+			Cursor:     ui.Hex("#c8ccd4"),
+			Selection:  ui.RGBA(88, 152, 240, 0.28),
+		}
 }
 
 // terminalThemeDefault names the follow-appearance gorex palettes in the
