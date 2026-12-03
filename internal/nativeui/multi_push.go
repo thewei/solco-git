@@ -137,7 +137,8 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 			title = "Push to " + d.remote
 		}
 		modalTitle(c, title)
-		ui.Column(c).Width(460).Gap(Spacing().M).Children(func() {
+		w, _ := modalBounds(c, 460, 0, 320, 0)
+		ui.Column(c).Width(w).Gap(Spacing().M).Children(func() {
 			if len(d.remotes) > 1 {
 				captionedField(c, "Remote", "", func() {
 					remote := d.remote
@@ -157,8 +158,7 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 			}
 			refs, nb, nt := d.chosenRefs()
 			ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
-				ui.Checkbox(c.Key("push-upstream"), &d.setUpstream, "")
-				ui.Text(c, "Set upstream for branches that have none").FontSize(typ.BodySmall).TextColor(t.TextMuted)
+				ui.Checkbox(c.Key("push-upstream"), &d.setUpstream, "Set upstream for branches that have none")
 			})
 			ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, plural(nb, "branch", "branches")+" · "+plural(nt, "tag", "tags")+" · no force push").
@@ -248,14 +248,21 @@ func (s *Shell) multiPushSection(c *ui.Context, title string, refs []gitworkbenc
 	for i := range refs {
 		ref := refs[i]
 		key := pickKey(ref)
-		ui.Row(c.Key("push-" + key)).FillWidth().Height(Controls().RegularHeight).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
-			picked := d.picked[key]
+		picked := d.picked[key]
+		row := ui.Row(c.Key("push-"+key)).FillWidth().Height(Controls().RegularHeight).Padding(0, 6).Gap(Spacing().S).
+			AlignItems(ui.Center).Radius(Radius().Control)
+		if ref.Blocked == "" {
+			row.Cursor(ui.CursorPointer)
+			if row.Hovered() {
+				row.Background(designTokens(t.Dark).SidebarHover)
+			}
+		}
+		row.Children(func() {
 			box := ui.Checkbox(c.Key("push-box-"+key), &picked, "").Label(ref.Name)
 			if ref.Blocked != "" {
 				box.Disabled(true)
 			}
-			d.picked[key] = picked && ref.Blocked == ""
-			name := ui.Text(c, ref.Name).Font(gdCodeFont()).FontSize(typ.BodySmall).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+			name := ui.Text(c, ref.Name).Font(gdCodeFont()).FontSize(typ.BodySmall).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).PassThrough()
 			if ref.Blocked != "" {
 				name.TextColor(t.TextMuted)
 			}
@@ -267,6 +274,10 @@ func (s *Shell) multiPushSection(c *ui.Context, title string, refs []gitworkbenc
 				meta(ref)
 			}
 		})
+		if ref.Blocked == "" && row.Clicked() && picked == d.picked[key] {
+			picked = !picked
+		}
+		d.picked[key] = picked && ref.Blocked == ""
 	}
 }
 
