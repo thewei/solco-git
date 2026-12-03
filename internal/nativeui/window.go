@@ -9,6 +9,7 @@ package nativeui
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -514,14 +515,32 @@ func (w *Window) openPath(path string, view viewKind, file string, show bool) {
 		w.notice("Choose a folder to open")
 		return
 	}
-	if info, err := os.Stat(path); err == nil && !info.IsDir() {
+	info, statErr := os.Stat(path)
+	if statErr != nil {
+		switch {
+		case errors.Is(statErr, os.ErrNotExist):
+			w.notice("“" + filepath.Base(path) + "” no longer exists on disk")
+		case errors.Is(statErr, os.ErrPermission):
+			w.notice("Permission denied opening “" + filepath.Base(path) + "”")
+		default:
+			w.notice("Could not open “" + filepath.Base(path) + "”")
+		}
+		return
+	}
+	if !info.IsDir() {
 		path = filepath.Dir(path) // a file stands for the folder it is in
 	}
 	resolve := func() {
-		root, err := w.runner.ResolveRoot(context.Background(), path)
+		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
+		defer cancel()
+		root, err := w.runner.ResolveRoot(ctx, path)
 		w.onUI(func() {
 			if err != nil || root == "" {
-				w.notice("“" + filepath.Base(path) + "” is not a Git repository")
+				if errors.Is(err, context.DeadlineExceeded) {
+					w.notice("Timed out reading “" + filepath.Base(path) + "”")
+				} else {
+					w.notice("“" + filepath.Base(path) + "” is not a Git repository")
+				}
 				return
 			}
 			if show {
@@ -675,15 +694,23 @@ func (w *Window) noteRecent(root string) {
 // commit message draft is deliberately not restored.
 func (w *Window) restoreRepositories() {
 	cfg := w.settings.Window
+	skipped := 0
 	for _, saved := range cfg.Repositories {
 		if len(w.repositories) >= maxRepositories {
 			break
 		}
 		root := expandHome(saved.Root)
-		if info, err := os.Stat(root); err != nil || !info.IsDir() || w.indexOfRoot(root) >= 0 {
+		if w.indexOfRoot(root) >= 0 {
+			continue
+		}
+		if info, err := os.Stat(root); err != nil || !info.IsDir() {
+			skipped++
 			continue
 		}
 		w.addRepository(root, parseView(saved.View), false)
+	}
+	if skipped > 0 && w.toast == "" {
+		w.toast = "Skipped " + plural(skipped, "unavailable repository", "unavailable repositories") + "."
 	}
 	if len(w.repositories) > 0 {
 		w.active = clamp(cfg.Active, 0, len(w.repositories)-1)
