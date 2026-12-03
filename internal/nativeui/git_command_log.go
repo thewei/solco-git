@@ -62,6 +62,7 @@ func (s *Shell) commandLogSheet(c *ui.Context) {
 				ui.Spacer(c)
 				if regularButton(c, "Copy All").Disabled(len(entries) == 0).Clicked() {
 					s.copyTextToClipboard(commandLogText(entries))
+					s.pendingToast = "Copied " + plural(len(entries), "command", "commands")
 				}
 				if regularButton(c, "Clear").Disabled(len(entries) == 0).Clicked() {
 					sharedCommandLog().Clear(root)
@@ -83,6 +84,7 @@ func (s *Shell) commandLogRow(c *ui.Context, e gitworkbench.CommandEntry) {
 	}
 	if row.Clicked() {
 		s.copyTextToClipboard(line)
+		s.pendingToast = "Copied command"
 	}
 	tipped(c, row, commandLogTip(e))
 	row.Children(func() {
@@ -96,7 +98,7 @@ func (s *Shell) commandLogRow(c *ui.Context, e gitworkbench.CommandEntry) {
 		ui.Row(c).Size(52, 18).Shrink(0).Center().Radius(treeRowRadius).Background(tone.Alpha(0.14)).Children(func() {
 			ui.Text(c, kind).FontSize(Typography().Caption).FontWeight(WeightMedium).TextColor(tone).SingleLine()
 		})
-		ui.Text(c, line).Font(gdCodeFont()).FontSize(Typography().BodySmall).Grow(1).MinWidth(0).SingleLine()
+		ui.Text(c, line).Font(gdCodeFont()).FontSize(Typography().BodySmall).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
 		ui.Text(c, commandDuration(e.Duration)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
 			Width(56).TextAlign(ui.End).Shrink(0).SingleLine()
 		ui.Text(c, e.Created().Format("15:04:05")).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
