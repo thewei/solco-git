@@ -147,3 +147,33 @@ func TestStaticServerURLForEscapes(t *testing.T) {
 		t.Fatalf("url = %q", got)
 	}
 }
+
+func TestStaticServerRefusesSymlinkIndexEscapeAndDoubleSlashRedirect(t *testing.T) {
+	s, _ := staticFixture(t)
+	outside := filepath.Join(t.TempDir(), "secret.html")
+	if err := os.WriteFile(outside, []byte("TOP-SECRET"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(s.root, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(sub, "index.html")); err != nil {
+		t.Fatal(err)
+	}
+	code, body, _ := get(t, s.Origin()+"/sub/")
+	if strings.Contains(body, "TOP-SECRET") {
+		t.Fatalf("symlink index.html leaked outside file: %d %q", code, body)
+	}
+
+	// Double-slash directory request must not emit a scheme-relative redirect.
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Get(s.Origin() + "//sub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if loc := resp.Header.Get("Location"); strings.HasPrefix(loc, "//") {
+		t.Fatalf("double-slash directory redirect produced scheme-relative Location %q", loc)
+	}
+}

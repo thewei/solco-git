@@ -149,7 +149,14 @@ func (s *StaticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !strings.HasSuffix(r.URL.Path, "/") {
-		target := r.URL.Path + "/"
+		target := "/"
+		if rel != "" {
+			parts := make([]string, len(segs))
+			for i, seg := range segs {
+				parts[i] = url.PathEscape(seg)
+			}
+			target = "/" + strings.Join(parts, "/") + "/"
+		}
 		if r.URL.RawQuery != "" {
 			target += "?" + r.URL.RawQuery
 		}
@@ -157,9 +164,11 @@ func (s *StaticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if index := filepath.Join(real, "index.html"); !s.hidden(append(segs[:len(segs):len(segs)], "index.html")) {
-		if st, err := os.Stat(index); err == nil && st.Mode().IsRegular() {
-			s.serveFile(w, r, index)
-			return
+		if realIndex, err := filepath.EvalSymlinks(index); err == nil && s.allowed(realIndex) {
+			if st, err := os.Stat(realIndex); err == nil && st.Mode().IsRegular() {
+				s.serveFile(w, r, realIndex)
+				return
+			}
 		}
 	}
 	s.serveListing(w, rel, segs, real)
