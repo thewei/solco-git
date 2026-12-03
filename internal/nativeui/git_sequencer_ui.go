@@ -29,7 +29,7 @@ func (s *Shell) gitSequencerActions(c *ui.Context) {
 		return
 	}
 	if state.Kind == gitworkbench.SequencerUnsupported {
-		ui.Text(c, "This Git operation must be resolved in Terminal.").
+		ui.Text(c, "This Git operation (such as a rebase) must be continued, skipped, or aborted in Terminal.").
 			FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
 		if compactButton(c, "Open Terminal").Clicked() {
 			s.openTerminal()
@@ -48,6 +48,13 @@ func (s *Shell) gitSequencerActions(c *ui.Context) {
 		if abortButton.Clicked() {
 			s.confirmAbortSequencer()
 		}
+		if state.Kind == gitworkbench.SequencerCherryPick || state.Kind == gitworkbench.SequencerRevert {
+			termBtn := compactButton(c, "Terminal…")
+			tipped(c, termBtn, "Open Terminal (e.g. to --skip an empty commit)")
+			if termBtn.Clicked() {
+				s.openTerminal()
+			}
+		}
 	}
 }
 
@@ -64,7 +71,7 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 		ui.Text(c, gitOperationLabel(state.Kind)+" needs attention").
 			FontSize(Typography().Section).FontWeight(WeightSemibold)
 		if state.Unmerged > 0 {
-			ui.Text(c, pluralFiles(state.Unmerged)+" with conflicts. Resolve and stage, then refresh.").
+			ui.Text(c, pluralFiles(state.Unmerged)+" with conflicts. Resolve and stage each file, then continue.").
 				FontSize(Typography().Caption)
 		} else {
 			ui.Text(c, "No conflicts left. Review the staged result, then continue.").
@@ -86,28 +93,32 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 		if expanded && len(state.UnmergedPaths) > 0 {
 			ui.Column(c).FillWidth().Gap(Spacing().XXS).Children(func() {
 				ui.Text(c, "Files needing resolution").FontSize(Typography().Caption).FontWeight(WeightSemibold)
-				for _, path := range state.UnmergedPaths {
-					_, index := s.gdFileForPath(path)
-					ui.Row(c).FillWidth().Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
-						link := tipped(c.Key("review-"+path), ui.ButtonBase(c.Key("review-"+path)).
-							Height(Controls().CompactHeight).Padding(0, 6).Radius(Radius().Control).
-							Grow(1).MinWidth(0).AlignItems(ui.Center).Label("Review Conflict: "+path), path)
-						if link.Hovered() && index >= 0 {
-							link.Background(designTokens(c.Theme().Dark).SidebarHover)
-						}
-						link.Children(func() {
-							ui.Text(c, path).Font(gdCodeFont()).FontSize(Typography().BodySmall).
-								SingleLine().Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
-						})
-						link.Disabled(index < 0)
-						if link.Clicked() && index >= 0 {
-							s.revealDiffFile(path)
-						}
-						if compactPrimaryButton(c.Key("resolve-"+path), "Resolve…").Disabled(s.git.opBusy).Clicked() {
-							s.openConflictEditor(path)
+				ui.Scroll(c).FillWidth().MaxHeight(180).Children(func() {
+					ui.Column(c).FillWidth().Gap(Spacing().XXS).Children(func() {
+						for _, path := range state.UnmergedPaths {
+							_, index := s.gdFileForPath(path)
+							ui.Row(c).FillWidth().Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
+								link := tipped(c.Key("review-"+path), ui.ButtonBase(c.Key("review-"+path)).
+									Height(Controls().CompactHeight).Padding(0, 6).Radius(Radius().Control).
+									Grow(1).MinWidth(0).AlignItems(ui.Center).Label("Review Conflict: "+path), path)
+								if link.Hovered() && index >= 0 {
+									link.Background(designTokens(c.Theme().Dark).SidebarHover)
+								}
+								link.Children(func() {
+									ui.Text(c, path).Font(gdCodeFont()).FontSize(Typography().BodySmall).
+										SingleLine().Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
+								})
+								link.Disabled(index < 0)
+								if link.Clicked() && index >= 0 {
+									s.revealDiffFile(path)
+								}
+								if compactPrimaryButton(c.Key("resolve-"+path), "Resolve…").Disabled(s.git.opBusy).Clicked() {
+									s.openConflictEditor(path)
+								}
+							})
 						}
 					})
-				}
+				})
 			})
 		}
 	})
