@@ -10,6 +10,7 @@ package settings
 
 import (
 	"context"
+	"math"
 	"sync"
 )
 
@@ -41,7 +42,7 @@ type GeneralSettings struct {
 
 // EffectiveOpacity returns the window shell opacity, clamped to [0.50, 1.00].
 func (g GeneralSettings) EffectiveOpacity() float64 {
-	if g.Opacity <= 0 || g.Opacity >= 1.0 {
+	if math.IsNaN(g.Opacity) || math.IsInf(g.Opacity, 0) || g.Opacity <= 0 || g.Opacity >= 1.0 {
 		return 1.0
 	}
 	if g.Opacity < 0.50 {
