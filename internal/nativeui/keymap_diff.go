@@ -69,4 +69,8 @@ var diffKeyRows = []keyAction{
 				action([]string{f.cf.Path})
 			}
 		}},
+	{ctx: keysDiff, mods: ui.Alt, key: ui.KeyDown, caps: []string{"⌥", "↓"}, label: "Next changed file",
+		run: func(s *Shell, _ keyContext) { s.gdStepFile(1) }},
+	{ctx: keysDiff, mods: ui.Alt, key: ui.KeyUp, caps: []string{"⌥", "↑"}, label: "Previous changed file",
+		run: func(s *Shell, _ keyContext) { s.gdStepFile(-1) }},
 }

@@ -135,6 +135,31 @@ type gdAnchor struct {
 	row  int
 }
 
+// gdStepFile jumps to the next (+1) or previous (-1) changed file card in the diff.
+func (s *Shell) gdStepFile(delta int) {
+	if s.git == nil || len(s.git.gdFiles) == 0 {
+		return
+	}
+	if s.git.gdRowsDirty {
+		s.buildGdRows()
+	}
+	cur := s.git.gdSelFile
+	if cur < 0 || cur >= len(s.git.gdFiles) {
+		cur = s.git.gdCurrent
+	}
+	next := clamp(cur+delta, 0, len(s.git.gdFiles)-1)
+	s.git.gdSelFile = next
+	s.git.gdSelHunk = -1
+	s.git.gdCurrent = next
+	s.selectGdTreeFile(next)
+	for i := range s.git.gdRows {
+		if s.git.gdRows[i].kind == gdRowHeader && int(s.git.gdRows[i].file) == next {
+			s.git.gdList.ScrollTo(i, ui.Start)
+			break
+		}
+	}
+}
+
 // gdAnchors lists the hunks in the order they show.
 func (s *Shell) gdAnchors() []gdAnchor {
 	if s.git.gdRowsDirty {
