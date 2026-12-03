@@ -192,8 +192,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						return
 					}
 					s.gitRenderRefTree(c, "remote", gitRefTree(refs, s.gitRefsFilter), 0, func(full string) {
-						s.copyToClipboard(full)
-						s.pendingToast = "Copied remote-tracking ref"
+						s.checkoutRemoteBranch(full)
 					}, func(full string, m *ui.Menu) {
 						if m.Item("Check Out…").Disabled(s.git.opBusy).Chosen() {
 							s.checkoutRemoteBranch(full)
@@ -224,7 +223,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						refs = append(refs, tag.Name)
 					}
 					s.gitRenderRefTree(c, "tag", gitRefTree(refs, s.gitRefsFilter), 0, func(full string) {
-						s.copyToClipboard(full)
+						s.locateRef(gitworkbench.RefTagsPrefix + full)
 					}, func(full string, m *ui.Menu) {
 						if m.Item("Push Tag").Disabled(s.git.opBusy).Chosen() {
 							s.pushTag(full)
