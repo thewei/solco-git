@@ -113,6 +113,33 @@ func headerActions(c *ui.Context, build func(m *ui.Menu)) {
 	trigger.Menu(build)
 }
 
+// bandActionCompact is bandAction on a narrow window: glyph + optional count,
+// with the full label in the tooltip and accessible name (aligned with Solco.app).
+func bandActionCompact(c *ui.Context, k *gorexColors, glyph *ui.SVG, label, tip string, count int, on bool) ui.Element {
+	t := c.Theme()
+	padX := float32(7)
+	if count == 0 {
+		padX = 6
+	}
+	b := tipped(c, ui.ButtonBase(c.Key("band:"+label)).Height(Controls().RegularHeight).Padding(0, padX).Gap(4).
+		Radius(Radius().Row).AlignItems(ui.Center).Shrink(0).Label(label), tip)
+	gorexToggleFace(b, k, false)
+	b.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
+	pressFeedback(b)
+	ink := t.TextMuted
+	if on || b.Hovered() {
+		ink = t.Text
+	}
+	b.Children(func() {
+		ui.Icon(c, glyph).Size(Controls().IconRegular, Controls().IconRegular).TextColor(ink).Shrink(0).PassThrough()
+		if count > 0 {
+			ui.Text(c, itoa(count)).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
+				TextColor(t.Accent).SingleLine().PassThrough()
+		}
+	})
+	return b
+}
+
 // bandAction is a labeled button of the title band (Fetch, Pull, Push): glyph,
 // word, and an optional count in the accent. tip is the tooltip; on lights
 // the label (a push with commits waiting).

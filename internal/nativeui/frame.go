@@ -376,6 +376,12 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	}
 	paused := s.git.sequencerChecked && s.git.sequencer.Active()
 	detached := s.currentBranchName() == ""
+	windowW, _ := c.Size()
+	compact := windowW > 0 && windowW < titleBandCompactBelow
+	makeBtn := bandAction
+	if compact {
+		makeBtn = bandActionCompact
+	}
 	act := func(b ui.Element, run func(), off bool) {
 		if off {
 			b.Disabled(true)
@@ -384,18 +390,18 @@ func (s *Shell) syncButtons(c *ui.Context) {
 			run()
 		}
 	}
-	act(bandAction(c, k, iconFetch, "Fetch", s.fetchTip(), 0, false), s.fetchRepo, paused)
+	act(makeBtn(c, k, iconFetch, "Fetch", s.fetchTip(), 0, false), s.fetchRepo, paused)
 	if detached {
 		return
 	}
-	act(bandAction(c, k, iconPull, "Pull", "Pull (fast-forward only)", s.git.upstream.Behind, false), s.pullRepo, paused)
+	act(makeBtn(c, k, iconPull, "Pull", "Pull (fast-forward only)", s.git.upstream.Behind, false), s.pullRepo, paused)
 	up := s.git.upstream
 	switch {
 	case up.Diverged():
-		act(bandAction(c, k, iconPush, "Push", "Can't push: "+up.Remote+"/"+up.Branch+
+		act(makeBtn(c, k, iconPush, "Push", "Can't push: "+up.Remote+"/"+up.Branch+
 			" has commits you don't — merge or rebase first", up.Ahead, false), s.pushRepo, true)
 	default:
-		act(bandAction(c, k, iconPush, "Push", "Push", up.Ahead, up.Ahead > 0), s.pushRepo, paused)
+		act(makeBtn(c, k, iconPush, "Push", "Push", up.Ahead, up.Ahead > 0), s.pushRepo, paused)
 	}
 }
 
