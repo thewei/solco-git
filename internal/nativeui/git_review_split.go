@@ -203,6 +203,16 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 		len(snap.Files) == 0 || (s.git.sequencerChecked && s.git.sequencer.Active())
 	form := ui.Column(c).FillWidth().Gap(5)
 	open := s.gitQuickSubject != "" || s.gitQuickBody != "" || s.gitQuickAmend || form.FocusWithin()
+	if form.FocusWithin() && c.Shortcut(0, ui.KeyEscape) {
+		switch {
+		case s.keyBack != nil:
+			s.keyBackNow = true
+		case stagedCount > 0 && stagedCount == len(snap.Files):
+			s.stagedList.Focus(c)
+		default:
+			s.unstagedList.Focus(c)
+		}
+	}
 	form.Children(func() {
 		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 			subject := textField(c.Key("git-quick-subject"), &s.gitQuickSubject).Grow(1).MinWidth(0).Height(Controls().RegularHeight).
