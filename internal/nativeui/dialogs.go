@@ -80,7 +80,8 @@ func (s *Shell) dialogs(c *ui.Context) {
 	}
 	if s.mergeDialogOpen {
 		ui.Modal(c, &s.mergeDialogOpen, func() {
-			ui.Column(c).Width(430).MaxWidth(480).Gap(Spacing().L).Children(func() {
+			w, _ := modalBounds(c, 430, 0, 320, 0)
+			ui.Column(c).Width(w).MaxWidth(480).Gap(Spacing().L).Children(func() {
 				modalTitle(c, "Merge Branch")
 				tipped(c, ui.Text(c, s.mergeTarget).FontSize(Typography().Body).FontWeight(WeightSemibold).SingleLine(), s.mergeTarget)
 				segmentedControl(c, &s.mergeStrategy, "Fast-forward only", "Create merge commit", "Squash").FillWidth()

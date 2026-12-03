@@ -8,6 +8,7 @@ package nativeui
  */
 
 import (
+	"html"
 	"log/slog"
 
 	"github.com/egoist/mygo"
@@ -27,7 +28,7 @@ func filesImagePage(dataURL string) string {
 		`img{max-width:calc(100% - 32px);max-height:calc(100% - 32px);object-fit:contain;-webkit-user-drag:none}` +
 		`p{margin:0 24px;text-align:center;opacity:.65}</style>` +
 		`<body oncontextmenu="return false">` +
-		`<img alt="" src="` + dataURL + `" ` +
+		`<img alt="" src="` + html.EscapeString(dataURL) + `" ` +
 		`onerror="document.body.innerHTML='<p>Can\u2019t show this image. Reveal it in Finder to open it.</p>'">`
 }
 
