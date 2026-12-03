@@ -34,6 +34,7 @@ type gitService struct {
 	preflightGen atomic.Uint64
 	gdLoadGen    atomic.Uint64
 	graphGen     atomic.Uint64
+	locateGen    atomic.Uint64
 	sequencerGen atomic.Uint64
 
 	// root binding: resolved repo root of the repository ("", not a repo).

@@ -196,12 +196,13 @@ func (s *Shell) locateRef(full string) {
 	}
 	s.commitsMode = true
 	root := s.git.root
+	gen := s.git.locateGen.Add(1)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
 		defer cancel()
 		hash, err := s.git.runner.ResolveCommit(ctx, root, full)
-		s.applyOnUI(func() {
-			if s.git == nil || s.git.root != root {
+		s.applyGuarded(s.git.locateGen.Load, gen, func() {
+			if s.git == nil || s.git.root != root || !s.commitsMode {
 				return
 			}
 			if err != nil {
