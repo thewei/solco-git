@@ -12,8 +12,10 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/plugins/terminal"
@@ -117,8 +119,26 @@ func (s *Shell) toggleTerminal() {
 	d.focus = true
 }
 
+var sweepTerminalPIDsOnce sync.Once
+
+func sweepStaleTerminalPIDFiles() {
+	sweepTerminalPIDsOnce.Do(func() {
+		matches, err := filepath.Glob(filepath.Join(os.TempDir(), "solco-git-terminal-*.pid"))
+		if err != nil {
+			return
+		}
+		cutoff := time.Now().Add(-24 * time.Hour)
+		for _, p := range matches {
+			if info, err := os.Stat(p); err == nil && info.ModTime().Before(cutoff) {
+				_ = os.Remove(p)
+			}
+		}
+	})
+}
+
 // startTerminal ends the shell there is and starts a fresh one in the root.
 func (s *Shell) startTerminal() {
+	go sweepStaleTerminalPIDFiles()
 	d := &s.term
 	d.stopTerminal()
 	d.err, d.title, d.exited = "", "", false

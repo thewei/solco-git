@@ -902,6 +902,9 @@ func (s *Shell) ensureAutoFetch() {
 // merges or pushes.
 func (s *Shell) autoFetchTick() {
 	s.rearmAutoFetch()
+	if s.win != nil && !s.win.IsVisible() {
+		return
+	}
 	s.quietFetch(0)
 }
 
