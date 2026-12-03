@@ -765,8 +765,51 @@ func (w *Window) mutateSettingsCtx(ctx context.Context, mutate func(*settings.Se
 	return next, nil
 }
 
+// hasProtectedModal reports whether a confirmation or unsaved-work modal is open.
+func (s *Shell) hasProtectedModal() bool {
+	return s.commitDialogOpen || s.gitMore.conflict.open || s.confirmOpen ||
+		s.edit.askOpen || (s.lsp.rename != nil && s.lsp.rename.open)
+}
+
+// closeTransientModals closes non-destructive tool overlays on this shell.
+func (s *Shell) closeTransientModals() {
+	s.gitMore.keys.open = false
+	s.gitMore.commands.open = false
+	s.gitMore.recovery.open = false
+	s.gitMore.reflog.open = false
+	s.gitMore.cfilter.open = false
+	s.branchMenuOpen = false
+}
+
+// hasProtectedModal reports whether a window- or shell-level protected modal is open.
+func (w *Window) hasProtectedModal() bool {
+	if w.removeAsk != 0 || w.quitAsk != nil {
+		return true
+	}
+	if sh := w.activeShell(); sh != nil && sh.hasProtectedModal() {
+		return true
+	}
+	return false
+}
+
+// dismissTransientModals closes lightweight overlays so a new modal never stacks over one.
+func (w *Window) dismissTransientModals() {
+	w.settingsOpen = false
+	w.quick.open = false
+	w.picker.open = false
+	if sh := w.activeShell(); sh != nil {
+		sh.closeTransientModals()
+	}
+}
+
 // openSettings opens the preferences sheet (⌘,).
-func (w *Window) openSettings() { w.settingsOpen = true }
+func (w *Window) openSettings() {
+	if w.hasProtectedModal() {
+		return
+	}
+	w.dismissTransientModals()
+	w.settingsOpen = true
+}
 
 // ---- the front repository's per-frame sync ----------------------------------
 

@@ -63,6 +63,10 @@ type quickOpenState struct {
 
 // openQuickTab shows the palette on a tab with an empty query.
 func (w *Window) openQuickTab(tab int) {
+	if w.hasProtectedModal() {
+		return
+	}
+	w.dismissTransientModals()
 	if tab != quickTabRepos && w.activeShell() == nil {
 		tab = quickTabRepos // no repository to look into
 	}

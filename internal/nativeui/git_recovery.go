@@ -28,6 +28,12 @@ func (s *Shell) openRecoverySheet() {
 	if s.git == nil || s.git.root == "" {
 		return
 	}
+	if s.w != nil {
+		if s.w.hasProtectedModal() {
+			return
+		}
+		s.w.dismissTransientModals()
+	}
 	r := &s.gitMore.recovery
 	r.gen++
 	gen := r.gen

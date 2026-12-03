@@ -30,6 +30,12 @@ func (s *Shell) openCommandLog() {
 	if s.git == nil || s.git.root == "" {
 		return
 	}
+	if s.w != nil {
+		if s.w.hasProtectedModal() {
+			return
+		}
+		s.w.dismissTransientModals()
+	}
 	s.gitMore.commands.open = true
 }
 

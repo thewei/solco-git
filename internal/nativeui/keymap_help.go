@@ -15,6 +15,12 @@ type keyHelpState struct {
 }
 
 func (s *Shell) openKeyHelp(ctx keyContext) {
+	if s.w != nil {
+		if s.w.hasProtectedModal() {
+			return
+		}
+		s.w.dismissTransientModals()
+	}
 	s.gitMore.keys = keyHelpState{open: true, ctx: ctx}
 }
 
