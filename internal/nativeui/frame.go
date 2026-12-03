@@ -260,9 +260,9 @@ func (s *Shell) branchChip(c *ui.Context) ui.Element {
 			name = "Detached HEAD"
 		}
 	}
-	ahead := 0
+	ahead, behind := 0, 0
 	if up := s.git.upstream; up.OK {
-		ahead = up.Ahead
+		ahead, behind = up.Ahead, up.Behind
 	}
 	chip := tipped(c, ui.ButtonBase(c.Key("band-branch")).Height(Controls().RegularHeight).Padding(0, 10).Gap(7).
 		Radius(Radius().Row).AlignItems(ui.Center).Shrink(1).MinWidth(0).Label("Switch branch"), tip)
@@ -274,6 +274,14 @@ func (s *Shell) branchChip(c *ui.Context) ui.Element {
 		if ahead > 0 {
 			ui.Text(c, "↑"+itoa(ahead)).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
 				TextColor(t.Accent).SingleLine().Shrink(0).PassThrough()
+		}
+		if behind > 0 {
+			col := t.TextMuted
+			if s.git.upstream.Diverged() {
+				col = t.Warning
+			}
+			ui.Text(c, "↓"+itoa(behind)).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
+				TextColor(col).SingleLine().Shrink(0).PassThrough()
 		}
 		ui.Icon(c, iconChevronDown).Size(Controls().IconSmall, Controls().IconSmall).TextColor(t.TextMuted).Shrink(0).PassThrough()
 	})
@@ -357,7 +365,7 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 // as a spinner in their place; a branch that diverged from its upstream gets
 // a Push that says why it cannot push.
 func (s *Shell) syncButtons(c *ui.Context) {
-	if s.git == nil || s.git.root == "" || s.currentBranchName() == "" {
+	if s.git == nil || s.git.root == "" {
 		return
 	}
 	t := c.Theme()
@@ -367,6 +375,7 @@ func (s *Shell) syncButtons(c *ui.Context) {
 		return
 	}
 	paused := s.git.sequencerChecked && s.git.sequencer.Active()
+	detached := s.currentBranchName() == ""
 	act := func(b ui.Element, run func(), off bool) {
 		if off {
 			b.Disabled(true)
@@ -376,6 +385,9 @@ func (s *Shell) syncButtons(c *ui.Context) {
 		}
 	}
 	act(bandAction(c, k, iconFetch, "Fetch", s.fetchTip(), 0, false), s.fetchRepo, paused)
+	if detached {
+		return
+	}
 	act(bandAction(c, k, iconPull, "Pull", "Pull (fast-forward only)", s.git.upstream.Behind, false), s.pullRepo, paused)
 	up := s.git.upstream
 	switch {
