@@ -97,6 +97,7 @@ func (s *Shell) gdDiffSurface(c *ui.Context) {
 			} else if strings.TrimSpace(s.changes.filter) != "" {
 				if compactButton(c, "Clear File Filter").Clicked() {
 					s.changes.filter = ""
+					s.changesTree = nil
 					s.git.gdRowsDirty = true
 				}
 			} else if s.changes.hideUntracked {
