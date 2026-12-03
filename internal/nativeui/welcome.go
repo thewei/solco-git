@@ -31,31 +31,33 @@ func (w *Window) welcome(c *ui.Context) {
 	w.loadRecentBranches()
 	ui.Column(c).Grow(1).MinWidth(0).Background(tokens.Content).Children(func() {
 		ui.Box(c).FillWidth().Shrink(0).Height(titlebarHeight(c.TitleBar().Height)).DragWindow()
-		ui.Column(c).Grow(1).MinHeight(0).Center().Padding(0, 0, 40).Children(func() {
-			ui.Column(c).Width(520).MaxWidth(520).AlignItems(ui.Center).Children(func() {
-				ui.Image(c, welcomeAppIcon).Size(72, 72).Fit(ui.Cover).Shrink(0)
-				ui.Box(c).Height(14).Shrink(0).PassThrough()
-				ui.Text(c, "Solco Git").FontSize(Typography().Title).FontWeight(WeightBold)
-				ui.Box(c).Height(4).Shrink(0).PassThrough()
-				// Two sentences, one line each: as one paragraph the second
-				// wrapped to a single orphan word under the centered title.
-				ui.Text(c, "Review changes, browse history, read source.").
-					FontSize(Typography().Body).TextColor(t.TextMuted)
-				ui.Text(c, "Each repository you open stays in your list.").
-					FontSize(Typography().Body).TextColor(t.TextMuted)
-				ui.Box(c).Height(18).Shrink(0).PassThrough()
-				open := regularPrimaryButton(c, "").Label("Open Repository…").Gap(Spacing().S)
-				open.Children(func() {
-					ui.Icon(c, iconFolderOpen).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.AccentText).Shrink(0).PassThrough()
-					ui.Text(c, "Open Repository…").Shrink(0).PassThrough()
-					tipKeycaps(c, acceleratorKeycaps(accelOpen), t.Dark, t.AccentText)
+		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(24, 16, 40).Children(func() {
+				ui.Column(c).FillWidth().MaxWidth(520).AlignItems(ui.Center).Children(func() {
+					ui.Image(c, welcomeAppIcon).Size(72, 72).Fit(ui.Cover).Shrink(0)
+					ui.Box(c).Height(14).Shrink(0).PassThrough()
+					ui.Text(c, "Solco Git").FontSize(Typography().Title).FontWeight(WeightBold)
+					ui.Box(c).Height(4).Shrink(0).PassThrough()
+					// Two sentences, one line each: as one paragraph the second
+					// wrapped to a single orphan word under the centered title.
+					ui.Text(c, "Review changes, browse history, read source.").
+						FontSize(Typography().Body).TextColor(t.TextMuted)
+					ui.Text(c, "Each repository you open stays in your list.").
+						FontSize(Typography().Body).TextColor(t.TextMuted)
+					ui.Box(c).Height(18).Shrink(0).PassThrough()
+					open := regularPrimaryButton(c, "").Label("Open Repository…").Gap(Spacing().S)
+					open.Children(func() {
+						ui.Icon(c, iconFolderOpen).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.AccentText).Shrink(0).PassThrough()
+						ui.Text(c, "Open Repository…").Shrink(0).PassThrough()
+						tipKeycaps(c, acceleratorKeycaps(accelOpen), t.Dark, t.AccentText)
+					})
+					if open.Clicked() {
+						w.pickRepositoryFolder()
+					}
+					w.recentCard(c)
+					ui.Box(c).Height(12).Shrink(0).PassThrough()
+					ui.Text(c, "or drop a folder here").FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 				})
-				if open.Clicked() {
-					w.pickRepositoryFolder()
-				}
-				w.recentCard(c)
-				ui.Box(c).Height(12).Shrink(0).PassThrough()
-				ui.Text(c, "or drop a folder here").FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			})
 		})
 	})
