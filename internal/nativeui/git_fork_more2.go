@@ -435,22 +435,28 @@ func (s *Shell) submoduleDialog(c *ui.Context) {
 			captionedField(c, "Folder", "Optional. Defaults to the repository name.", func() {
 				submit = textField(c.Key("sub-path"), &d.path).Label("Submodule folder").Placeholder(fallbackText(submoduleFolder(d.url), "lib")).Width(380).Submitted() || submit
 			})
+			address := strings.TrimSpace(d.url)
+			folder := strings.TrimSpace(d.path)
+			if folder == "" {
+				folder = submoduleFolder(address)
+			}
+			valid := address != "" && folder != ""
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
 				if regularButton(c, "Cancel").Clicked() {
 					d.open = false
 				}
-				if regularPrimaryButton(c, "Add").Disabled(strings.TrimSpace(d.url) == "").Clicked() {
+				if regularPrimaryButton(c, "Add").Disabled(!valid).Clicked() {
 					submit = true
 				}
 			})
 		})
 		address := strings.TrimSpace(d.url)
-		if !submit || address == "" {
-			return
-		}
 		folder := strings.TrimSpace(d.path)
 		if folder == "" {
 			folder = submoduleFolder(address)
+		}
+		if !submit || address == "" || folder == "" {
+			return
 		}
 		root := d.root
 		d.open = false

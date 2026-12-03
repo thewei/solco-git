@@ -220,6 +220,7 @@ func (s *Shell) afterCommitPush() {
 
 type remoteDialogState struct {
 	open     bool
+	root     string
 	mode     string // "add" | "url" | "rename"
 	name     string
 	url      string
@@ -232,7 +233,7 @@ func (s *Shell) openRemoteDialog(mode, remote string) {
 		return
 	}
 	d := &s.gitMore.remote
-	*d = remoteDialogState{open: true, mode: mode, original: remote, newName: remote}
+	*d = remoteDialogState{open: true, root: s.git.root, mode: mode, original: remote, newName: remote}
 	if mode == "url" {
 		for _, r := range s.git.remotes {
 			if r.Name == remote {
@@ -378,20 +379,43 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 					submit = f.Submitted()
 				})
 			}
+			name, url, newName := strings.TrimSpace(d.name), strings.TrimSpace(d.url), strings.TrimSpace(d.newName)
+			valid := false
+			switch d.mode {
+			case "add":
+				valid = name != "" && url != ""
+			case "url":
+				valid = url != ""
+			case "rename":
+				valid = newName != "" && newName != d.original
+			}
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
 				if regularButton(c, "Cancel").Clicked() {
 					d.open = false
 				}
-				if regularPrimaryButton(c, action).Clicked() {
+				if regularPrimaryButton(c, action).Disabled(!valid).Clicked() {
 					submit = true
 				}
 			})
 		})
-		if !submit {
+		mode, name, url, newName, original, root := d.mode, strings.TrimSpace(d.name), strings.TrimSpace(d.url), strings.TrimSpace(d.newName), d.original, d.root
+		valid := false
+		switch mode {
+		case "add":
+			valid = name != "" && url != ""
+		case "url":
+			valid = url != ""
+		case "rename":
+			valid = newName != "" && newName != original
+		}
+		if !submit || !valid {
 			return
 		}
-		mode, name, url, newName, original := d.mode, strings.TrimSpace(d.name), strings.TrimSpace(d.url), strings.TrimSpace(d.newName), d.original
 		d.open = false
+		if s.git == nil || s.git.root != root {
+			s.pendingToast = "Repository changed. Reopen the dialog to continue."
+			return
+		}
 		switch mode {
 		case "add":
 			s.runGitOp("Add Remote", func(ctx context.Context, root string) (string, error) {
