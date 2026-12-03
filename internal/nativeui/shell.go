@@ -78,6 +78,7 @@ type Shell struct {
 	// dialog is presentation-only and never creates a second Git draft.
 	commitDialogOpen    bool
 	commitDiscardPrompt bool
+	commitFilesList     ui.ListState
 
 	mergeDialogOpen bool
 	mergeTarget     string

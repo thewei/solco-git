@@ -104,10 +104,21 @@ func (s *Shell) commitSurface(c *ui.Context) {
 							}
 						}
 					})
-					for i := range snap.Files {
+					const commitFileRowH float32 = 26
+					listH := clampF(float32(len(snap.Files))*commitFileRowH+6, commitFileRowH+6, 220)
+					s.commitFilesList.Key = func(i int) any {
+						if i >= 0 && i < len(snap.Files) {
+							return snap.Files[i].Path
+						}
+						return i
+					}
+					ui.List(c, &s.commitFilesList, len(snap.Files), func(i int) {
+						if i < 0 || i >= len(snap.Files) {
+							return
+						}
 						cf := snap.Files[i]
 						checked := s.surface.commit.Selected[cf.Path]
-						row := ui.Row(c.Key("commit-file:"+cf.Path)).FillWidth().Padding(sp.XXS, sp.XS).Gap(sp.S).AlignItems(ui.Center).
+						row := ui.Row(c.Key("commit-file:"+cf.Path)).FillWidth().Height(commitFileRowH).Padding(0, sp.XS).Gap(sp.S).AlignItems(ui.Center).
 							Radius(Radius().Control).Cursor(ui.CursorPointer)
 						if row.Hovered() {
 							row.Background(tokens.SidebarHover)
@@ -124,7 +135,7 @@ func (s *Shell) commitSurface(c *ui.Context) {
 							checked = !checked
 						}
 						s.surface.commit.Selected[cf.Path] = checked
-					}
+					}).FillWidth().Height(listH)
 				})
 
 				// Error / result area.
@@ -187,7 +198,8 @@ func (s *Shell) commitActionFooter(c *ui.Context) {
 			}
 			button := compactPrimaryButton(c, label)
 			button.Disabled(!ready)
-			if button.Clicked() && ready {
+			tipped(c, button, label, tipKeys([]string{"⌘", "↩"}))
+			if (button.Clicked() || c.Shortcut(ui.Super, ui.KeyEnter)) && ready {
 				s.submitCommitAmend(strings.TrimSpace(s.surface.commit.Subject),
 					s.surface.commit.Body, selected, s.surface.commit.Amend)
 			}
