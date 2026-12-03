@@ -19,12 +19,13 @@ import (
 // menuState is what the menu bar's items depend on; the menu is rebuilt when
 // it changes.
 type menuState struct {
-	hasRepo     bool
-	canBack     bool
-	canForward  bool
-	hideStashes bool
-	inSolco     bool // the Terminal item's wording
-	recent      string
+	hasRepo        bool
+	canBack        bool
+	canForward     bool
+	hideStashes    bool
+	hideMovedLines bool
+	inSolco        bool // the Terminal item's wording
+	recent         string
 }
 
 // terminalMenuLabel is the View menu's terminal item for the chosen owner.
@@ -38,7 +39,8 @@ func terminalMenuLabel(inSolco bool) string {
 func (w *Window) currentMenuState() menuState {
 	state := menuState{
 		hasRepo: w.activeShell() != nil, canBack: w.nav.canBack(), canForward: w.nav.canForward(),
-		hideStashes: w.settings.Workbench.HideStashes, inSolco: w.settings.Workbench.TerminalInSolco,
+		hideStashes: w.settings.Workbench.HideStashes, hideMovedLines: w.settings.Workbench.HideMovedLines,
+		inSolco: w.settings.Workbench.TerminalInSolco,
 	}
 	for _, root := range w.settings.Window.Recent {
 		state.recent += root + "\n"

@@ -160,11 +160,14 @@ func (w *Window) languageServersGroup(c *ui.Context) {
 
 // change writes one preference.
 func (w *Window) change(edit func(*settings.Settings)) {
-	_, _ = w.mutateSettings(func(cfg *settings.Settings) error {
+	prevAppearance := w.settings.General.Appearance
+	updated, err := w.mutateSettings(func(cfg *settings.Settings) error {
 		edit(cfg)
 		return nil
 	})
-	w.syncThemeSource()
+	if err == nil && updated.General.Appearance != prevAppearance {
+		w.syncThemeSource()
+	}
 }
 
 // densityIndex and densityFromIndex map the density preference onto its
