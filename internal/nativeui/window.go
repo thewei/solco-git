@@ -604,10 +604,18 @@ func (w *Window) openResolved(root string, view viewKind, file string) {
 			w.notice("Remove a repository before opening another repository")
 			return
 		}
+		if w.hasProtectedModal() {
+			w.addRepository(root, view, false)
+			w.noteRecent(root)
+			w.saveState()
+			w.refreshMenu()
+			w.notice("Added “" + filepath.Base(root) + "” — finish or cancel the open dialog to switch")
+			return
+		}
 		w.addRepository(root, view, true)
 	}
 	sh := w.activeShell()
-	if sh == nil {
+	if sh == nil || sh.dir != root {
 		return
 	}
 	if view != "" {
