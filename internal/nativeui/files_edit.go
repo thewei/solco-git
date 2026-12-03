@@ -400,6 +400,13 @@ func (s *Shell) dirtySheet(c *ui.Context) {
 		then := e.askThen
 		e.askOpen, e.askThen = false, nil
 		s.reloadFromDisk()
+		// If the file is gone from disk, reloadFromDisk leaves the buffer as-is;
+		// honor the user's explicit Discard Edits choice so it stops re-prompting.
+		if s.fileDirty() && s.rightPanel.nativeCode != nil && s.rightPanel.nativeCode.Buffer != nil {
+			s.rightPanel.nativeCode.Buffer.MarkSaved()
+			e.diskChanged, e.gone = false, false
+			s.endCompare()
+		}
 		if then != nil {
 			then()
 		}
