@@ -229,9 +229,10 @@ type remoteDialogState struct {
 }
 
 func (s *Shell) openRemoteDialog(mode, remote string) {
-	if s.git == nil || s.git.root == "" || s.git.opBusy {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	d := &s.gitMore.remote
 	*d = remoteDialogState{open: true, root: s.git.root, mode: mode, original: remote, newName: remote}
 	if mode == "url" {
@@ -510,9 +511,10 @@ type fileSheetState struct {
 }
 
 func (s *Shell) openFileSheet(mode, path, rev string) {
-	if s.git == nil || s.git.root == "" {
+	if s.git == nil || s.git.root == "" || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	f := &s.gitMore.file
 	f.gen++
 	gen := f.gen
@@ -533,7 +535,7 @@ func (s *Shell) openFileSheet(mode, path, rev string) {
 		}
 		s.applyOnUI(func() {
 			f := &s.gitMore.file
-			if f.gen != gen || s.git == nil || s.git.root != root {
+			if !f.open || f.gen != gen || s.git == nil || s.git.root != root {
 				return
 			}
 			f.loading = false
@@ -661,9 +663,10 @@ type rebaseSheetState struct {
 var rebaseActions = []string{"pick", "reword", "squash", "fixup", "drop"}
 
 func (s *Shell) openRebaseSheet(base, short string) {
-	if s.git == nil || s.git.root == "" || s.git.opBusy || !gitworkbenchFullHash(base) {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || !gitworkbenchFullHash(base) || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	r := &s.gitMore.rebase
 	r.gen++
 	gen := r.gen
@@ -675,7 +678,7 @@ func (s *Shell) openRebaseSheet(base, short string) {
 		plan, err := s.git.runner.RebasePlan(ctx, root, base)
 		s.applyOnUI(func() {
 			r := &s.gitMore.rebase
-			if r.gen != gen || s.git == nil || s.git.root != root {
+			if !r.open || r.gen != gen || s.git == nil || s.git.root != root {
 				return
 			}
 			r.loading = false
@@ -720,6 +723,12 @@ func (s *Shell) rebaseSheet(c *ui.Context) {
 			modalTitle(c, "Interactive Rebase")
 			if r.loading {
 				busyNote(c, "Reading commits…")
+				ui.Spacer(c)
+				ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
+					if regularButton(c, "Cancel").Clicked() {
+						r.open = false
+					}
+				})
 				return
 			}
 			ui.Text(c, itoa(len(r.rows))+" commits after "+r.baseShort+", oldest first. Pick an action for each; ↑ ↓ reorder. If anything conflicts, the rebase is cancelled and nothing changes.").

@@ -112,9 +112,10 @@ type tagDialogState struct {
 // openTagDialog asks for a tag name and an optional message (a message makes
 // an annotated tag); hash "" tags HEAD.
 func (s *Shell) openTagDialog(hash string) {
-	if s.git == nil || s.git.root == "" || s.git.opBusy || (hash != "" && !gitworkbenchFullHash(hash)) {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || (hash != "" && !gitworkbenchFullHash(hash)) || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	s.gitMore.tag = tagDialogState{open: true, root: s.git.root, hash: hash}
 }
 
@@ -267,9 +268,10 @@ type reflogSheetState struct {
 }
 
 func (s *Shell) openReflogSheet() {
-	if s.git == nil || s.git.root == "" {
+	if s.git == nil || s.git.root == "" || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	r := &s.gitMore.reflog
 	r.gen++
 	gen := r.gen
@@ -281,7 +283,7 @@ func (s *Shell) openReflogSheet() {
 		entries, err := s.git.runner.Reflog(ctx, root, gitworkbench.MaxReflogEntries)
 		s.applyOnUI(func() {
 			r := &s.gitMore.reflog
-			if r.gen != gen || s.git == nil || s.git.root != root {
+			if !r.open || r.gen != gen || s.git == nil || s.git.root != root {
 				return
 			}
 			r.loading = false
@@ -404,9 +406,10 @@ type submoduleDialogState struct {
 }
 
 func (s *Shell) openAddSubmoduleDialog() {
-	if s.git == nil || s.git.root == "" || s.git.opBusy {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	s.gitMore.submodule = submoduleDialogState{open: true, root: s.git.root}
 }
 

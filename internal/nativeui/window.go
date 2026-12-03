@@ -768,7 +768,7 @@ func (w *Window) mutateSettingsCtx(ctx context.Context, mutate func(*settings.Se
 // hasProtectedModal reports whether a confirmation or unsaved-work modal is open.
 func (s *Shell) hasProtectedModal() bool {
 	return s.commitDialogOpen || s.dialogOpen || s.mergeDialogOpen ||
-		s.gitMore.conflict.open || s.confirmOpen ||
+		s.gitMore.conflict.open || s.confirmOpen || s.gitNotice.open || s.term.ask != "" ||
 		s.edit.askOpen || (s.lsp.rename != nil && s.lsp.rename.open) ||
 		s.gitMore.remote.open || s.gitMore.rebase.open || s.gitMore.tag.open ||
 		s.gitMore.history.open || s.gitMore.patchDest.open || s.gitMore.courier.open ||

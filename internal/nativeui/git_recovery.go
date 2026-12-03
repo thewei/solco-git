@@ -45,7 +45,7 @@ func (s *Shell) openRecoverySheet() {
 		ops, err := s.git.runner.Operations(ctx, root)
 		s.applyOnUI(func() {
 			r := &s.gitMore.recovery
-			if r.gen != gen || s.git == nil || s.git.root != root {
+			if !r.open || r.gen != gen || s.git == nil || s.git.root != root {
 				return
 			}
 			r.loading = false

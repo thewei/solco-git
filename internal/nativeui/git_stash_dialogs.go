@@ -31,13 +31,14 @@ type stashDialogState struct {
 // openSaveStashDialog asks for a message and the files to put away; every
 // changed file starts ticked, so confirming stashes the whole change set.
 func (s *Shell) openSaveStashDialog() {
-	if s.git == nil || s.git.root == "" || s.git.opBusy {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
 	snap := s.gitSnapshot()
 	if snap == nil || len(snap.Files) == 0 {
 		return
 	}
+	s.closeTransientModals()
 	files := make([]stashFileChoice, 0, len(snap.Files))
 	for _, f := range snap.Files {
 		files = append(files, stashFileChoice{path: f.Path, on: true})
@@ -47,18 +48,20 @@ func (s *Shell) openSaveStashDialog() {
 
 // openApplyStashDialog is Fork's Apply Stash sheet for one stash.
 func (s *Shell) openApplyStashDialog(st gitworkbench.Stash) {
-	if s.git == nil || s.git.root == "" || s.git.opBusy {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	s.gitMore.stash = stashDialogState{open: true, kind: "apply", root: s.git.root, hash: st.Hash, title: stashTitle(st.Subject)}
 }
 
 // openRenameStash asks for a stash's new message; the stash is identified by
 // its commit, which survives the list shifting.
 func (s *Shell) openRenameStash(st gitworkbench.Stash) {
-	if s.git == nil || s.git.root == "" || s.git.opBusy {
+	if s.git == nil || s.git.root == "" || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	s.openTextDialog("git-rename-stash", s.git.root+"\x00"+st.Hash, "Rename Stash", "Enter new stash message", stashTitle(st.Subject))
 	s.dialogAction = "Rename"
 }
