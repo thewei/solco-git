@@ -26,7 +26,7 @@ type gorexColors struct {
 }
 
 var gorexLightColors = gorexColors{
-	cardPaper:       ui.Hex("#ffffff"),
+	cardPaper:       designRoles(false).Surface,
 	cardTranslucent: ui.RGBA(255, 255, 255, 0.58),
 	cardBorder:      ui.RGBA(0, 0, 0, 0.08),
 
@@ -43,7 +43,7 @@ var gorexLightColors = gorexColors{
 }
 
 var gorexDarkColors = gorexColors{
-	cardPaper:       ui.Hex("#212121"),
+	cardPaper:       designRoles(true).Surface,
 	cardTranslucent: ui.RGBA(33, 33, 33, 0.6),
 	cardBorder:      ui.RGBA(255, 255, 255, 0.07),
 
