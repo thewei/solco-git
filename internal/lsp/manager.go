@@ -290,11 +290,10 @@ func (m *Manager) startLocked(sl *slot) {
 		cl, err := startClient(context.Background(), argv, m.root, func(path string, ver *int, items []rawDiagnostic) {
 			m.diagnostics(sl, path, ver, items)
 		})
-		m.mu.Lock()
-		if err != nil || m.closed {
-			if err == nil { // closed while starting
+		if err != nil {
+			m.mu.Lock()
+			if m.closed {
 				m.mu.Unlock()
-				cl.close()
 				close(ready)
 				return
 			}
@@ -306,11 +305,21 @@ func (m *Manager) startLocked(sl *slot) {
 			m.changed()
 			return
 		}
-		sl.cl, sl.state = cl, StateRunning
+		// Keep the global lock order sl.sendMu -> m.mu (matching reconcile) to
+		// prevent AB-BA deadlocks when poke/reconcile races with startup.
 		sl.sendMu.Lock()
+		m.mu.Lock()
+		if m.closed {
+			m.mu.Unlock()
+			sl.sendMu.Unlock()
+			cl.close()
+			close(ready)
+			return
+		}
+		sl.cl, sl.state = cl, StateRunning
 		sl.sent, sl.saved = map[string]uint64{}, map[string]int{} // a new process knows nothing
-		sl.sendMu.Unlock()
 		m.mu.Unlock()
+		sl.sendMu.Unlock()
 		slog.Info("language server started", "language", sl.spec.ID, "duration_ms", time.Since(began).Milliseconds())
 		close(ready)
 		m.changed()
@@ -331,7 +340,7 @@ func (m *Manager) exited(sl *slot, cl *client) {
 	sl.cl, sl.state = nil, StateStarting
 	slog.Warn("language server exited", "language", sl.spec.ID)
 	if len(sl.docs) == 0 {
-		sl.state = StateNone
+		sl.state = StateIdle
 		m.mu.Unlock()
 		m.changed()
 		return
