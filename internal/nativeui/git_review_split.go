@@ -185,6 +185,12 @@ func (s *Shell) gitQuickCommitComposer(c *ui.Context) {
 // running draft) opens the description and the options row.
 func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnapshot) {
 	t := c.Theme()
+	stagedCount := 0
+	for _, f := range snap.Files {
+		if f.Staged {
+			stagedCount++
+		}
+	}
 	blocked := s.git.opBusy || s.git.committing || s.git.branchBusy ||
 		len(snap.Files) == 0 || (s.git.sequencerChecked && s.git.sequencer.Active())
 	form := ui.Column(c).FillWidth().Gap(5)
@@ -197,6 +203,9 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 				s.keyFocusSubject = false
 				subject.Focus()
 			}
+			if (subject.Submitted() || (form.FocusWithin() && c.Shortcut(ui.Super, ui.KeyEnter))) && !blocked && strings.TrimSpace(s.gitQuickSubject) != "" {
+				s.openQuickCommit(false)
+			}
 			if !open {
 				s.gitQuickCommitActions(c, blocked)
 			}
@@ -204,12 +213,16 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 		if !open {
 			return
 		}
-		textField(c.Key("git-quick-body"), &s.gitQuickBody).FillWidth().Height(Controls().RegularHeight).
+		textArea(c.Key("git-quick-body"), &s.gitQuickBody).FillWidth().Height(54).
 			Placeholder("Description (optional)").Label("Commit description draft")
 		ui.Row(c).FillWidth().Height(Controls().RegularHeight).AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Checkbox(c, &s.gitQuickAmend, "Amend")
 			ui.Spacer(c)
-			ui.Text(c, pluralFiles(len(snap.Files))).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
+			countLabel := plural(stagedCount, "staged", "staged")
+			if stagedCount == 0 {
+				countLabel = pluralFiles(len(snap.Files)) + " (0 staged)"
+			}
+			ui.Text(c, countLabel).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			s.gitQuickCommitActions(c, blocked)
 		})
 	})
