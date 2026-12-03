@@ -21,13 +21,16 @@ const (
 // requestReplay reads what an undo (or redo) would do and asks first. The plan
 // is read off the UI thread; nothing is changed until the user accepts.
 func (s *Shell) requestReplay(redo bool) {
-	if s.git == nil || s.git.root == "" {
+	if s.git == nil || s.git.root == "" || s.hasProtectedModal() {
 		return
 	}
 	if s.git.opBusy {
 		s.pendingToast = "Another Git operation is still running."
 		return
 	}
+	s.closeTransientModals()
+	s.gitMore.replayGen++
+	gen := s.gitMore.replayGen
 	root, verb := s.git.root, "undo"
 	if redo {
 		verb = "redo"
@@ -37,7 +40,7 @@ func (s *Shell) requestReplay(redo bool) {
 		defer cancel()
 		plan, ok, err := s.git.runner.PlanReplay(ctx, root, redo)
 		s.applyOnUI(func() {
-			if s.git == nil || s.git.root != root {
+			if s.git == nil || s.git.root != root || s.git.opBusy || s.hasProtectedModal() || s.gitMore.replayGen != gen {
 				return
 			}
 			switch {

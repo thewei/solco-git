@@ -35,6 +35,7 @@ type gitMoreState struct {
 	stash     stashDialogState
 	push      multiPushState
 	keys      keyHelpState
+	replayGen uint64
 
 	autoFetchTimer *time.Timer
 }

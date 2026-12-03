@@ -22,18 +22,30 @@ var filesQuickLook = func(path string) {
 // filesNewFile opens the shared text dialog to create a file in dir (the
 // tree root or a folder row's absolute path).
 func (s *Shell) filesNewFile(dir string) {
+	if s.hasProtectedModal() {
+		return
+	}
+	s.closeTransientModals()
 	s.openTextDialog("files-new-file", dir, "New File", "Name", "")
 	s.dialogAction = "Create"
 }
 
 // filesNewFolder opens the shared text dialog to create a folder in dir.
 func (s *Shell) filesNewFolder(dir string) {
+	if s.hasProtectedModal() {
+		return
+	}
+	s.closeTransientModals()
 	s.openTextDialog("files-new-dir", dir, "New Folder", "Name", "")
 	s.dialogAction = "Create"
 }
 
 // filesRename opens the shared text dialog renaming path in place.
 func (s *Shell) filesRename(path, current string) {
+	if s.hasProtectedModal() {
+		return
+	}
+	s.closeTransientModals()
 	s.openTextDialog("files-rename", path, "Rename", "Name", current)
 	s.dialogAction = "Rename"
 }
@@ -41,6 +53,10 @@ func (s *Shell) filesRename(path, current string) {
 // filesDelete routes through the shared destructive confirm; the confirm
 // never default-focuses the destructive button (F69).
 func (s *Shell) filesDelete(path string, isDir bool) {
+	if s.hasProtectedModal() {
+		return
+	}
+	s.closeTransientModals()
 	name := filepath.Base(path)
 	message := "The file will be permanently deleted."
 	if isDir {

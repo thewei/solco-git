@@ -378,9 +378,10 @@ func (s *Shell) confirmMergeBranch(target string) {
 // openMergeDialog lets one branch-menu action explain both strategies
 // before the user reaches a transaction confirmation.
 func (s *Shell) openMergeDialog(target string) {
-	if s.git == nil || s.git.root == "" || target == "" || target == s.currentBranchName() || s.git.opBusy {
+	if s.git == nil || s.git.root == "" || target == "" || target == s.currentBranchName() || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
+	s.closeTransientModals()
 	s.mergeTarget = target
 	s.mergeRepoRoot = s.git.root
 	s.mergeStrategy = 0
