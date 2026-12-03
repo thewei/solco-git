@@ -30,8 +30,10 @@ const (
 	// cache.
 	maxRepositories = 100
 	// pollEvery is how often the front repository asks its snapshot cache whether a
-	// background refresh is due (the cache itself decides: 30 s).
-	pollEvery = 4 * time.Second
+	// background refresh is due (the cache itself decides: 30 s). Unfocused visible
+	// windows throttle polling to pollUnfocusedTicks× to save idle wakeups.
+	pollEvery          = 4 * time.Second
+	pollUnfocusedTicks = 5
 )
 
 // repository is one entry of the title band's pull-down: a repository's whole
@@ -291,14 +293,23 @@ func (w *Window) startPoll() {
 	go func() {
 		tick := time.NewTicker(pollEvery)
 		defer tick.Stop()
+		unfocused := 0
 		for {
 			select {
 			case <-stop:
 				return
 			case <-tick.C:
-				if !w.win.IsVisible() {
+				if !w.win.IsVisible() || w.win.IsMinimized() {
+					unfocused = 0
 					continue
 				}
+				if !w.win.IsFocused() {
+					unfocused++
+					if unfocused < pollUnfocusedTicks {
+						continue
+					}
+				}
+				unfocused = 0
 				w.win.Update(func() {
 					if sh := w.activeShell(); sh != nil {
 						sh.pollGit()
