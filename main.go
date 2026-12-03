@@ -1,7 +1,7 @@
-// Solco Git — a Git client and Files viewer on MyGo Native UI: one window, all
-// your repositories (a pull-down in the title band switches them). It
-// reads and changes repositories through the git CLI only; there is no Herdr,
-// Pane or terminal in it.
+// Solco Git — a native macOS Git client with an in-place Files editor, LSP
+// diagnostics/hover/definition, Quick Open, and a local terminal drawer on
+// MyGo Native UI: one window, all your repositories. It reads and changes
+// repositories through the git CLI only; there is no Herdr or Pane runtime.
 package main
 
 import (

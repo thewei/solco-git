@@ -7,7 +7,7 @@
 
 ![Solco Git: unstaged and staged files with their diffs](site/assets/screens/product-hero.webp)
 
-A native macOS Git client with a Files viewer: Fork's way of working on a repository, plus reading its source. One window, every repository you work on chosen from a pull-down in the title band. Go + [MyGo](https://github.com/egoist/mygo) Native UI; it reads and changes repositories through the `git` CLI only (the runner in [`solco-gitkit`](https://github.com/thewei/solco-gitkit)). There is no Herdr, Pane, terminal or agent in it (the window's list of repositories is this app's own, not Herdr's workspaces).
+A native macOS Git client with an in-place Files editor, LSP support, Quick Open, and an optional local terminal drawer: Fork's way of working on a repository, plus reading and editing its source. One window, every repository you work on chosen from a pull-down in the sidebar's foot (or title band while collapsed). Go + [MyGo](https://github.com/egoist/mygo) Native UI; it reads and changes repositories through the `git` CLI only (the runner in [`solco-gitkit`](https://github.com/thewei/solco-gitkit)). There is no Herdr, Pane or agent runtime in it (the window's list of repositories is this app's own, not Herdr's workspaces).
 
 It is the standalone form of what [Solco](https://github.com/thewei/solco)'s Git and Files views used to be. Solco links here one way, through the URL scheme below; Solco Git keeps its own preferences and imports nothing from Solco.
 
@@ -73,6 +73,12 @@ open -a "Solco Git" /path/to/a/folder
 |---|---|
 | ⌘O | Open Repository… |
 | ⇧⌘O | Quick Launch |
+| ⌘P | Go to File… |
+| ⇧⌘F | Find in Files… |
+| ⌃` | Toggle Terminal (or Open Terminal in Solco) |
+| ⌘S / ⇧⌘S | Save / Save As… (Files editor) |
+| ⌥⌘Z / ⇧⌥⌘Z | Undo / Redo Git Action… |
+| ? | Keyboard shortcuts for the focused list or diff |
 | ⌘W | Close Window (hides it, the repositories stay) |
 | ⇧⌘] / ⇧⌘[ | Next / previous repository |
 | ⌃⇥ / ⌃⇧⇥ | Next / previous repository (Window menu — on macOS only a visible menu item can carry Control-Tab) |
