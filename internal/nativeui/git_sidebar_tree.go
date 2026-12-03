@@ -81,7 +81,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 				s.gitSidebarSection(c, "Worktrees", len(s.git.worktrees), &gitSectionAction{
 					label: "Add worktree", menuItem: "Add Worktree…", disabled: s.git.opBusy,
 					run: func() {
-						s.openTextDialog("git-add-worktree", "", "Add Worktree",
+						s.openTextDialog("git-add-worktree", s.git.root, "Add Worktree",
 							"Absolute path (a branch named after the folder is created from HEAD)", "")
 					},
 				}, func() {

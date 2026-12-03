@@ -212,6 +212,10 @@ func (s *Shell) dialogs(c *ui.Context) {
 func (s *Shell) submitTextDialog(kind, target, value string) {
 	switch kind {
 	case "git-add-worktree":
+		if target != "" && (s.git == nil || s.git.root != target) {
+			s.pendingToast = "Repository changed. Reopen the dialog to continue."
+			return
+		}
 		s.addWorktree(value)
 	case "git-create-branch":
 		if s.git == nil || s.git.root == "" || s.git.root != target {

@@ -254,6 +254,8 @@ func (s *Shell) branchChip(c *ui.Context) ui.Element {
 			// The first read has not landed: say nothing about the head rather
 			// than claim a detached one for the beat before Git answers.
 			name = "…"
+		case snap.NoHead:
+			name = "No commits yet"
 		case snap.Head != "":
 			name = "HEAD " + shortHash(snap.Head)
 		default:
@@ -391,6 +393,7 @@ func (s *Shell) syncButtons(c *ui.Context) {
 		return
 	}
 	paused := s.git.sequencerChecked && s.git.sequencer.Active()
+	unborn := s.git.snapshot != nil && s.git.snapshot.NoHead
 	detached := s.currentBranchName() == ""
 	windowW, _ := c.Size()
 	compact := windowW > 0 && windowW < titleBandCompactBelow
@@ -407,7 +410,7 @@ func (s *Shell) syncButtons(c *ui.Context) {
 		}
 	}
 	act(makeBtn(c, k, iconFetch, "Fetch", s.fetchTip(), 0, false), s.fetchRepo, paused)
-	if detached {
+	if detached || unborn {
 		return
 	}
 	act(makeBtn(c, k, iconPull, "Pull", "Pull (fast-forward only)", s.git.upstream.Behind, false), s.pullRepo, paused)
