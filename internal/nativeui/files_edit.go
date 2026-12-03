@@ -514,16 +514,33 @@ func (w *Window) BusyTerminals() int {
 	return n
 }
 
-// QuitNeedsAsk reports whether a quit would lose unsaved edits or end a
-// terminal's running process.
+// QuitNeedsAsk reports whether a quit would lose unsaved edits, commit drafts,
+// or interrupt a running Git operation or terminal process.
 func (w *Window) QuitNeedsAsk() bool {
-	return len(w.UnsavedEdits()) > 0 || w.BusyTerminals() > 0
+	procs := w.BusyTerminals()
+	gitBusy, drafts := 0, 0
+	for _, ws := range w.repositories {
+		if ws.sh.gitBusy() {
+			gitBusy++
+		}
+		if ws.sh.commitDraftPresent() {
+			drafts++
+		}
+	}
+	w.quitProcs, w.quitGitBusy, w.quitDrafts, w.quitProcsChecked = procs, gitBusy, drafts, true
+	return len(w.UnsavedEdits()) > 0 || procs > 0 || gitBusy > 0 || drafts > 0
 }
 
 // AskQuit holds a quit that would lose work: the window comes forward with a
 // sheet, and quit runs only when the user chooses Quit Anyway.
 func (w *Window) AskQuit(quit func()) {
-	w.onUI(func() { w.quitAsk, w.quitProcs = quit, w.BusyTerminals() })
+	w.onUI(func() {
+		if !w.quitProcsChecked {
+			w.QuitNeedsAsk()
+		}
+		w.quitProcsChecked = false
+		w.quitAsk = quit
+	})
 }
 
 // quitConfirm is the sheet AskQuit opens (Cancel last: Enter dismisses safely).
@@ -531,8 +548,8 @@ func (w *Window) quitConfirm(c *ui.Context) {
 	if w.quitAsk == nil {
 		return
 	}
-	names, procs := w.UnsavedEdits(), w.quitProcs
-	if len(names) == 0 && procs == 0 {
+	names, procs, gitBusy, drafts := w.UnsavedEdits(), w.quitProcs, w.quitGitBusy, w.quitDrafts
+	if len(names) == 0 && procs == 0 && gitBusy == 0 && drafts == 0 {
 		w.quitAsk = nil
 		return
 	}
@@ -541,16 +558,24 @@ func (w *Window) quitConfirm(c *ui.Context) {
 	if len(names) > 0 {
 		parts = append(parts, "Your unsaved edits in “"+strings.Join(names, "”, “")+"” will be lost.")
 	}
+	if drafts > 0 {
+		parts = append(parts, plural(drafts, "commit message draft", "commit message drafts")+" will be lost.")
+	}
+	if gitBusy > 0 {
+		parts = append(parts, plural(gitBusy, "Git operation is", "Git operations are")+" still running.")
+	}
 	if procs > 0 {
 		parts = append(parts, itoa(procs)+" terminal"+pluralS(procs)+" still "+map[bool]string{true: "has", false: "have"}[procs == 1]+
 			" a process running; quitting ends "+map[bool]string{true: "it", false: "them"}[procs == 1]+".")
 	}
-	title := "Quit with unsaved edits?"
+	title := "Quit with unsaved work?"
 	switch {
-	case procs > 0 && len(names) > 0:
-		title = "Quit with unsaved work?"
-	case procs > 0:
+	case len(names) > 0 && procs == 0 && gitBusy == 0 && drafts == 0:
+		title = "Quit with unsaved edits?"
+	case procs > 0 && len(names) == 0 && gitBusy == 0 && drafts == 0:
 		title = "Quit with a running process?"
+	case gitBusy > 0 && len(names) == 0 && procs == 0 && drafts == 0:
+		title = "Quit while a Git operation is running?"
 	}
 	switch ui.AlertDialog(c, &open, title, strings.Join(parts, " "), "Quit Anyway", "Cancel") {
 	case 0:
