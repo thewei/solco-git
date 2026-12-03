@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"errors"
 	"image"
+	"io"
 	"log/slog"
 	"net/url"
 	"os"
@@ -299,16 +300,24 @@ func markdownImageLoader(root, file string) func(string) (ui.ImageSource, error)
 		if !ok {
 			return nil, os.ErrNotExist
 		}
-		info, err := os.Stat(path)
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		info, err := f.Stat()
 		if err != nil {
 			return nil, err
 		}
 		if !info.Mode().IsRegular() || info.Size() > markdownImageCap {
 			return nil, errors.New("not a project image within the preview budget")
 		}
-		raw, err := os.ReadFile(path)
+		raw, err := io.ReadAll(io.LimitReader(f, markdownImageCap+1))
 		if err != nil {
 			return nil, err
+		}
+		if len(raw) > markdownImageCap {
+			return nil, errors.New("not a project image within the preview budget")
 		}
 		// A failed decode must return a nil interface, not a typed nil
 		// pointer inside one: the view draws whatever non-nil source it gets.
@@ -351,6 +360,9 @@ func (s *Shell) markdownBody(c *ui.Context, mp *markdownPreview) {
 		if mp.rows != nil {
 			rows := mp.rows
 			ui.List(c, &mp.list, len(rows.rows), func(i int) {
+				if i < 0 || i >= len(rows.rows) {
+					return
+				}
 				top := rows.top(i, mp.spacing)
 				if top > 0 && rows.rows[i].kind == parser.ThematicBreak {
 					// The view's own rule has margins of its own, which the room
