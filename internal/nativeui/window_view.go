@@ -101,7 +101,6 @@ func (w *Window) View(c *ui.Context) {
 		sh.sidebarCollapsed = w.sidebarCollapsed
 	}
 
-	tokens := designTokens(theme.Dark)
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			if sh == nil {
@@ -109,7 +108,7 @@ func (w *Window) View(c *ui.Context) {
 				return
 			}
 			w.sidebarSlide(c, sh)
-			ui.Column(c).Grow(1).MinWidth(0).Background(tokens.Content).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Background(contentGround(theme.Dark)).Children(func() {
 				w.titleBand(c, sh)
 				sh.stage(c)
 			})

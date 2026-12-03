@@ -472,9 +472,9 @@ func (s *Shell) stage(c *ui.Context) {
 			})
 		}
 		if s.currentView() == viewFiles {
-			s.filesPage(c)
+			paneCardHost(c, "Files workspace", func() { s.filesPage(c) })
 		} else {
-			gorexContentCard(c, gorexColorsOf(t.Dark), func() { s.gitSplitReviewSurface(c) })
+			paneCardHost(c, "Git workspace", func() { s.gitSplitReviewSurface(c) })
 		}
 		_, windowH := c.Size()
 		s.terminalDrawer(c, windowH-termPageChrome)

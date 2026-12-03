@@ -117,6 +117,68 @@ const (
 	resizeDispatchCap  = float32(0.8)
 )
 
+// paneCardFace expresses the shared card paper, border, and soft drop shadow
+// aligned with Solco.app's workspace shell cards.
+type paneCardFace struct {
+	paper, border    ui.Color
+	shadow           ui.Color
+	shadowY, shadowB float32
+}
+
+var (
+	paneShadowLight = ui.RGBA(24, 29, 40, 1)
+	paneShadowDark  = ui.RGBA(0, 0, 0, 1)
+)
+
+func paneCardFaceOf(dark, selected bool) paneCardFace {
+	k := gorexColorsOf(dark)
+	f := paneCardFace{paper: designRoles(dark).Surface, border: ui.RGBA(0, 0, 0, 0)}
+	if dark {
+		f.shadow, f.shadowY, f.shadowB = paneShadowDark.Alpha(0.30), 2, 8
+	} else {
+		f.shadow, f.shadowY, f.shadowB = paneShadowLight.Alpha(0.07), 2, 8
+	}
+	if selected {
+		f.border = k.cardBorder
+	}
+	if highContrast.Load() {
+		f.border = k.cardBorder
+		if selected {
+			f.border = k.text.Alpha(0.5)
+		}
+	}
+	return f
+}
+
+func (f paneCardFace) dress(card ui.Element) ui.Element {
+	card.Background(f.paper).Border(1, f.border)
+	if f.shadow.A > 0 {
+		card.Shadow(0, f.shadowY, f.shadowB, 0, f.shadow)
+	}
+	return card
+}
+
+// contentGround returns the content column backdrop aligned with Solco.app:
+// soft grouped grey in light mode so the white workspace card reads as raised,
+// and the near-black canvas in dark mode.
+func contentGround(dark bool) ui.Color {
+	if !dark {
+		return designRoles(false).Grouped
+	}
+	return designTokens(true).Content
+}
+
+// paneCardHost seats one full-size workspace card flush under the title band
+// with gorexGap on the other three sides, matching Solco.app's pane cards.
+func paneCardHost(c *ui.Context, label string, build func()) {
+	dark := c.Theme().Dark
+	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(0, gorexGap, gorexGap, gorexGap).Children(func() {
+		card := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Radius(gorexCardR).Clip().Label(label)
+		paneCardFaceOf(dark, true).dress(card)
+		card.Children(build)
+	})
+}
+
 // gorexContentCard hosts one primary content surface (Diff, Chat, History,
 // Files, Settings) as the flat page itself: full-bleed in the content column,
 // on the canvas color. There is no floating card, border or shadow around a
