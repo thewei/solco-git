@@ -101,9 +101,11 @@ func (s *Shell) changesKeys(list ui.Element, rows []gitworkbench.FlatRow, state 
 	}
 	*selected = to
 	state.ScrollIntoView(to)
-	if row := rows[to]; !row.Node.Dir && choice != nil {
-		choice.Clear()
-		choice.Add(row.Node.Path)
+	if row := rows[to]; !row.Node.Dir {
+		if choice != nil {
+			choice.Clear()
+			choice.Add(row.Node.Path)
+		}
 		onClick(row)
 	}
 }
