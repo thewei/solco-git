@@ -35,6 +35,9 @@ type quickItem struct {
 	Current      bool   // the repository in front
 	Dirty        bool   // a commit message or a Git operation is pending in it
 	Typed        bool   // the "open the path you typed" row
+	Changed      int    // working-tree changed files (when snapshot loaded)
+	Ahead        int    // commits ahead of upstream
+	Behind       int    // commits behind upstream
 }
 
 // quickMatch scores how well a repository answers the query: every
@@ -106,10 +109,19 @@ func (w *Window) quickRows() (open, recent []quickItem) {
 	shown := map[string]bool{}
 	for i, ws := range w.repositories {
 		shown[ws.sh.dir] = true
+		changed, ahead, behind := 0, 0, 0
+		if ws.sh.git != nil {
+			if snap := ws.sh.gitSnapshot(); snap != nil {
+				changed = len(snap.Files)
+			}
+			if ws.sh.git.upstream.OK {
+				ahead, behind = ws.sh.git.upstream.Ahead, ws.sh.git.upstream.Behind
+			}
+		}
 		open = append(open, quickItem{
 			Name: labels[i], Path: ws.sh.dir, Open: true, RepositoryID: ws.id,
 			Current: i == w.active, Dirty: w.repositoryNeedsConfirm(ws),
-			Branch: ws.sh.currentBranchName(),
+			Branch: ws.sh.currentBranchName(), Changed: changed, Ahead: ahead, Behind: behind,
 		})
 	}
 	for _, root := range w.settings.Window.Recent {
@@ -273,6 +285,15 @@ func (w *Window) quickRow(c *ui.Context, k *gorexColors, item quickItem, query s
 			}
 			ui.Text(c, detail).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
 				Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
+			if item.Changed > 0 {
+				ui.Text(c, itoa(item.Changed)+" changed").FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
+			}
+			if item.Ahead > 0 {
+				ui.Text(c, "↑"+itoa(item.Ahead)).FontSize(Typography().Caption).FontWeight(WeightSemibold).TextColor(t.Accent).SingleLine().Shrink(0).PassThrough()
+			}
+			if item.Behind > 0 {
+				ui.Text(c, "↓"+itoa(item.Behind)).FontSize(Typography().Caption).FontWeight(WeightSemibold).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
+			}
 			if item.Dirty {
 				ui.Box(c).Size(6, 6).Radius(Radius().Pill).Shrink(0).PassThrough().
 					Background(tokens.StatusColor(ToneWarning, t.Dark))
