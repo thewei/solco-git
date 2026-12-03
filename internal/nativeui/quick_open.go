@@ -278,14 +278,14 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	w.quickOpenSync(sh, q)
 	qo := q.qo
 	if field.Changed() {
-		q.sel = 0
+		q.sel, q.reveal = 0, true
 	}
 	n := len(qo.rows)
 	if field.Shortcut(0, ui.KeyDown) {
-		q.sel = min(q.sel+1, max(n-1, 0))
+		q.sel, q.reveal = min(q.sel+1, max(n-1, 0)), true
 	}
 	if field.Shortcut(0, ui.KeyUp) {
-		q.sel = max(q.sel-1, 0)
+		q.sel, q.reveal = max(q.sel-1, 0), true
 	}
 	q.sel = clamp(q.sel, 0, max(n-1, 0))
 	if n > 0 {
@@ -304,17 +304,35 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		w.quickOpenAct(sh, qo.rows[q.sel])
 		return
 	}
+	windowW, windowH := c.Size()
+	showPreview := windowW <= 0 || windowW >= 720
+	listH := float32(switcherListMaxHeight + 120)
+	if windowH > 0 {
+		listH = clampF(windowH-200, 180, switcherListMaxHeight+120)
+	}
 	var selected *quickOpenRow
-	if n > 0 {
+	if n > 0 && showPreview {
 		selected = &qo.rows[q.sel]
 	}
 	w.quickOpenPreview(sh, qo, selected)
+	reveal := q.reveal
+	q.reveal = false
 
 	ui.Row(c).FillWidth().Gap(Spacing().M).Children(func() {
-		ui.Scroll(c).Width(340).Shrink(0).Height(switcherListMaxHeight + 120).Children(func() {
+		scroll := ui.Scroll(c).Height(listH)
+		if showPreview {
+			scroll.Width(340).Shrink(0)
+		} else {
+			scroll.Grow(1).MinWidth(0)
+		}
+		scroll.Children(func() {
 			ui.Column(c).FillWidth().Gap(1).Children(func() {
 				for i := range qo.rows {
-					if w.quickOpenRowView(c, k, &qo.rows[i], i == q.sel, i).Clicked() {
+					row := w.quickOpenRowView(c, k, &qo.rows[i], i == q.sel, i)
+					if reveal && i == q.sel {
+						row.ScrollIntoView()
+					}
+					if row.Clicked() {
 						q.sel = i
 						w.quickOpenAct(sh, qo.rows[i])
 						return
@@ -338,16 +356,18 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 				}
 			})
 		})
-		ui.Box(c).Grow(1).MinWidth(0).Height(switcherListMaxHeight + 120).Radius(Radius().Row).
-			BorderWidth(1).BorderColor(designTokens(t.Dark).BorderSubtle).Children(func() {
-			switch {
-			case qo.prev != nil:
-				qo.prev.Theme = codeEditorTheme(t)
-				editor.View(c, qo.prev).FillWidth().Grow(1).MinHeight(0)
-			case qo.prevNote != "":
-				ui.Text(c, qo.prevNote).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().M)
-			}
-		})
+		if showPreview {
+			ui.Box(c).Grow(1).MinWidth(0).Height(listH).Radius(Radius().Row).
+				BorderWidth(1).BorderColor(designTokens(t.Dark).BorderSubtle).Children(func() {
+				switch {
+				case qo.prev != nil:
+					qo.prev.Theme = codeEditorTheme(t)
+					editor.View(c, qo.prev).FillWidth().Grow(1).MinHeight(0)
+				case qo.prevNote != "":
+					ui.Text(c, qo.prevNote).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().M)
+				}
+			})
+		}
 	})
 	status := ""
 	if qo.total > n {
