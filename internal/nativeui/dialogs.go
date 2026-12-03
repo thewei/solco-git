@@ -84,27 +84,31 @@ func (s *Shell) dialogs(c *ui.Context) {
 				tipped(c, ui.Text(c, s.mergeTarget).FontSize(Typography().Body).FontWeight(WeightSemibold).SingleLine(), s.mergeTarget)
 				segmentedControl(c, &s.mergeStrategy, "Fast-forward only", "Create merge commit", "Squash").FillWidth()
 				hint := "Moves the branch forward if it has not diverged. No merge commit."
+				verb := "Fast-Forward"
 				switch s.mergeStrategy {
 				case 1:
 					hint = "Creates a merge commit. You may need to resolve conflicts."
+					verb = "Merge"
 				case 2:
 					hint = "Brings every change in as staged changes without a merge commit; you commit them yourself."
+					verb = "Squash Merge"
 				}
 				ui.Text(c, hint).FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
 				ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).Children(func() {
 					if regularButton(c, "Cancel Merge").Clicked() {
 						s.mergeDialogOpen = false
 					}
-					if regularPrimaryButton(c, "Review Merge").Clicked() {
-						target, strategy := s.mergeTarget, s.mergeStrategy
+					if regularPrimaryButton(c, verb).Clicked() {
+						target, strategy, root := s.mergeTarget, s.mergeStrategy, s.mergeRepoRoot
 						s.mergeDialogOpen = false
+						s.confirmRepoRoot = root
 						switch strategy {
 						case 1:
-							s.confirmMergeNoFFBranch(target)
+							s.submitConfirm("git-merge-no-ff", target)
 						case 2:
-							s.confirmMergeSquash(target)
+							s.submitConfirm("git-merge-squash", target)
 						default:
-							s.confirmMergeBranch(target)
+							s.submitConfirm("git-merge-ff", target)
 						}
 					}
 				})
