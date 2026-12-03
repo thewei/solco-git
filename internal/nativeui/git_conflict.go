@@ -165,7 +165,16 @@ func (s *Shell) conflictSheet(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Modal(c, &cs.open, func() {
-		ui.Column(c).Width(1040).MaxWidth(1240).Height(700).MinHeight(320).MinWidth(0).Gap(Spacing().M).Children(func() {
+		windowW, windowH := c.Size()
+		w := clampF(windowW-80, 520, 1120)
+		h := clampF(windowH-80, 320, 720)
+		if windowW <= 0 {
+			w = 1040
+		}
+		if windowH <= 0 {
+			h = 700
+		}
+		ui.Column(c).Width(w).MaxWidth(1240).Height(h).MinHeight(320).MinWidth(0).Gap(Spacing().M).Children(func() {
 			modalTitle(c, "Resolve Conflicts — "+cs.path)
 			switch {
 			case cs.loading:
