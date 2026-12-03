@@ -176,7 +176,11 @@ func main() {
 
 func routeArgs(window *nativeui.Window, args []string, workingDir string) {
 	for _, a := range args {
-		if a == "" || strings.HasPrefix(a, "-") || strings.HasPrefix(a, "solcogit://") {
+		if a == "" || strings.HasPrefix(a, "-") {
+			continue
+		}
+		if strings.HasPrefix(a, "solcogit://") {
+			window.OpenURL(a)
 			continue
 		}
 		p := a
@@ -187,9 +191,7 @@ func routeArgs(window *nativeui.Window, args []string, workingDir string) {
 				p = abs
 			}
 		}
-		if _, err := os.Stat(p); err == nil {
-			window.OpenPath(p)
-		}
+		window.OpenPath(p)
 	}
 }
 
