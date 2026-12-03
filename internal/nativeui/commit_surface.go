@@ -50,9 +50,8 @@ func (s *Shell) commitSurface(c *ui.Context) {
 					ui.Row(c).FillWidth().Gap(sp.S).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, "Subject").FontSize(Typography().Caption).FontWeight(WeightSemibold).Grow(1)
 						amend := s.surface.commit.Amend
-						ui.Checkbox(c, &amend, "")
+						ui.Checkbox(c, &amend, "Amend last commit")
 						s.surface.commit.Amend = amend
-						ui.Text(c, "Amend last commit").FontSize(Typography().Caption).TextColor(t.TextMuted)
 					})
 					if s.surface.commit.Amend && !s.surface.commit.AmendPrefilled {
 						s.surface.commit.AmendPrefilled = true
@@ -76,15 +75,12 @@ func (s *Shell) commitSurface(c *ui.Context) {
 				// Per-commit options.
 				ui.Row(c).FillWidth().Gap(sp.L).AlignItems(ui.Center).Children(func() {
 					signOff, noVerify := s.surface.commit.SignOff, s.surface.commit.NoVerify
-					ui.Checkbox(c.Key("commit-signoff"), &signOff, "")
-					ui.Text(c, "Sign off").FontSize(Typography().Caption).TextColor(t.TextMuted)
-					ui.Checkbox(c.Key("commit-noverify"), &noVerify, "")
-					ui.Text(c, "Skip hooks").FontSize(Typography().Caption).TextColor(t.TextMuted)
+					ui.Checkbox(c.Key("commit-signoff"), &signOff, "Sign off")
+					ui.Checkbox(c.Key("commit-noverify"), &noVerify, "Skip hooks")
 					s.surface.commit.SignOff, s.surface.commit.NoVerify = signOff, noVerify
 					if s.surface.commit.Amend {
 						resetAuthor := s.surface.commit.ResetAuthor
-						ui.Checkbox(c.Key("commit-resetauthor"), &resetAuthor, "")
-						ui.Text(c, "Reset author").FontSize(Typography().Caption).TextColor(t.TextMuted)
+						ui.Checkbox(c.Key("commit-resetauthor"), &resetAuthor, "Reset author")
 						s.surface.commit.ResetAuthor = resetAuthor
 					}
 				})
@@ -111,15 +107,23 @@ func (s *Shell) commitSurface(c *ui.Context) {
 					for i := range snap.Files {
 						cf := snap.Files[i]
 						checked := s.surface.commit.Selected[cf.Path]
-						ui.Row(c).FillWidth().Padding(sp.XXS, sp.XS).Gap(sp.S).AlignItems(ui.Center).Children(func() {
+						row := ui.Row(c.Key("commit-file:"+cf.Path)).FillWidth().Padding(sp.XXS, sp.XS).Gap(sp.S).AlignItems(ui.Center).
+							Radius(Radius().Control).Cursor(ui.CursorPointer)
+						if row.Hovered() {
+							row.Background(tokens.SidebarHover)
+						}
+						row.Children(func() {
 							ui.Checkbox(c, &checked, "")
-							s.surface.commit.Selected[cf.Path] = checked
 							ui.Text(c, cf.Status.Letter()).FontSize(Typography().Micro).FontWeight(WeightSemibold).
-								TextColor(tokens.StatusColor(statusTone(cf.Status), t.Dark))
-							tipped(c, ui.Text(c, cf.Path).FontSize(Typography().BodySmall).Grow(1).MinWidth(0).SingleLine(), cf.Path)
+								TextColor(tokens.StatusColor(statusTone(cf.Status), t.Dark)).PassThrough()
+							tipped(c, ui.Text(c, cf.Path).FontSize(Typography().BodySmall).Grow(1).MinWidth(0).SingleLine().PassThrough(), cf.Path)
 							ui.Text(c, gdStatText(cf.Additions, cf.Deletions, itoa, "-")).
-								FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine()
+								FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine().PassThrough()
 						})
+						if row.Clicked() && checked == s.surface.commit.Selected[cf.Path] {
+							checked = !checked
+						}
+						s.surface.commit.Selected[cf.Path] = checked
 					}
 				})
 
