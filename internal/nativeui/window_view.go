@@ -166,10 +166,17 @@ func (w *Window) toggleSidebar() {
 // opaque sidebar token. The trailing edge is a drag handle that re-widths the
 // sidebar between sidebarLimits, remembered across runs.
 func (w *Window) sidebarSlide(c *ui.Context, sh *Shell) {
-	if floor, _ := sidebarLimits(0, c.TitleBar()); w.sidebarW < floor {
-		w.sidebarW = floor // the band's buttons need this much
+	windowW, _ := c.Size()
+	minW, maxW := sidebarLimits(windowW, c.TitleBar())
+	if w.sidebarW < minW {
+		w.sidebarW = minW // the band's buttons need this much
 	}
-	full := w.sidebarW + sidebarResizeHit
+	shownW := w.sidebarW
+	if windowW > 0 {
+		shownW = clampF(w.sidebarW, minW, maxW)
+	}
+	sh.sidebarW = shownW
+	full := shownW + sidebarResizeHit
 	host := ui.Row(c.Key("sidebar-slide")).Shrink(0).AlignItems(ui.Stretch)
 	width := slideWidth(host, "width", w.sidebarCollapsed, full, w.sidebarWDragging)
 	w.sidebarSlideW = width
@@ -181,7 +188,7 @@ func (w *Window) sidebarSlide(c *ui.Context, sh *Shell) {
 	host.Width(width).Clip()
 	host.Children(func() {
 		ui.Row(c).Width(full).Shrink(0).AlignItems(ui.Stretch).Margin(0, 0, 0, width-full).Children(func() {
-			column := ui.Column(c).Width(w.sidebarW).Shrink(0)
+			column := ui.Column(c).Width(shownW).Shrink(0)
 			if !c.Vibrancy() {
 				column.Background(tokens.Sidebar)
 			}
