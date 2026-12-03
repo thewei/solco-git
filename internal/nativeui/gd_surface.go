@@ -359,6 +359,9 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 		}
 		s.ignoreItems(m, cf)
 		m.Separator()
+		if m.Item("Open in Files").Disabled(cf.Status == gitworkbench.StatusDeleted).Chosen() {
+			s.revealFile(cf.Path)
+		}
 		if m.Item("Open in Editor").Disabled(cf.Status == gitworkbench.StatusDeleted).Chosen() {
 			s.openFileInEditor(cf.Path)
 		}
