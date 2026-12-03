@@ -71,7 +71,7 @@ func gdCodeSpans(text string, segs []codehl.Seg, marks []gdMark, pal *gdPalette)
 		if strings.IndexByte(part, '\t') >= 0 {
 			part, col = gdExpandTabs(part, col)
 		} else {
-			col += len(part)
+			col += utf8.RuneCountInString(part)
 		}
 		if n := len(spans); n > 0 && spans[n-1].Color == color && spans[n-1].Background == bg {
 			spans[n-1].Text += part
