@@ -371,7 +371,23 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	t := c.Theme()
 	k := gorexColorsOf(t.Dark)
 	if s.git.opBusy {
-		tipped(c, ui.Spinner(c).Size(14, 14).Label("Git operation in progress…"), "Git operation in progress…")
+		label := "Working…"
+		if s.git.opName != "" {
+			label = s.git.opName + "…"
+		}
+		ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+			tipped(c, ui.Spinner(c).Size(14, 14).Label(label), label)
+			ui.Text(c, label).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+			if s.git.opCancel != nil {
+				tip := "Cancel operation"
+				if s.git.opName != "" {
+					tip = "Cancel " + s.git.opName
+				}
+				if iconAction(c, iconClose, tip).Clicked() {
+					s.git.opCancel()
+				}
+			}
+		})
 		return
 	}
 	paused := s.git.sequencerChecked && s.git.sequencer.Active()

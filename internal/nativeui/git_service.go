@@ -139,7 +139,9 @@ type gitService struct {
 
 	// explicit repository operations (stage/discard/stash/sync): the UI-level
 	// busy flag keeps buttons single-shot; the Runner owns the real lock.
-	opBusy bool
+	opBusy   bool
+	opName   string
+	opCancel context.CancelFunc
 
 	// commit fence
 	preflight     *gitworkbench.CommitPreflight

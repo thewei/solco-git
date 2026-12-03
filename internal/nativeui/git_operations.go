@@ -71,10 +71,12 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 		return
 	}
 	root := s.git.root
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	s.git.opBusy = true
+	s.git.opName = name
+	s.git.opCancel = cancel
 	slog.Info("git op start", "op", name)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), budget)
 		defer cancel()
 		started := time.Now()
 		notice, err := run(ctx, root)
@@ -91,10 +93,14 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 		offerAutostash := !retried && autostashOps[name] && gitworkbench.LocalChangesBlocked(err)
 		s.applyOnUI(func() {
 			s.git.opBusy = false
+			s.git.opName = ""
+			s.git.opCancel = nil
 			if s.git == nil || s.git.root != root {
 				return
 			}
 			switch {
+			case err != nil && errors.Is(err, context.Canceled):
+				s.pendingToast = name + " cancelled"
 			case err != nil && offerAutostash && len(conflictPaths) == 0 && !mergePaused:
 				// Local changes stand in the way: say so, and offer Fork's
 				// "Stash and reapply" as the way through.
