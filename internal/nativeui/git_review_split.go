@@ -203,14 +203,19 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 		len(snap.Files) == 0 || (s.git.sequencerChecked && s.git.sequencer.Active())
 	form := ui.Column(c).FillWidth().Gap(5)
 	open := s.gitQuickSubject != "" || s.gitQuickBody != "" || s.gitQuickAmend || form.FocusWithin()
-	if form.FocusWithin() && c.Shortcut(0, ui.KeyEscape) {
+	if form.FocusWithin() && form.Shortcut(0, ui.KeyEscape) {
+		unstagedCount := len(snap.Files) - stagedCount
 		switch {
-		case s.keyBack != nil:
+		case s.keyBack == &s.stagedList && stagedCount > 0:
 			s.keyBackNow = true
-		case stagedCount > 0 && stagedCount == len(snap.Files):
+		case s.keyBack == &s.unstagedList && unstagedCount > 0:
+			s.keyBackNow = true
+		case stagedCount > 0 && unstagedCount == 0:
 			s.stagedList.Focus(c)
-		default:
+		case unstagedCount > 0:
 			s.unstagedList.Focus(c)
+		case stagedCount > 0:
+			s.stagedList.Focus(c)
 		}
 	}
 	form.Children(func() {
