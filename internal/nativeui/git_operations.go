@@ -770,7 +770,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.CherryPickCommit(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Cherry-picked " + target[:8], nil
+			return "Cherry-picked " + shortHash(target), nil
 		})
 	case "git-sequencer-abort":
 		s.runGitOp("Abort "+target, func(ctx context.Context, root string) (string, error) {
@@ -784,7 +784,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.RevertCommit(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Reverted commit " + target[:8], nil
+			return "Reverted commit " + shortHash(target), nil
 		})
 	case confirmUndo:
 		s.runReplay(false, target)
@@ -809,7 +809,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.CheckoutDetached(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "HEAD is detached at " + target[:8], nil
+			return "HEAD is detached at " + shortHash(target), nil
 		})
 	case "git-restore-file":
 		hash, path, _ := strings.Cut(target, "\x00")
@@ -817,7 +817,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.RestoreFile(ctx, root, hash, path); err != nil {
 				return "", err
 			}
-			return "Restored " + path + " from " + hash[:8], nil
+			return "Restored " + path + " from " + shortHash(hash), nil
 		})
 	case "git-delete-remote-tag":
 		remote, name, _ := strings.Cut(target, "\x00")

@@ -64,7 +64,7 @@ func (s *Shell) checkoutCommitRow(cm gitworkbench.CommitInfo) {
 			if err := s.git.runner.CheckoutDetached(ctx, root, plan.target); err != nil {
 				return "", err
 			}
-			return "HEAD is detached at " + plan.target[:8], nil
+			return "HEAD is detached at " + shortHash(plan.target), nil
 		})
 	}
 }
