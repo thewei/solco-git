@@ -105,12 +105,12 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 		slog.Info("git op done", "op", name, "duration_ms", time.Since(started).Milliseconds(), "ok", err == nil, "err_class", gitErrClass(err))
 		offerAutostash := !retried && autostashOps[name] && gitworkbench.LocalChangesBlocked(err)
 		s.applyOnUI(func() {
-			s.git.opBusy = false
-			s.git.opName = ""
-			s.git.opCancel = nil
 			if s.git == nil || s.git.root != root {
 				return
 			}
+			s.git.opBusy = false
+			s.git.opName = ""
+			s.git.opCancel = nil
 			switch {
 			case err != nil && errors.Is(err, context.Canceled):
 				s.pendingToast = name + " cancelled"
