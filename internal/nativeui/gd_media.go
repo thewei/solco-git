@@ -110,6 +110,7 @@ func gdReadMediaSide(runner *gitworkbench.Runner, root string, ref gdBlobRef, pi
 	var raw []byte
 	ctx, cancel := context.WithTimeout(context.Background(), gdMediaTimeout)
 	defer cancel()
+	var readErr error
 	switch {
 	case ref.git != "":
 		size, err := runner.BlobSize(ctx, root, ref.git)
@@ -118,7 +119,7 @@ func gdReadMediaSide(runner *gitworkbench.Runner, root string, ref gdBlobRef, pi
 		}
 		side.present, side.size = true, size
 		if picture && size <= gdMediaMaxBytes {
-			raw, _ = runner.ReadBlob(ctx, root, ref.git, gdMediaMaxBytes)
+			raw, readErr = runner.ReadBlob(ctx, root, ref.git, gdMediaMaxBytes)
 		}
 	case ref.file != "":
 		info, err := os.Lstat(ref.file)
@@ -127,7 +128,7 @@ func gdReadMediaSide(runner *gitworkbench.Runner, root string, ref gdBlobRef, pi
 		}
 		side.present, side.size = true, info.Size()
 		if picture && side.size <= gdMediaMaxBytes {
-			raw, _ = os.ReadFile(ref.file)
+			raw, readErr = os.ReadFile(ref.file)
 		}
 	default:
 		return side, nil
@@ -137,6 +138,10 @@ func gdReadMediaSide(runner *gitworkbench.Runner, root string, ref gdBlobRef, pi
 	}
 	if side.size > gdMediaMaxBytes {
 		side.note = "Too large to preview"
+		return side, nil
+	}
+	if readErr != nil {
+		side.note = "Can't read this file"
 		return side, nil
 	}
 	img, err := filesview.DecodeImageBytes(raw)
