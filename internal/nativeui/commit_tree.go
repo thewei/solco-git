@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"path"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -212,7 +213,7 @@ func (s *Shell) openTreeFile(e gitworkbench.TreeEntry) {
 		case bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0:
 			note, detail = "Binary file", filesview.FormatFileSize(e.Size)
 		default:
-			buf := editor.NewBuffer(string(data))
+			buf := editor.NewBuffer(strings.ToValidUTF8(string(data), "\uFFFD"))
 			buf.SetLanguage(editor.LanguageFor(name))
 			code = &editor.State{
 				Buffer: buf, ReadOnly: true, NoActiveLine: true, Label: name, Placeholder: "Empty file",
