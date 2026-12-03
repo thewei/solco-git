@@ -753,7 +753,7 @@ func (w *Window) mutateSettingsCtx(ctx context.Context, mutate func(*settings.Se
 	}
 	next = normalizeSettings(next)
 	if err := w.store.Save(ctx, next); err != nil {
-		slog.Warn("save settings failed", "error", err)
+		slog.Warn("save settings failed", "err_class", errClass(err))
 		return w.settings, err
 	}
 	w.settings = next

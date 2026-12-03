@@ -80,7 +80,7 @@ func (s *Shell) openTerminal() {
 	}
 	go func() {
 		if err := link.OpenTerminal(s.dir); err != nil {
-			slog.Warn("open terminal in Solco failed", "err", err)
+			slog.Warn("open terminal in Solco failed", "err_class", errClass(err))
 			s.applyOnUI(func() { s.pendingToast = "Couldn't hand the terminal to Solco" })
 		}
 	}()
@@ -156,7 +156,7 @@ func (s *Shell) startTerminal() {
 		os.Remove(d.pidFile)
 		d.pidFile = ""
 		d.err = "Can't start a terminal: " + err.Error()
-		slog.Warn("terminal start failed", "err", err)
+		slog.Warn("terminal start failed", "err_class", errClass(err))
 		return
 	}
 	d.t = t

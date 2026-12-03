@@ -316,13 +316,13 @@ func (s *Shell) applySettings(mutate func(*settings.Settings) error) {
 	if s.w == nil {
 		// Headless: apply on the local snapshot so tests can observe it.
 		if err := mutate(&s.settings); err != nil {
-			slog.Warn("apply settings update failed", "error", err)
+			slog.Warn("apply settings update failed", "err_class", errClass(err))
 		}
 		return
 	}
 	updated, err := s.w.updateSettings(context.Background(), mutate)
 	if err != nil {
-		slog.Warn("apply settings update failed", "error", err)
+		slog.Warn("apply settings update failed", "err_class", errClass(err))
 		return
 	}
 	s.settings = updated

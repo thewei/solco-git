@@ -313,7 +313,7 @@ func (s *Shell) syncGitContext() {
 				// Not a repository (or Git missing): record the negative
 				// result so the empty state is stable and quiet.
 				if ge, ok := gitworkbench.GitError(err); !ok || ge.Class != gitworkbench.ErrNotARepo {
-					slog.Debug("git root resolve failed", "class", err)
+					slog.Debug("git root resolve failed", "err_class", gitErrClass(err))
 				}
 				s.git.rootOf[cwd] = ""
 				if s.git.root == "" {

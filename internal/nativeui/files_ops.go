@@ -15,7 +15,7 @@ import (
 // watch it instead of launching the viewer.
 var filesQuickLook = func(path string) {
 	if err := platform.QuickLook(path); err != nil {
-		slog.Warn("quick look failed", "error", err)
+		slog.Warn("quick look failed", "err_class", errClass(err))
 	}
 }
 
@@ -229,7 +229,7 @@ func (s *Shell) runFilesOp(op string, run func() (string, error), refreshDir, ol
 			return // the tree moved on; nothing to refresh
 		}
 		if err != nil {
-			slog.Warn("files op failed", "op", op)
+			slog.Warn("files op failed", "op", op, "err_class", errClass(err))
 			s.pendingToast = err.Error()
 			return
 		}
