@@ -258,7 +258,7 @@ func (s *Shell) remoteMenu(m *ui.Menu, remote string) {
 	rawURL := s.remoteURL(remote)
 	if webURL := remoteWebURL(rawURL); webURL != "" {
 		if m.Item("Open in Browser").Chosen() {
-			go func() { _ = mygo.Shell.OpenExternal(webURL) }()
+			s.openExternalURL(webURL)
 		}
 	}
 	if rawURL != "" {

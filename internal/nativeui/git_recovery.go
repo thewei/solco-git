@@ -169,7 +169,10 @@ func (s *Shell) recoverOperation(op gitworkbench.Operation) {
 		case gitworkbench.OpKindApplyPatch:
 			return "Took back " + op.Name, nil
 		case gitworkbench.OpKindResolveConflict:
-			return "Reopened the conflict in " + op.Paths[0], nil
+			if len(op.Paths) > 0 {
+				return "Reopened the conflict in " + op.Paths[0], nil
+			}
+			return "Reopened the conflict", nil
 		}
 		return "Recovered " + pluralFiles(len(op.Paths)), nil
 	})

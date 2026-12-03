@@ -251,6 +251,7 @@ func NewShell(w *Window, dir string) *Shell {
 	}
 	s.git = newGitService()
 	s.previews = newPreviewManager()
+	s.previews.report = func(msg string) { s.applyOnUI(func() { s.pendingToast = msg }) }
 	s.changesSelected = -1
 	s.changesList.Selected = &s.changesSelected
 	s.unstagedSelected = -1
@@ -326,4 +327,14 @@ func (s *Shell) applySettings(mutate func(*settings.Settings) error) {
 		return
 	}
 	s.settings = updated
+}
+
+// openExternalURL hands a web URL to the system browser and reports failures.
+func (s *Shell) openExternalURL(rawURL string) {
+	go func() {
+		if err := mygo.Shell.OpenExternal(rawURL); err != nil {
+			slog.Warn("open external URL failed", "err_class", errClass(err))
+			s.applyOnUI(func() { s.pendingToast = "Could not open link in browser" })
+		}
+	}()
 }

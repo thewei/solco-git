@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"errors"
 	"image"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -124,7 +125,13 @@ type markdownPreview struct {
 func newMarkdownPreview(file, root, src string, openFile func(string)) *markdownPreview {
 	src = normalizeInlineHTML(src)
 	mp := &markdownPreview{file: file, root: root, src: src, openFile: openFile}
-	mp.openExternal = func(u string) { go func() { _ = mygo.Shell.OpenExternal(u) }() }
+	mp.openExternal = func(u string) {
+		go func() {
+			if err := mygo.Shell.OpenExternal(u); err != nil {
+				slog.Warn("open external URL failed", "err_class", errClass(err))
+			}
+		}()
+	}
 	mp.opts = mp.newOptions()
 	mp.rows = planMarkdownRows(src, false)
 	if mp.rows != nil && mp.rows.heavy {

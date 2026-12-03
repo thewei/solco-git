@@ -491,6 +491,6 @@ func (s *Shell) commitLinkItems(m *ui.Menu, hash string) {
 		s.copyToClipboard(link)
 	}
 	if m.Item("Open on " + web.Name()).Chosen() {
-		go func() { _ = mygo.Shell.OpenExternal(link) }()
+		s.openExternalURL(link)
 	}
 }
