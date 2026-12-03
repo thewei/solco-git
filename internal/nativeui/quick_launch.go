@@ -142,17 +142,26 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 	}
 	t := c.Theme()
 	k := gorexColorsOf(t.Dark)
+	hasRepo := w.activeShell() != nil
+	if !hasRepo {
+		q.tab = quickTabRepos
+	}
 	width := float32(560)
 	if q.tab != quickTabRepos {
 		width = 900
 	}
+	if windowW, _ := c.Size(); windowW > 0 {
+		width = min(width, max(windowW-64, 320))
+	}
 	ui.Modal(c, &q.open, func() {
 		ui.Column(c).Width(width).MaxWidth(width + 60).Gap(Spacing().S).Children(func() {
-			tab := q.tab
-			segmentedControl(c, &q.tab, "Files", "Text", "Repos").Label("Quick open")
-			if q.tab != tab { // the query stays: the same words, another place to look
-				q.sel = 0
-				return
+			if hasRepo {
+				tab := q.tab
+				segmentedControl(c, &q.tab, "Files", "Text", "Repos").Label("Quick open")
+				if q.tab != tab { // the query stays: the same words, another place to look
+					q.sel = 0
+					return
+				}
 			}
 			if q.tab != quickTabRepos {
 				w.quickOpenBody(c, q, k)
