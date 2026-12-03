@@ -164,16 +164,41 @@ func (s *Shell) patchPickLine(f *gdFile, hunk, index int, mods ui.Modifiers) {
 }
 
 // patchPickRange picks exactly the changed lines of one hunk between two line
-// indices.
+// indices, preserving any lines already picked in other hunks of the file.
 func (s *Shell) patchPickRange(f *gdFile, hunk, from, to int) {
+	hunks := f.hunks()
+	if hunk < 0 || hunk >= len(hunks) {
+		return
+	}
 	sel := s.patchSel(f.cf.Path, true)
-	sel.whole = false
-	sel.lines = map[[2]int]bool{}
+	if sel.whole {
+		sel.whole = false
+		sel.lines = map[[2]int]bool{}
+		for hi, h := range hunks {
+			if hi == hunk {
+				continue
+			}
+			for li := range gdChangedLines(h) {
+				sel.lines[[2]int{hi, li}] = true
+			}
+		}
+	}
+	if sel.lines == nil {
+		sel.lines = map[[2]int]bool{}
+	}
+	for k := range sel.lines {
+		if k[0] == hunk {
+			delete(sel.lines, k)
+		}
+	}
 	lo, hi := min(from, to), max(from, to)
-	for i, l := range f.hunks()[hunk].Lines {
+	for i, l := range hunks[hunk].Lines {
 		if i >= lo && i <= hi && l.Kind != gitworkbench.KindContext {
 			sel.lines[[2]int{hunk, i}] = true
 		}
+	}
+	if len(sel.lines) == 0 {
+		s.patchDrop(f.cf.Path)
 	}
 }
 

@@ -135,9 +135,17 @@ func (s *Shell) gdPickRange(f *gdFile, hunk, from, to int) {
 	if p.lines == nil {
 		p.lines = map[[2]int]bool{}
 	}
+	hunks := f.hunks()
+	if hunk < 0 || hunk >= len(hunks) {
+		return
+	}
 	lo, hi := min(from, to), max(from, to)
-	clear(p.lines)
-	for i, l := range f.hunks()[hunk].Lines {
+	for k := range p.lines {
+		if k[0] == hunk {
+			delete(p.lines, k)
+		}
+	}
+	for i, l := range hunks[hunk].Lines {
 		if i >= lo && i <= hi && l.Kind != gitworkbench.KindContext {
 			p.lines[[2]int{hunk, i}] = true
 		}
