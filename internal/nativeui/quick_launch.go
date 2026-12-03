@@ -217,7 +217,11 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	}
 	reveal := q.reveal
 	q.reveal = false
-	ui.Scroll(c).FillWidth().MaxHeight(switcherListMaxHeight + 60).Children(func() {
+	listMaxH := switcherListMaxHeight + 60
+	if _, windowH := c.Size(); windowH > 0 {
+		listMaxH = clampF(windowH-200, 140, switcherListMaxHeight+60)
+	}
+	ui.Scroll(c).FillWidth().MaxHeight(listMaxH).Children(func() {
 		ui.Column(c).FillWidth().Gap(1).Children(func() {
 			section := ""
 			for i, item := range items {

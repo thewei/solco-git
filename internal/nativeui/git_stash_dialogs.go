@@ -113,12 +113,16 @@ func (s *Shell) saveStashDialog(c *ui.Context, d *stashDialogState) {
 					}
 				})
 				rows := min(len(d.files), 8)
+				listH := float32(rows) * 30
+				if _, winH := c.Size(); winH > 0 {
+					listH = min(listH, max(float32(72), winH-280))
+				}
 				ui.List(c, &d.list, len(d.files), func(i int) {
 					if i < 0 || i >= len(d.files) {
 						return
 					}
 					ui.Checkbox(c.Key("stash-file-"+d.files[i].path), &d.files[i].on, d.files[i].path)
-				}).Height(float32(rows) * 30).MinHeight(0)
+				}).Height(listH).MinHeight(0)
 			}
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
 				if regularButton(c, "Cancel").Clicked() {
