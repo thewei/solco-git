@@ -118,6 +118,9 @@ func (w *Window) navMove(delta int) {
 		w.navMove(delta)
 		return
 	}
+	if w.hasProtectedModal() {
+		return
+	}
 	if from := w.activeShell(); from != nil && from.holdCommitNavigation() {
 		return
 	}

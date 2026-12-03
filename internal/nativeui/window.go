@@ -767,8 +767,12 @@ func (w *Window) mutateSettingsCtx(ctx context.Context, mutate func(*settings.Se
 
 // hasProtectedModal reports whether a confirmation or unsaved-work modal is open.
 func (s *Shell) hasProtectedModal() bool {
-	return s.commitDialogOpen || s.gitMore.conflict.open || s.confirmOpen ||
-		s.edit.askOpen || (s.lsp.rename != nil && s.lsp.rename.open)
+	return s.commitDialogOpen || s.dialogOpen || s.mergeDialogOpen ||
+		s.gitMore.conflict.open || s.confirmOpen ||
+		s.edit.askOpen || (s.lsp.rename != nil && s.lsp.rename.open) ||
+		s.gitMore.remote.open || s.gitMore.rebase.open || s.gitMore.tag.open ||
+		s.gitMore.history.open || s.gitMore.patchDest.open || s.gitMore.courier.open ||
+		s.gitMore.submodule.open || s.gitMore.stash.open || s.gitMore.push.open
 }
 
 // closeTransientModals closes non-destructive tool overlays on this shell.
@@ -778,6 +782,7 @@ func (s *Shell) closeTransientModals() {
 	s.gitMore.recovery.open = false
 	s.gitMore.reflog.open = false
 	s.gitMore.cfilter.open = false
+	s.gitMore.file.open = false
 	s.branchMenuOpen = false
 }
 
