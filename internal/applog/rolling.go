@@ -30,7 +30,7 @@ func NewRollingFile(path string, maxBytes int64, backups int) (*RollingFile, err
 		return nil, fmt.Errorf("create log parent: %w", err)
 	}
 	w := &RollingFile{path: path, maxBytes: maxBytes, backups: backups}
-	if err := w.open(); err != nil {
+	if err := w.open(true); err != nil {
 		return nil, err
 	}
 	return w, nil
@@ -46,20 +46,23 @@ func (w *RollingFile) Write(p []byte) (int, error) {
 	}
 
 	original := len(p)
-	if int64(len(p)) > w.maxBytes {
+	data := p
+	if int64(len(data)) > w.maxBytes {
 		// slog normally writes small JSON lines. Bound a pathological message
-		// rather than allowing one value to defeat the disk cap.
-		p = p[:w.maxBytes]
-		if len(p) > 0 {
-			p[len(p)-1] = '\n'
+		// without mutating the caller's slice (io.Writer contract).
+		buf := make([]byte, w.maxBytes)
+		copy(buf, data[:w.maxBytes])
+		if len(buf) > 0 {
+			buf[len(buf)-1] = '\n'
 		}
+		data = buf
 	}
-	if w.size > 0 && w.size+int64(len(p)) > w.maxBytes {
+	if w.size > 0 && w.size+int64(len(data)) > w.maxBytes {
 		if err := w.rotate(); err != nil {
 			return 0, err
 		}
 	}
-	n, err := w.file.Write(p)
+	n, err := w.file.Write(data)
 	w.size += int64(n)
 	if err != nil {
 		return n, err
@@ -80,7 +83,7 @@ func (w *RollingFile) Close() error {
 	return err
 }
 
-func (w *RollingFile) open() error {
+func (w *RollingFile) open(allowRotate bool) error {
 	file, err := os.OpenFile(w.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return fmt.Errorf("open log file: %w", err)
@@ -92,7 +95,7 @@ func (w *RollingFile) open() error {
 	}
 	w.file = file
 	w.size = info.Size()
-	if w.size > w.maxBytes {
+	if allowRotate && w.size > w.maxBytes {
 		return w.rotate()
 	}
 	return nil
@@ -123,5 +126,5 @@ func (w *RollingFile) rotate() error {
 		_ = os.Remove(w.path)
 	}
 	w.size = 0
-	return w.open()
+	return w.open(false)
 }

@@ -45,8 +45,12 @@ func TestRollingFileTruncatesPathologicalWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writer.Write([]byte(strings.Repeat("a", 100))); err != nil {
+	payload := []byte(strings.Repeat("a", 100))
+	if _, err := writer.Write(payload); err != nil {
 		t.Fatal(err)
+	}
+	if payload[31] != 'a' {
+		t.Fatalf("Write mutated caller slice at index 31: got %q, want 'a'", payload[31])
 	}
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
