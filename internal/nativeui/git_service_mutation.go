@@ -36,6 +36,9 @@ func (s *Shell) submitCommit(subject, body string, selected []string) {
 		slog.Info("git commit finished", "op_class", "mutate", "op", "commit", "ok", err == nil)
 
 		s.applyOnUI(func() {
+			if s.git == nil || s.git.root != root {
+				return
+			}
 			s.git.committing = false
 			s.surface.commit.InFlight = false
 			if err != nil {
@@ -90,6 +93,9 @@ func (s *Shell) submitCommitAmend(subject, body string, selected []string, amend
 		slog.Info("git commit finished", "op_class", "mutate", "op", "commit", "amend", amend, "ok", err == nil)
 
 		s.applyOnUI(func() {
+			if s.git == nil || s.git.root != root {
+				return
+			}
 			s.git.committing = false
 			s.surface.commit.InFlight = false
 			if err != nil {
@@ -158,7 +164,11 @@ func (s *Shell) captureCommitPreflight() {
 // switchBranch runs the branch switch transaction after confirmation
 // (plan §23.2). Git's refusal is surfaced, never fought. No UI-lane lock.
 func (s *Shell) switchBranch(name string) {
-	if s.git == nil || s.git.branchBusy || s.git.root == "" || name == "" {
+	if s.git == nil || s.git.branchBusy || s.git.opBusy || s.git.root == "" || name == "" {
+		return
+	}
+	if s.fileDirty() {
+		s.guardDirty("switch branch", func() { s.switchBranch(name) })
 		return
 	}
 	root := s.git.root
@@ -171,6 +181,9 @@ func (s *Shell) switchBranch(name string) {
 		slog.Info("git branch switch finished", "op_class", "mutate", "op", "switch", "ok", err == nil)
 
 		s.applyOnUI(func() {
+			if s.git == nil || s.git.root != root {
+				return
+			}
 			s.git.branchBusy = false
 			if paths := checkoutBlockedPaths(err); err != nil && len(paths) > 0 {
 				s.openGitNotice("Check Out Branch", err, paths, false)
@@ -198,7 +211,7 @@ func (s *Shell) switchBranch(name string) {
 
 // createBranch creates and switches to a new local branch. No UI-lane lock.
 func (s *Shell) createBranch(name string) {
-	if s.git == nil || s.git.branchBusy || s.git.root == "" || strings.TrimSpace(name) == "" {
+	if s.git == nil || s.git.branchBusy || s.git.opBusy || s.git.root == "" || strings.TrimSpace(name) == "" {
 		return
 	}
 	root := s.git.root
@@ -211,6 +224,9 @@ func (s *Shell) createBranch(name string) {
 		slog.Info("git branch create finished", "op_class", "mutate", "op", "switch", "ok", err == nil)
 
 		s.applyOnUI(func() {
+			if s.git == nil || s.git.root != root {
+				return
+			}
 			s.git.branchBusy = false
 			if err != nil {
 				s.status = "Branch creation failed"
