@@ -211,8 +211,10 @@ type Shell struct {
 	branchFilter   string
 
 	// pendingToast is flushed as a toast on the next frame (background lanes
-	// cannot toast).
-	pendingToast string
+	// cannot toast). Optional action + callback render a ToastAction button.
+	pendingToast       string
+	pendingToastAction string
+	pendingToastRun    func()
 
 	// filesWebview is the AVIF/ICO preview page's embedded WebView (2026-11-08);
 	// it exists only while one of those two formats is the open file, and

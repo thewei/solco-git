@@ -142,8 +142,14 @@ func (w *Window) toasts(c *ui.Context, sh *Shell) {
 		return
 	}
 	if sh.pendingToast != "" {
-		c.Toast(sh.pendingToast)
+		if sh.pendingToastAction != "" && sh.pendingToastRun != nil {
+			c.ToastAction(sh.pendingToast, sh.pendingToastAction, sh.pendingToastRun)
+		} else {
+			c.Toast(sh.pendingToast)
+		}
 		sh.pendingToast = ""
+		sh.pendingToastAction = ""
+		sh.pendingToastRun = nil
 	}
 	if sh.status == "" {
 		sh.statusShown = ""

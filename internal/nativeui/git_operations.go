@@ -36,6 +36,16 @@ var dirtySafeOps = map[string]bool{
 	"Add Worktree": true, "Remove Worktree": true,
 }
 
+// recoverableOps are destructive operations backed by Recovery points; their
+// completion toast offers a one-click Recovery… action.
+var recoverableOps = map[string]bool{
+	"Discard":          true,
+	"Delete":           true,
+	"Delete Branch":    true,
+	"Drop Stash":       true,
+	"Drop All Stashes": true,
+}
+
 // runGitOp runs one repository mutation off the UI lane and reports the
 // outcome as a toast; successful ops refresh the snapshot.
 func (s *Shell) runGitOp(name string, run func(ctx context.Context, root string) (string, error)) {
@@ -126,6 +136,10 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 				// stale clean state from before the attempted operation.
 			case notice != "":
 				s.pendingToast = notice
+				if recoverableOps[name] {
+					s.pendingToastAction = "Recovery…"
+					s.pendingToastRun = s.openRecoverySheet
+				}
 			}
 			s.git.cache.Invalidate(root)
 			s.checkFetchedAt(true)
