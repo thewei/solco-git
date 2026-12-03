@@ -234,7 +234,7 @@ func (s *Shell) onlyStagedChanges() bool {
 // readHistory runs a read that opens the sheet, and reports its failure as a
 // toast of the operation's name.
 func (s *Shell) readHistory(name string, read func(ctx context.Context, root string) (historySheetState, error)) {
-	if s.git == nil || s.git.root == "" {
+	if s.git == nil || s.git.root == "" || s.hasProtectedModal() {
 		return
 	}
 	root := s.git.root
@@ -243,13 +243,14 @@ func (s *Shell) readHistory(name string, read func(ctx context.Context, root str
 		defer cancel()
 		sheet, err := read(ctx, root)
 		s.applyOnUI(func() {
-			if s.git == nil || s.git.root != root {
+			if s.git == nil || s.git.root != root || s.git.opBusy || s.hasProtectedModal() {
 				return
 			}
 			if err != nil {
 				s.pendingToast = name + ": " + gitFailureText(err)
 				return
 			}
+			s.closeTransientModals()
 			sheet.open = true
 			s.gitMore.history = sheet
 		})
@@ -416,7 +417,7 @@ func (s *Shell) openAmendInto(cm gitworkbench.CommitInfo) {
 // openCherryPickMany previews applying the chosen commits to HEAD, oldest
 // first (the order they have on their branch).
 func (s *Shell) openCherryPickMany(chosen []string) {
-	if s.git == nil || s.git.opBusy || len(chosen) == 0 {
+	if s.git == nil || s.git.opBusy || len(chosen) == 0 || s.hasProtectedModal() {
 		return
 	}
 	// The list is newest first; a cherry-pick replays oldest first.
@@ -441,6 +442,7 @@ func (s *Shell) openCherryPickMany(chosen []string) {
 	if len(oldestFirst) == 0 {
 		return
 	}
+	s.closeTransientModals()
 	s.gitMore.history = historySheetState{
 		open:    true,
 		title:   "Cherry-pick " + itoa(len(oldestFirst)) + " Commits?",

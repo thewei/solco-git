@@ -480,7 +480,7 @@ func buildPatchOp(ctx context.Context, r *gitworkbench.Runner, root string, acti
 // openPatchDest lists the commits a move can go into: the branch's other
 // commits, newest first.
 func (s *Shell) openPatchDest() {
-	if s.git == nil || s.git.opBusy {
+	if s.git == nil || s.git.opBusy || s.hasProtectedModal() {
 		return
 	}
 	if files, _ := s.patchCounts(); files == 0 {
@@ -497,6 +497,7 @@ func (s *Shell) openPatchDest() {
 		s.pendingToast = "Move to Commit: there is no other commit on this branch"
 		return
 	}
+	s.closeTransientModals()
 	s.gitMore.patchDest = patchDestState{open: true, commits: cands}
 }
 

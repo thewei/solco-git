@@ -81,10 +81,14 @@ func (s *Shell) canCourier() (bool, string) {
 
 // openCourier opens the sheet for the sources and starts making their patch.
 func (s *Shell) openCourier(title string, srcs []gitworkbench.CourierSource, moveOK bool, moveWhy string, remove func(ctx context.Context, root string) error) {
+	if s.hasProtectedModal() {
+		return
+	}
 	if ok, why := s.canCourier(); !ok {
 		s.pendingToast = "Send to Worktree: " + why
 		return
 	}
+	s.closeTransientModals()
 	c := &s.gitMore.courier
 	token := c.token + 1
 	*c = courierState{open: true, title: title, srcs: srcs, building: true, dests: s.courierDestinations(), pick: -1,

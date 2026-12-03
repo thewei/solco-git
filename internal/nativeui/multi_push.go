@@ -40,7 +40,7 @@ func pickKey(ref gitworkbench.PushRef) string {
 // openMultiPush opens the Push dialog on the current repository, at the
 // remote the current branch tracks (else origin, else the first).
 func (s *Shell) openMultiPush() {
-	if s.git == nil || s.git.root == "" {
+	if s.git == nil || s.git.root == "" || s.hasProtectedModal() {
 		return
 	}
 	if s.git.opBusy {
@@ -64,6 +64,7 @@ func (s *Shell) openMultiPush() {
 	if s.git.upstream.OK && s.git.upstream.Remote != "" {
 		remote = s.git.upstream.Remote
 	}
+	s.closeTransientModals()
 	s.gitMore.push = multiPushState{open: true, root: s.git.root, remotes: remotes, remote: remote, setUpstream: true}
 	s.loadMultiPush()
 }
