@@ -460,8 +460,15 @@ func (s *Shell) stage(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 		if s.errText != "" {
-			ui.Row(c).Padding(7, 12).Background(t.Danger.Alpha(0.12)).BorderWidth(0, 0, 1, 0).BorderColor(t.Danger.Alpha(0.35)).Children(func() {
-				ui.Text(c, s.errText).TextColor(t.Danger).FontSize(Typography().BodySmall).Grow(1).SingleLine()
+			errMsg := s.errText
+			ui.Row(c).Padding(7, 12).Gap(8).AlignItems(ui.Center).Background(t.Danger.Alpha(0.12)).BorderWidth(0, 0, 1, 0).BorderColor(t.Danger.Alpha(0.35)).Children(func() {
+				tipped(c, ui.Text(c, errMsg).TextColor(t.Danger).FontSize(Typography().BodySmall).Grow(1).MinWidth(0).SingleLine().Ellipsis("…"), errMsg)
+				if s.copyAction(c, "stage-err", "Copy error") {
+					s.copyToClipboard(errMsg)
+				}
+				if iconAction(c, iconClose, "Dismiss error").Clicked() {
+					s.errText = ""
+				}
 			})
 		}
 		if s.currentView() == viewFiles {
