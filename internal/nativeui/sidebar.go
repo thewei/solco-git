@@ -318,6 +318,18 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 		}
 	})
 	s.commitKeys(list, entries)
+	if !filtering && len(s.git.commits) >= s.graphWindow() && s.graphWindow() < gitworkbench.MaxGraphLimit {
+		ui.Row(c).FillWidth().Shrink(0).Padding(4, 10).Gap(8).AlignItems(ui.Center).
+			BorderWidth(1, 0, 0, 0).BorderColor(designTokens(t.Dark).BorderSubtle).Children(func() {
+			ui.Text(c, "Showing "+itoa(len(s.git.commits))+" commits").
+				FontSize(Typography().Caption).TextColor(t.TextMuted).Grow(1)
+			if s.git.commitsLoading {
+				ui.Spinner(c).Size(12, 12)
+			} else if compactButton(c, "Load more…").Clicked() {
+				s.loadMoreCommits()
+			}
+		})
+	}
 	s.enterDiffFrom(list, &s.commitsList)
 	s.restoreListFocus(c, &s.commitsList)
 	s.keymapPass(list, keysCommits)

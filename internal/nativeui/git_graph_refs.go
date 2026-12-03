@@ -139,6 +139,21 @@ func (s *Shell) showAllInGraph() {
 	s.setGraphHidden(slices.Clone(s.graphHiddenList()), false)
 }
 
+// loadMoreCommits expands the commit graph window by one page and reloads.
+func (s *Shell) loadMoreCommits() {
+	if s.git == nil || s.git.root == "" || s.git.commitsLoading {
+		return
+	}
+	cur := s.graphWindow()
+	next := min(cur+gitGraphDefaultWindow, gitworkbench.MaxGraphLimit)
+	if next <= cur {
+		return
+	}
+	s.git.graphLimit = next
+	s.git.commitsLoading = true
+	s.loadCommitGraph(nil)
+}
+
 // loadCommitGraph re-reads only the commit graph (refs unchanged), keeping
 // the old list on screen until the new one lands; after runs on the UI lane
 // once it has.
@@ -153,6 +168,9 @@ func (s *Shell) loadCommitGraph(after func()) {
 		defer cancel()
 		commits, err := s.git.runner.ListCommitGraph(ctx, root, gitworkbench.GraphQuery{Limit: limit, Hidden: hidden})
 		s.applyGuarded(s.git.graphGen.Load, gen, func() {
+			if s.git != nil {
+				s.git.commitsLoading = false
+			}
 			if err != nil || s.git == nil || root != s.git.root {
 				return
 			}
