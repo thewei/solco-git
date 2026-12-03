@@ -113,7 +113,7 @@ func (s *Shell) commitMoveTo(entries []gitworkbench.CommitInfo, to int, mods ui.
 				return // a later move owns the read
 			}
 			s.commitKbd.timer = nil
-			if s.commitKbd.cursor != hash {
+			if !s.commitsMode || s.commitKbd.cursor != hash {
 				return
 			}
 			s.reviewCommit(hash)
