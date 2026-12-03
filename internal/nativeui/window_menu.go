@@ -8,7 +8,9 @@ package nativeui
  */
 
 import (
+	"context"
 	"runtime"
+	"sync"
 
 	"github.com/egoist/mygo"
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -125,7 +127,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 		repo("Fetch", "", func(sh *Shell) { sh.fetchRepo() }),
 		repo("Fetch All", "", func(sh *Shell) { sh.fetchAll(false) }),
 		repo("Fetch All and Prune", "", func(sh *Shell) { sh.fetchAll(true) }),
-		do("Fetch All Open Repositories", "", w.fetchAllOpenRepositories),
+		repo("Fetch All Open Repositories", "", func(*Shell) { w.fetchAllOpenRepositories() }),
 		{Label: "Pull", Submenu: []*mygo.MenuItem{
 			repo("Fast-Forward Only", "", func(sh *Shell) { sh.pullRepo() }),
 			repo("Merge", "", func(sh *Shell) { sh.pullWith(gitworkbench.PullMerge, "Pull and Merge") }),
@@ -218,19 +220,51 @@ func (w *Window) MenuBar() *mygo.Menu {
 	})
 }
 
-// fetchAllOpenRepositories triggers a quiet fetch on every open repository that
-// has already been visited this session.
+// fetchAllOpenRepositories triggers a bounded-concurrency fetch on every open
+// repository that has already been visited this session.
 func (w *Window) fetchAllOpenRepositories() {
-	count := 0
+	type target struct {
+		sh   *Shell
+		root string
+	}
+	var targets []target
 	for _, ws := range w.repositories {
 		if ws.sh.git != nil && ws.sh.git.root != "" && !ws.sh.git.opBusy {
-			ws.sh.fetchRepo()
-			count++
+			targets = append(targets, target{sh: ws.sh, root: ws.sh.git.root})
 		}
 	}
-	if count > 0 {
-		w.notice("Fetching " + plural(count, "repository", "repositories") + "…")
+	if len(targets) == 0 {
+		w.notice("No idle repositories to fetch")
+		return
 	}
+	w.notice("Fetching " + plural(len(targets), "repository", "repositories") + "…")
+	go func() {
+		const maxConcurrentFetch = 3
+		sem := make(chan struct{}, maxConcurrentFetch)
+		var wg sync.WaitGroup
+		for _, t := range targets {
+			wg.Add(1)
+			sem <- struct{}{}
+			go func(sh *Shell, root string) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				ctx, cancel := context.WithTimeout(context.Background(), gitNetworkTimeout)
+				defer cancel()
+				remote := sh.git.runner.DefaultRemote(ctx, root)
+				if err := sh.git.runner.Fetch(ctx, root, remote); err == nil {
+					sh.applyOnUI(func() {
+						if sh.git != nil && sh.git.root == root {
+							sh.git.cache.Invalidate(root)
+							sh.checkFetchedAt(true)
+							sh.ensureGitSnapshot(true)
+							sh.loadBranches()
+						}
+					})
+				}
+			}(t.sh, t.root)
+		}
+		wg.Wait()
+	}()
 }
 
 // clearRecent empties the recent list.
