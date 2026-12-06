@@ -60,6 +60,9 @@ func TestFiltersPopoverNarrowsTheListThroughGit(t *testing.T) {
 	if s := sh.commitFilterSummary(); s != "f2.txt" {
 		t.Errorf("summary = %q", s)
 	}
+	if _, ok := tt.Find("Remove filter f2.txt"); !ok {
+		t.Errorf("the active path is not a chip in the head: %q", tt.Texts())
+	}
 	// the text search works inside the Git answer
 	sh.gitCommitFilter = "c3"
 	if got := filterSubjects(sh); got != "" {
@@ -144,4 +147,38 @@ func TestTheFilterFollowsTheHistoryWhenItMovesOn(t *testing.T) {
 	gitRun(t, root, "commit", "-q", "-m", "c1 again")
 	sh.loadBranches()
 	pump.until(t, "the refreshed filter", func() bool { settle(tt, pump, 1); return filterSubjects(sh) == "c1 again,c1" })
+}
+
+// Each active criterion is a chip; a click on it drops that criterion only.
+func TestFilterChipsDropOneCriterionAtATime(t *testing.T) {
+	root := historyRepo(t, "cfilter-chips", 4)
+	sh, pump, tt := historyShell(t, root)
+	pump.until(t, "the commits", func() bool { settle(tt, pump, 1); return len(sh.git.commits) == 4 })
+
+	f := &sh.gitMore.cfilter
+	f.path, f.currentOnly = "f2.txt", true
+	sh.applyCommitFilter()
+	pump.until(t, "Git's answer", func() bool { settle(tt, pump, 1); return !f.loading && sh.commitFilterOn() })
+	got := sh.commitFilterChips()
+	if len(got) != 2 || got[0] != (commitFilterChip{"path", "f2.txt"}) || got[1] != (commitFilterChip{"branch", "current branch"}) {
+		t.Fatalf("chips = %+v", got)
+	}
+	saveEvidence(t, "commit-filter-chips", tt)
+	if err := tt.Click("Remove filter current branch"); err != nil {
+		t.Fatal(err)
+	}
+	pump.until(t, "the branch limit is gone", func() bool {
+		settle(tt, pump, 1)
+		return !f.loading && len(sh.commitFilterChips()) == 1
+	})
+	if c := sh.commitFilterChips(); c[0].kind != "path" || f.applied.CurrentBranchOnly {
+		t.Errorf("dropping the branch chip left %+v (applied %+v)", c, f.applied)
+	}
+	if err := tt.Click("Remove filter f2.txt"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt, pump, 2)
+	if sh.commitFilterOn() {
+		t.Error("dropping the last chip must clear the filter")
+	}
 }

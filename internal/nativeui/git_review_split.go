@@ -74,12 +74,51 @@ func (s *Shell) gitLocalChangesReview(c *ui.Context) {
 		// (2026-11-16; it used to drop the column for a page of its own).
 		s.gitFileNavigationColumn(c, func() { s.sidebarFilesView(c) })
 		ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
+			s.gitDiffHead(c)
 			ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 				s.gdDiffSurface(c)
 			})
 			s.gitQuickCommitComposer(c)
 		})
 	})
+}
+
+// gitDiffHead is the slim head of the diff panel in Changes: what the diff is
+// of on the left, and the two switches that act on it — the file list and
+// Split | Unified — on the right (2026-12-06 S1: they used to sit in the title
+// band, which is for the repository, not for one panel).
+func (s *Shell) gitDiffHead(c *ui.Context) {
+	if !s.gitHeaderToolsShown() {
+		return
+	}
+	t := c.Theme()
+	snap := s.gitSnapshot()
+	ui.Row(c).FillWidth().Shrink(0).Height(Controls().RegularHeight+6).Padding(0, 12).Gap(Spacing().XS).AlignItems(ui.Center).
+		BorderWidth(0, 0, 1, 0).BorderColor(s.tokens(t.Dark).BorderSubtle).Children(func() {
+		viewed := 0
+		for _, f := range s.git.gdFiles {
+			if s.gdIsViewed(f) {
+				viewed++
+			}
+		}
+		ui.Text(c, diffHeadSummary(len(snap.Files), viewed)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
+			Grow(1).MinWidth(0)
+		s.gitFilePaneToggle(c)
+		s.gdLayoutControl(c)
+	})
+}
+
+// diffHeadSummary is the head's left text: how many files the diff spans and,
+// once some are marked Viewed, how far the review has got.
+func diffHeadSummary(files, viewed int) string {
+	if files == 0 {
+		return "No changes"
+	}
+	text := pluralFiles(files) + " changed"
+	if viewed > 0 {
+		text += " · " + itoa(min(viewed, files)) + " viewed"
+	}
+	return text
 }
 
 // gitFilePaneLimits is the navigator's width in a window this wide, and the
@@ -315,7 +354,7 @@ func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 			summary := plural(len(s.git.commits), "commit", "commits")
 			switch {
 			case s.commitFilterOn():
-				summary = plural(len(s.filteredCommits()), "commit", "commits") + " · " + s.commitFilterSummary()
+				summary = plural(len(s.filteredCommits()), "commit", "commits")
 				if s.gitMore.cfilter.loading {
 					summary = "Filtering…"
 				}
@@ -323,6 +362,13 @@ func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 				summary = itoa(len(s.filteredCommits())) + " of " + summary
 			}
 			ui.Text(c, summary).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+			if s.commitFilterOn() {
+				for _, chip := range s.commitFilterChips() {
+					if commitFilterChipView(c, chip).Clicked() {
+						s.dropCommitFilterPart(chip.kind)
+					}
+				}
+			}
 			if s.commitFilterOn() && sectionTextAction(c, "Clear Filters", "Show every commit again").Clicked() {
 				s.clearCommitFilter()
 			}

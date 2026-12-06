@@ -414,16 +414,11 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	syncCapsule(c, k, compact, segs)
 }
 
-// titleTools is the right of the title band for a repository: the Changes
-// view's file-list toggle and Split/Unified switch, Fetch/Pull/Push, and the
-// Actions menu (Git actions on Changes and Commits, path actions on Files).
+// titleTools is the right of the title band for a repository: Fetch/Pull/Push, the
+// terminal toggle and the Actions menu (Git actions on Changes and Commits, path actions on Files).
 func (s *Shell) titleTools(c *ui.Context) {
 	sp := Spacing()
 	ui.Row(c).Gap(sp.XS).AlignItems(ui.Center).Shrink(0).Children(func() {
-		if s.gitHeaderToolsShown() {
-			s.gitFilePaneToggle(c)
-			s.gdLayoutControl(c)
-		}
 		s.syncButtons(c)
 		s.terminalToggle(c)
 		switch s.currentView() {

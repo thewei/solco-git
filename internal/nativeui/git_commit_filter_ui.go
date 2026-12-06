@@ -11,7 +11,7 @@ import (
 
 /**
  * [INPUT]: gitworkbench.FilterCommits（Git 一侧的路径 / 日期 / 范围查询）、提交列表头（git_review_split.go）、文字搜索（git_list_head.go）
- * [OUTPUT]: 提交列表头里的 Filters 按钮与弹层（Path、Since、Until、Current branch only）、已应用的结果 commits、baseCommits（文字搜索作用的底表）、clear / reload；筛选中的列表只画圆点（行不再相邻），摘要写明 “N of …”，头部有一键清除
+ * [OUTPUT]: 提交列表头里的 Filters 按钮与弹层、每个生效条件一颗可点掉的 chip（commitFilterChips / dropCommitFilterPart）（Path、Since、Until、Current branch only）、已应用的结果 commits、baseCommits（文字搜索作用的底表）、clear / reload；筛选中的列表只画圆点（行不再相邻），摘要写明 “N of …”，头部有一键清除
  * [POS]: 2026-11-12 决定第 (14) 条的界面；文字搜索仍在已读入的窗口里筛，Filters 是 Git 的查询，两者叠加
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -175,4 +175,65 @@ func (s *Shell) commitFilterSummary() string {
 		parts = append(parts, "current branch")
 	}
 	return strings.Join(parts, " · ")
+}
+
+// commitFilterChip is one active criterion of the Git-side filter, as the list
+// head draws it: kind names which field a click on its × drops.
+type commitFilterChip struct {
+	kind string // "path", "dates" or "branch"
+	text string
+}
+
+// commitFilterChips lists what the applied filter keeps, one chip per field:
+// the path, the date range, the current-branch limit.
+func (s *Shell) commitFilterChips() []commitFilterChip {
+	a := s.gitMore.cfilter.applied
+	var chips []commitFilterChip
+	if a.Path != "" {
+		chips = append(chips, commitFilterChip{"path", a.Path})
+	}
+	switch {
+	case a.Since != "" && a.Until != "":
+		chips = append(chips, commitFilterChip{"dates", a.Since + " – " + a.Until})
+	case a.Since != "":
+		chips = append(chips, commitFilterChip{"dates", "since " + a.Since})
+	case a.Until != "":
+		chips = append(chips, commitFilterChip{"dates", "until " + a.Until})
+	}
+	if a.CurrentBranchOnly {
+		chips = append(chips, commitFilterChip{"branch", "current branch"})
+	}
+	return chips
+}
+
+// dropCommitFilterPart removes one criterion and asks Git again with what is
+// left; dropping the last one is a clear.
+func (s *Shell) dropCommitFilterPart(kind string) {
+	f := &s.gitMore.cfilter
+	a := f.applied
+	f.path, f.since, f.until, f.currentOnly = a.Path, a.Since, a.Until, a.CurrentBranchOnly
+	switch kind {
+	case "path":
+		f.path = ""
+	case "dates":
+		f.since, f.until = "", ""
+	case "branch":
+		f.currentOnly = false
+	}
+	s.applyCommitFilter()
+}
+
+// commitFilterChipView draws one chip: its words and a × that drops it.
+func commitFilterChipView(c *ui.Context, chip commitFilterChip) ui.Element {
+	t := c.Theme()
+	r := designRoles(t.Dark)
+	b := tipped(c, ui.ButtonBase(c.Key("cfchip:"+chip.kind)).Height(20).Padding(0, 4, 0, 8).Gap(3).Radius(Radius().Pill).
+		AlignItems(ui.Center).Shrink(1).MinWidth(0).MaxWidth(220).Background(r.AccentSoft).FocusRing(false).
+		Label("Remove filter "+chip.text), "Remove this filter")
+	b.Children(func() {
+		ui.Text(c, chip.text).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(r.AccentText).
+			SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).PassThrough()
+		ui.Icon(c, iconClose).Size(11, 11).TextColor(r.AccentText).Shrink(0).PassThrough()
+	})
+	return b
 }
