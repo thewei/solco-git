@@ -96,6 +96,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 	appMenu = append(appMenu,
 		mygo.Separator(),
 		do("Settings…", accelSettings, w.openSettings),
+		do("Install Command Line Tool…", "", w.installCLITool),
 		mygo.Separator(),
 		&mygo.MenuItem{Role: mygo.RoleHide},
 		&mygo.MenuItem{Role: mygo.RoleHideOthers},

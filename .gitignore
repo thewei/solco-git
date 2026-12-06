@@ -9,3 +9,6 @@ build/
 
 # Private maintainer documents, linked from the private Hub (never committed).
 /docs
+
+# The command line tool built by scripts/build-cli.sh for the bundle.
+/resources/darwin/solco-git

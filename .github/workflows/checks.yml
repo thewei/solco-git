@@ -28,6 +28,9 @@ jobs:
       - name: Test
         run: go test ./...
 
+      - name: Build the command line tool
+        run: scripts/build-cli.sh
+
       # No updater key here: an unsigned build is enough to prove the bundle.
       - name: Build app bundle
         run: go tool mygo build
@@ -40,3 +43,10 @@ jobs:
           # The one-way link from Solco needs the scheme declared.
           /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$APP/Contents/Info.plist" | grep -qx solcogit
           codesign --verify --deep --strict "$APP"
+          # The command line tool rides in Resources as a universal binary
+          # that runs and reports the version of mygo.config.ts.
+          CLI="$APP/Contents/Resources/solco-git"
+          test -x "$CLI"
+          for arch in arm64 x86_64; do lipo -archs "$CLI" | tr ' ' '\n' | grep -qx "$arch"; done
+          version="$(sed -n 's/.*version: "\([^"]*\)".*/\1/p' mygo.config.ts | head -1)"
+          test "$("$CLI" --version)" = "solco-git $version"

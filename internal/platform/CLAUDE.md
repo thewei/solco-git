@@ -7,5 +7,8 @@
 - `desktop_actions.go`：`OpenFile`、`QuickLook` 与超时常量。
 - `solco_link.go`：`SolcoTerminalURL`（只带一个绝对路径）、`SolcoLink`（`SOLCO_APP` 覆盖 → `/Applications` → `~/Applications`，必须是 `.app` 目录，答案缓存 5 s 因为界面每帧都在问；`Available` / `OpenTerminal`，只用 argv、链接交给选中的那个包；非 macOS 恒为「没有」）、`NewSolcoLinkAt`（测试用：固定包路径与执行函数，不会启动 Solco）。
 - `solco_link_test.go`：链接形状（首条字面量与 Solco 的 `TestParseTerminalURL` 各钉一次）、查找顺序 / 缓存 / 重新检查 / 非 macOS / 非 .app、打开用的包与链接、先拒绝后问系统。
+- `gitlink.go`：`SolcoGitOpenURL`（`solcogit://open?repo=&view=&file=` 的唯一构造者：绝对路径、无 NUL、≤8192 字节；命令行工具用它，字面量与 nativeui 的 `TestOpenURLParsing` 及 Solco 的构造者各钉一次）、`SolcoGitBundleID`（`open -b` 的目标）。
+- `cli_install.go`：命令行工具的安装：`FindBundledCLI`（只认 `Contents/Resources/solco-git`，开发运行直接说不是打包版）、`InstallCLI`（链到 `/usr/local/bin`，不可写回退 `~/.local/bin`，返回目录是否在 PATH 上；旧符号链接会被换掉，**真实文件绝不覆盖且不回退**）。
+- `gitlink_test.go`、`cli_install_test.go`：链接形状与拒绝、主目录/回退/旧链接/真实文件/缺失工具、非打包运行找不到。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 ../../CLAUDE.md

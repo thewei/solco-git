@@ -51,6 +51,10 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      # `mygo build` ships resources/darwin/ as Contents/Resources, where the
+      # app's Install Command Line Tool… looks for solco-git.
+      - name: Build the command line tool
+        run: scripts/build-cli.sh
       - name: Build and upload release updates
         env:
           GH_TOKEN: ${{ github.token }}

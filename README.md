@@ -65,6 +65,18 @@ solcogit://open?repo=/absolute/path&view=changes|commits|files&file=path/inside/
 open -a "Solco Git" /path/to/a/folder
 ```
 
+### Command line
+
+The app menu's **Install Command Line Tool…** links the bundled `solco-git` into `/usr/local/bin` (or `~/.local/bin` when that is not writable; the message says whether the folder is on your `PATH`). It never replaces a real file that is already named `solco-git`. Then, from a terminal:
+
+```
+solco-git                       # the current folder's repository
+solco-git ~/src/app --view commits
+solco-git . --file src/main.go  # reveal a file in Files (path relative to the repository root)
+```
+
+The tool only builds the link above and hands it to the installed app with `open -b com.whstudio.solcogit`, so a running Solco Git brings that repository forward and a closed one starts. Exit status: 0 opened, 1 the folder is missing or the app could not be asked, 2 a wrong command line. The tool never prints the link (a missing folder is named in the error, in your own terminal). `scripts/build-cli.sh` builds it for the bundle (`resources/darwin/solco-git`, git-ignored).
+
 `repo` must be an absolute path (a file stands for the folder it is in; the repository root is resolved); `view` and `file` are optional (a `file` without a `view` opens Files; with `view=changes` the file is selected in the Changes list, and a path that is not changed selects nothing). A link longer than 8192 bytes, with a NUL, or without a repository is refused. A link that arrives before the window exists waits for it. The parameters are never logged.
 
 ## Keyboard
