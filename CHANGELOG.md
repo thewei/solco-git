@@ -5,6 +5,16 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.5.0 — 2026-12-06
+
+### Improved
+
+- Updated to MyGo 0.11.1: a list without the keyboard focus now shows its chosen row in gray, and the in-app updater refuses redirects to plain HTTP
+
+### Internal
+
+- Release builds and the in-app updater keep their signed manifest and delta formats, so installed 0.2.x to 0.4.x copies update as usual
+
 ## v0.4.0 — 2026-12-06
 
 ### New
