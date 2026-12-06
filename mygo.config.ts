@@ -5,7 +5,7 @@
 export default {
   name: "Solco Git",
   identifier: "com.whstudio.solcogit",
-  version: "0.2.0",
+  version: "0.3.0",
   urlSchemes: ["solcogit"],
   out: "build",
   icon: "resources/icon.png",
