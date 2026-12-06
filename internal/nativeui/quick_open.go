@@ -377,13 +377,7 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	if qo.total > n {
 		status = "Showing " + itoa(n) + " of " + itoa(qo.total)
 	}
-	ui.Row(c).FillWidth().Padding(4, 10, 0).Gap(12).Children(func() {
-		ui.Text(c, "↵ open").FontSize(Typography().Caption).TextColor(t.TextMuted)
-		ui.Text(c, "⌘↵ locate in Files").FontSize(Typography().Caption).TextColor(t.TextMuted)
-		ui.Text(c, "⌥↵ Finder").FontSize(Typography().Caption).TextColor(t.TextMuted)
-		ui.Text(c, "↑↓ move").FontSize(Typography().Caption).TextColor(t.TextMuted)
-		ui.Text(c, "esc close").FontSize(Typography().Caption).TextColor(t.TextMuted)
-		ui.Spacer(c)
+	sheetFooter(c, true, []string{"↵ open", "⌘↵ locate in Files", "⌥↵ Finder", "↑↓ move", "esc close"}, func() {
 		ui.Text(c, status).FontSize(Typography().Caption).TextColor(t.TextMuted)
 	})
 }

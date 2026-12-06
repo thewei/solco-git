@@ -345,16 +345,63 @@ func splitHandle(c *ui.Context, tokens DesignTokens, axis splitAxis, label strin
 		strip = ui.Column(c).Width(splitHitWidth).FillHeight().Cursor(ui.CursorResizeEW)
 	}
 	line := splitLineColor(c, tokens, strip)
+	// The grip is a short pill in the middle of the hairline: at rest in the
+	// strong line tone so the seam reads as something to take hold of, and in
+	// the muted text tone under the pointer like the line itself.
+	grip := designRoles(c.Theme().Dark).LineStrong
+	if strip.Hovered() || strip.Pressed() {
+		grip = line
+	}
 	strip.Shrink(0).Center().Label(label).Children(func() {
 		if axis == splitHorizontal {
-			ui.Box(c).FillWidth().Height(1).Background(line)
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Grow(1).Height(1).Background(line)
+				ui.Box(c).Width(splitGripLength).Height(splitGripThickness).Radius(Radius().Pill).Background(grip)
+				ui.Box(c).Grow(1).Height(1).Background(line)
+			})
 		} else {
-			ui.Box(c).Width(1).FillHeight().Background(line)
+			ui.Column(c).FillHeight().AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Grow(1).Width(1).Background(line)
+				ui.Box(c).Height(splitGripLength).Width(splitGripThickness).Radius(Radius().Pill).Background(grip)
+				ui.Box(c).Grow(1).Width(1).Background(line)
+			})
 		}
 	})
 	dx, dy, held := strip.Dragged()
 	return splitDrag{DX: dx, DY: dy, Held: held, Reset: strip.DoubleClicked()}
 }
+
+// sheetFooter is the one foot every sheet ends with: quiet caption hints on the
+// left (key hints, or a one-line summary of what the action will do), the
+// actions on the right. Push, Quick Open and Quick Launch had each built their
+// own row with its own padding and gap (2026-12-06 S5). inset is the row's own
+// padding: zero inside a dialog that already pads, the list's 10 inside a
+// panel.
+func sheetFooter(c *ui.Context, inset bool, hints []string, actions func()) {
+	t := c.Theme()
+	row := ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center)
+	if inset {
+		row.Padding(4, 10, 0)
+	}
+	row.Children(func() {
+		for i, h := range hints {
+			text := ui.Text(c, h).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+			if i == len(hints)-1 {
+				text.MinWidth(0)
+			}
+		}
+		ui.Spacer(c)
+		if actions != nil {
+			actions()
+		}
+	})
+}
+
+// splitGripLength and splitGripThickness size the grip pill on a split handle.
+const (
+	splitGripLength    float32 = 28
+	splitGripThickness float32 = 4
+)
 
 // splitDrag is what a split handle reports for one frame.
 type splitDrag struct {

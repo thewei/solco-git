@@ -251,10 +251,7 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 			}
 		})
 	})
-	ui.Row(c).FillWidth().Padding(4, 10, 0).Gap(12).Children(func() {
-		ui.Text(c, "↵ switch or open").FontSize(Typography().Caption).TextColor(t.TextMuted)
-		ui.Text(c, "esc close").FontSize(Typography().Caption).TextColor(t.TextMuted)
-		ui.Spacer(c)
+	sheetFooter(c, true, []string{"↵ switch or open", "esc close"}, func() {
 		if compactButton(c, "Open Repository…").Clicked() {
 			q.open = false
 			w.pickRepositoryFolder()

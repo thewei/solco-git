@@ -130,8 +130,6 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 	if !d.open {
 		return
 	}
-	t := c.Theme()
-	typ := Typography()
 	ui.Modal(c, &d.open, func() {
 		title := "Push"
 		if d.remote != "" {
@@ -161,9 +159,8 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 			ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 				ui.Checkbox(c.Key("push-upstream"), &d.setUpstream, "Set upstream for branches that have none")
 			})
-			ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, plural(nb, "branch", "branches")+" · "+plural(nt, "tag", "tags")+" · no force push").
-					FontSize(typ.Caption).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
+			summary := plural(nb, "branch", "branches") + " · " + plural(nt, "tag", "tags") + " · no force push"
+			sheetFooter(c, false, []string{summary}, func() {
 				if regularButton(c, "Cancel").Clicked() {
 					d.open = false
 				}
