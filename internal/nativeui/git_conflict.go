@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: shell.go（git 状态、applyOnUI）、git_operations.go（runGitOp）、gitworkbench.Runner.ReadConflict / ResolveWith / ResolveConflict、MyGo editor（Result 栏）
- * [OUTPUT]: openConflictEditor（Resolve Conflicts… 的整页弹层）、conflictSheet：每个冲突块一张卡（Current | Incoming 两栏，Base 按需展开，Current / Incoming / Both / Base 四个选择）、下方可手改的 Result、Apply & Stage；不能逐行合并的文件（一方删除、二进制、过大、链接/子模块）只给原因与整文件选择
+ * [OUTPUT]: openConflictEditor（Resolve Conflicts… 的工作面）、conflictWorkspace（占满内容栏、取代评审面，不再是弹层；2026-12-06 用户定）：每个冲突块一张卡（Current | Incoming 两栏，Base 按需展开，Current / Incoming / Both / Base 四个选择）、下方可手改的 Result、Apply & Stage；不能逐行合并的文件（一方删除、二进制、过大、链接/子模块）只给原因与整文件选择
  * [POS]: 2026-11-12 决定第 (3) 条「冲突三栏编辑」的界面一侧，形态是 VS Code 式（上两栏 + 下 Result，Base 收起）：块级对齐的卡片取代两个整文件编辑器，上下文只留块前后两行；选择块会重写 Result，Result 一旦被手改，块按钮停用并出现 Reset Result，手改不会被悄悄覆盖；Apply 前内核再校验仍在冲突中且结果不含标记，并留恢复点（Recovery 可重开冲突）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -161,87 +161,85 @@ func (cs *conflictSheetState) resetResult() {
 	cs.result.Buffer.Set(cs.derived)
 }
 
-func (s *Shell) conflictSheet(c *ui.Context) {
+// conflictWorkspace is the Resolve Conflicts surface: it takes the whole content
+// column in place of the review surface (2026-12-06 decision: a work surface,
+// not a dialog), so the file list's context is one click away and the three
+// versions get the room they need. The column keeps the dialog's contract —
+// Cancel, then a discard question if the Result was edited by hand.
+func (s *Shell) conflictWorkspace(c *ui.Context) {
 	cs := &s.gitMore.conflict
 	if !cs.open {
 		return
 	}
 	t := c.Theme()
-	modalOpen := true
-	ui.Modal(c, &modalOpen, func() {
-		windowW, windowH := c.Size()
-		w := clampF(windowW-80, 520, 1120)
-		h := clampF(windowH-80, 320, 720)
-		if windowW <= 0 {
-			w = 1040
-		}
-		if windowH <= 0 {
-			h = 700
-		}
-		ui.Column(c).Width(w).MaxWidth(1240).Height(h).MinHeight(320).MinWidth(0).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Resolve Conflicts — "+cs.path)
-			switch {
-			case cs.loading:
-				busyNote(c, "Reading the three versions…")
-			case cs.err != "" && !cs.sides.Editable:
-				ui.Text(c, cs.err).FontSize(Typography().Body).TextColor(t.Warning)
-			case !cs.sides.Editable:
-				s.conflictWholeFile(c)
-			default:
-				if cs.err != "" {
-					ui.Text(c, cs.err).FontSize(Typography().BodySmall).TextColor(t.Danger)
-				}
-				s.conflictEditor(c)
+	sp := Spacing()
+	col := ui.Column(c.Key("conflict-workspace")).Grow(1).MinWidth(0).MinHeight(0).Padding(sp.L, sp.XL).Gap(sp.M)
+	col.Children(func() {
+		ui.Row(c).FillWidth().Gap(sp.M).AlignItems(ui.Center).Children(func() {
+			modalTitle(c, "Resolve Conflicts")
+			ui.Text(c, cs.path).FontSize(Typography().Body).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+		})
+		switch {
+		case cs.loading:
+			busyNote(c, "Reading the three versions…")
+		case cs.err != "" && !cs.sides.Editable:
+			ui.Text(c, cs.err).FontSize(Typography().Body).TextColor(t.Warning)
+		case !cs.sides.Editable:
+			s.conflictWholeFile(c)
+		default:
+			if cs.err != "" {
+				ui.Text(c, cs.err).FontSize(Typography().BodySmall).TextColor(t.Danger)
 			}
-			if cs.discardAsk {
-				ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "Discard manual edits to the conflict result?").FontSize(Typography().BodySmall).FontWeight(WeightMedium).Grow(1).MinWidth(0)
-					if compactButton(c, "Keep Editing").Clicked() {
-						cs.discardAsk = false
-					}
-					if compactButton(c, "Discard Edits").Clicked() {
-						cs.discardAsk = false
-						cs.open = false
-					}
-				})
-				return
-			}
-			ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).AlignItems(ui.Center).Children(func() {
-				if cs.sides.Editable && !cs.loading {
-					s.conflictStatus(c)
-					ui.Spacer(c)
+			s.conflictEditor(c)
+		}
+		if cs.discardAsk {
+			ui.Row(c).FillWidth().Gap(sp.M).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, "Discard manual edits to the conflict result?").FontSize(Typography().BodySmall).FontWeight(WeightMedium).Grow(1).MinWidth(0)
+				if compactButton(c, "Keep Editing").Clicked() {
+					cs.discardAsk = false
 				}
-				if regularButton(c, "Cancel").Disabled(cs.applying).Clicked() {
-					if cs.edited() {
-						cs.discardAsk = true
-					} else {
-						cs.open = false
-					}
-				}
-				if cs.sides.Editable && !cs.loading {
-					content := cs.result.Buffer.String()
-					blocked := gitworkbench.HasConflictMarkers(content)
-					apply := regularPrimaryButton(c, "Apply & Stage").Disabled(blocked || cs.applying || s.git.opBusy)
-					if blocked {
-						tipped(c, apply, "Decide every conflict first, or edit the markers out of the Result.")
-					}
-					if apply.Clicked() && !blocked {
-						s.applyConflictResult(content)
-					}
+				if compactButton(c, "Discard Edits").Clicked() {
+					cs.discardAsk = false
+					cs.open = false
 				}
 			})
-		})
-	})
-	if !modalOpen && cs.open {
-		if cs.applying {
 			return
 		}
-		if cs.edited() {
-			cs.discardAsk = true
-		} else {
-			cs.open = false
-		}
+		ui.Row(c).FillWidth().Gap(sp.M).Justify(ui.End).AlignItems(ui.Center).Children(func() {
+			if cs.sides.Editable && !cs.loading {
+				s.conflictStatus(c)
+				ui.Spacer(c)
+			}
+			if regularButton(c, "Cancel").Disabled(cs.applying).Clicked() {
+				s.leaveConflictWorkspace()
+			}
+			if cs.sides.Editable && !cs.loading {
+				content := cs.result.Buffer.String()
+				blocked := gitworkbench.HasConflictMarkers(content)
+				apply := regularPrimaryButton(c, "Apply & Stage").Disabled(blocked || cs.applying || s.git.opBusy)
+				if blocked {
+					tipped(c, apply, "Decide every conflict first, or edit the markers out of the Result.")
+				}
+				if apply.Clicked() && !blocked {
+					s.applyConflictResult(content)
+				}
+			}
+		})
+	})
+	if col.FocusWithin() && col.Shortcut(0, ui.KeyEscape) && !cs.applying {
+		s.leaveConflictWorkspace()
 	}
+}
+
+// leaveConflictWorkspace closes the surface, asking first when the Result was
+// edited by hand.
+func (s *Shell) leaveConflictWorkspace() {
+	cs := &s.gitMore.conflict
+	if cs.edited() {
+		cs.discardAsk = true
+		return
+	}
+	cs.open = false
 }
 
 func (s *Shell) conflictStatus(c *ui.Context) {

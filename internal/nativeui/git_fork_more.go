@@ -833,7 +833,6 @@ func (s *Shell) gitMoreDialogs(c *ui.Context) {
 	s.historySheet(c)
 	s.patchDestSheet(c)
 	s.courierSheet(c)
-	s.conflictSheet(c)
 	s.submoduleDialog(c)
 	s.stashDialog(c)
 	s.multiPushDialog(c)

@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: 依赖 theme/gorex_style 的 token 与按钮面、icons.go 的图标、git_service 的分支快照
- * [OUTPUT]: 对外提供标题带与侧栏共用的小部件：switcherChip（带下拉箭头的标题）、switcherSearch（弹层顶部搜索框）、crumbItemRow（弹层里的一行）、toggleMenu（点击翻转弹层开关）、matchingLocalBranches（当前分支优先的过滤）、headerActions（⋯ Actions 菜单触发钮）、bandAction（标题带上带文字的 Fetch/Pull/Push 按钮）
+ * [OUTPUT]: 对外提供标题带与侧栏共用的小部件：switcherChip（带下拉箭头的标题）、switcherSearch（弹层顶部搜索框）、crumbItemRow（弹层里的一行）、toggleMenu（点击翻转弹层开关）、matchingLocalBranches（当前分支优先的过滤）、headerActions（⋯ Actions 菜单触发钮）（Fetch/Pull/Push 现在是 sync_capsule.go 的一个胶囊，原 bandAction 已移除）
  * [POS]: 从 Solco 的 sidebar_switchers/breadcrumb_switcher/branch_menu/header_overflow 摘来的通用部分（去掉 Herdr 项目/Pane 依赖）；视觉与 Solco 同一份，改动时与 ../solco 的同名函数对照（scripts/kit-parity.sh 列出差异）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -111,56 +111,4 @@ func headerActions(c *ui.Context, build func(m *ui.Menu)) {
 		trigger = gorexIconButton(c, k, iconActions, "Actions", "Actions", false, gorexIconBtn, gorexIconGlyph)
 	})
 	trigger.Menu(build)
-}
-
-// bandActionCompact is bandAction on a narrow window: glyph + optional count,
-// with the full label in the tooltip and accessible name (aligned with Solco.app).
-func bandActionCompact(c *ui.Context, k *gorexColors, glyph *ui.SVG, label, tip string, count int, on bool) ui.Element {
-	t := c.Theme()
-	padX := float32(7)
-	if count == 0 {
-		padX = 6
-	}
-	b := tipped(c, ui.ButtonBase(c.Key("band:"+label)).Height(Controls().RegularHeight).Padding(0, padX).Gap(4).
-		Radius(Radius().Row).AlignItems(ui.Center).Shrink(0).Label(label), tip)
-	gorexToggleFace(b, k, false)
-	b.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
-	pressFeedback(b)
-	ink := t.TextMuted
-	if on || b.Hovered() {
-		ink = t.Text
-	}
-	b.Children(func() {
-		ui.Icon(c, glyph).Size(Controls().IconRegular, Controls().IconRegular).TextColor(ink).Shrink(0).PassThrough()
-		if count > 0 {
-			ui.Text(c, itoa(count)).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
-				TextColor(t.Accent).SingleLine().PassThrough()
-		}
-	})
-	return b
-}
-
-// bandAction is a labeled button of the title band (Fetch, Pull, Push): glyph,
-// word, and an optional count in the accent. tip is the tooltip; on lights
-// the label (a push with commits waiting).
-func bandAction(c *ui.Context, k *gorexColors, glyph *ui.SVG, label, tip string, count int, on bool) ui.Element {
-	t := c.Theme()
-	b := tipped(c, ui.ButtonBase(c.Key("band:"+label)).Height(Controls().RegularHeight).Padding(0, 10).Gap(6).
-		Radius(Radius().Row).AlignItems(ui.Center).Shrink(0).Label(label), tip)
-	gorexToggleFace(b, k, false)
-	b.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
-	pressFeedback(b)
-	ink := t.TextMuted
-	if on || b.Hovered() {
-		ink = t.Text
-	}
-	b.Children(func() {
-		ui.Icon(c, glyph).Size(Controls().IconRegular, Controls().IconRegular).TextColor(ink).Shrink(0).PassThrough()
-		ui.Text(c, label).FontSize(Typography().Body).FontWeight(WeightMedium).TextColor(ink).SingleLine().PassThrough()
-		if count > 0 {
-			ui.Text(c, itoa(count)).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
-				TextColor(t.Accent).SingleLine().PassThrough()
-		}
-	})
-	return b
 }

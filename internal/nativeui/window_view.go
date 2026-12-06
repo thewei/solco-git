@@ -304,7 +304,7 @@ func (w *Window) sidebarSearchRefresh(c *ui.Context, k *gorexColors) {
 }
 
 // titleBand is the content column's top band: the repository pull-down and the
-// branch chip on the left, the tools on the right. Its height is the window
+// branch chip on the left, the ⌘P search in the middle, the tools on the right. Its height is the window
 // controls' own, so every control sits on the traffic lights' line.
 func (w *Window) titleBand(c *ui.Context, sh *Shell) {
 	t := c.Theme()
@@ -325,7 +325,8 @@ func (w *Window) titleBand(c *ui.Context, sh *Shell) {
 		if sh.git != nil && sh.git.root != "" {
 			sh.branchChip(c)
 		}
-		ui.Box(c).Grow(1).MinWidth(0).PassThrough()
+		// The centre of the band is the one search: it opens Quick Open (⌘P).
+		ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() { w.titleSearch(c, k) })
 		ui.Row(c).Shrink(0).AlignItems(ui.Center).Children(func() { sh.titleTools(c) })
 	})
 }

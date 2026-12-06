@@ -362,8 +362,9 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 	})
 }
 
-// syncButtons are the band's Fetch, Pull and Push — labeled, on every view.
-// Push carries the number of commits waiting; a Git operation in flight shows
+// syncButtons are the band's Fetch, Pull and Push — one capsule (sync_capsule.go),
+// labeled, on every view. Pull carries ↓ the commits behind and Push ↑ the commits
+// waiting; a Git operation in flight shows
 // as a spinner in their place; a branch that diverged from its upstream gets
 // a Push that says why it cannot push.
 func (s *Shell) syncButtons(c *ui.Context) {
@@ -397,31 +398,20 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	detached := s.currentBranchName() == ""
 	windowW, _ := c.Size()
 	compact := windowW > 0 && windowW < titleBandCompactBelow
-	makeBtn := bandAction
-	if compact {
-		makeBtn = bandActionCompact
-	}
-	act := func(b ui.Element, run func(), off bool) {
-		if off {
-			b.Disabled(true)
-		}
-		if b.Clicked() && !off {
-			run()
-		}
-	}
-	act(makeBtn(c, k, iconFetch, "Fetch", s.fetchTip(), 0, false), s.fetchRepo, paused)
-	if detached || unborn {
-		return
-	}
-	act(makeBtn(c, k, iconPull, "Pull", "Pull (fast-forward only)", s.git.upstream.Behind, false), s.pullRepo, paused)
 	up := s.git.upstream
-	switch {
-	case up.Diverged():
-		act(makeBtn(c, k, iconPush, "Push", "Can't push: "+up.Remote+"/"+up.Branch+
-			" has commits you don't — merge or rebase first", up.Ahead, false), s.pushRepo, true)
-	default:
-		act(makeBtn(c, k, iconPush, "Push", "Push", up.Ahead, up.Ahead > 0), s.pushRepo, paused)
+	segs := []syncSegment{{glyph: iconFetch, label: "Fetch", tip: s.fetchTip(), off: paused, run: s.fetchRepo}}
+	if !detached && !unborn {
+		segs = append(segs, syncSegment{glyph: iconPull, label: "Pull", tip: "Pull (fast-forward only)", arrow: "↓",
+			count: up.Behind, off: paused, run: s.pullRepo})
+		if up.Diverged() {
+			segs = append(segs, syncSegment{glyph: iconPush, label: "Push", arrow: "↑", count: up.Ahead, off: true, run: s.pushRepo,
+				tip: "Can't push: " + up.Remote + "/" + up.Branch + " has commits you don't — merge or rebase first"})
+		} else {
+			segs = append(segs, syncSegment{glyph: iconPush, label: "Push", tip: "Push", arrow: "↑", count: up.Ahead,
+				on: up.Ahead > 0, off: paused, run: s.pushRepo})
+		}
 	}
+	syncCapsule(c, k, compact, segs)
 }
 
 // titleTools is the right of the title band for a repository: the Changes
@@ -490,7 +480,10 @@ func (s *Shell) stage(c *ui.Context) {
 				}
 			})
 		}
-		if s.currentView() == viewFiles {
+		if s.gitMore.conflict.open {
+			// Resolve Conflicts is a work surface: it takes the stage.
+			paneCardHost(c, "Conflict workspace", func() { s.conflictWorkspace(c) })
+		} else if s.currentView() == viewFiles {
 			paneCardHost(c, "Files workspace", func() { s.filesPage(c) })
 		} else {
 			paneCardHost(c, "Git workspace", func() { s.gitSplitReviewSurface(c) })
