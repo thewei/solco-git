@@ -25,8 +25,32 @@ func (w *Window) windowDialogs(c *ui.Context) {
 	w.quickLaunchView(c)
 }
 
-// settingsSheet is the preferences panel (⌘,): what the app itself offers,
-// grouped as macOS' own Settings does.
+// settingsPage names the pages of the Settings sheet's left navigation.
+type settingsPage int
+
+const (
+	settingsPageRepositories settingsPage = iota
+	settingsPageAppearance
+	settingsPageEditor
+	settingsPageTerminal
+	settingsPageGit
+)
+
+// settingsPages is the navigation, in order: a label per page.
+var settingsPages = []struct {
+	page  settingsPage
+	label string
+}{
+	{settingsPageRepositories, "Repositories"},
+	{settingsPageAppearance, "Appearance"},
+	{settingsPageEditor, "Editor"},
+	{settingsPageTerminal, "Terminal"},
+	{settingsPageGit, "Window & Git"},
+}
+
+// settingsSheet is the preferences panel (⌘,): what the app itself offers.
+// A left navigation picks one page of groups (2026-12-06 S5), so no setting is
+// "below the first screen"; the body keeps one height whatever the page.
 func (w *Window) settingsSheet(c *ui.Context) {
 	if !w.settingsOpen {
 		return
@@ -34,81 +58,92 @@ func (w *Window) settingsSheet(c *ui.Context) {
 	cfg := w.settings
 	ui.Modal(c, &w.settingsOpen, func() {
 		windowW, windowH := c.Size()
-		wCol := float32(520)
+		wCol := float32(700)
 		if windowW > 0 {
-			wCol = min(wCol, max(windowW-64, 340))
+			wCol = min(wCol, max(windowW-64, 400))
 		}
-		maxH := float32(600)
+		maxH := float32(520)
 		if windowH > 0 {
-			maxH = clampF(windowH-160, 260, 720)
+			maxH = clampF(windowH-180, 260, 720)
 		}
-		ui.Column(c).Width(wCol).MaxWidth(560).Gap(Spacing().L).Children(func() {
+		ui.Column(c).Width(wCol).MaxWidth(740).Gap(Spacing().L).Children(func() {
 			modalTitle(c, "Settings")
-			// The list is as tall as the window allows, and a hairline under it
-			// says a row cut by the edge goes on rather than looking clipped by
-			// mistake (2026-11-16).
-			ui.Scroll(c).FillWidth().MaxHeight(maxH).
-				BorderWidth(0, 0, 1, 0).BorderColor(designTokens(c.Theme().Dark).BorderSubtle).Children(func() {
-				ui.Column(c).FillWidth().Gap(Spacing().L).Children(func() {
-					w.repositoriesGroup(c)
-					settingsGroup(c, "Appearance",
-						row("Theme", "", func() {
-							chosen := appearanceIndex(cfg.General.Appearance)
-							if segmentedControl(c, &chosen, appearanceOptions...).Label("Theme").Changed() {
-								w.change(func(v *settings.Settings) { v.General.Appearance = appearanceFromIndex(chosen) })
-							}
-						}),
-						row("Sidebar density", "", func() {
-							idx := densityIndex(cfg.General.Density)
-							if segmentedControl(c, &idx, "Compact", "Default", "Comfortable").Label("Sidebar density").Changed() {
-								w.change(func(v *settings.Settings) { v.General.Density = densityFromIndex(idx) })
-							}
-						}),
-						row("Increase contrast", "", func() {
-							if on, changed := settingSwitch(c, "Increase contrast", cfg.General.HighContrast); changed {
-								w.change(func(v *settings.Settings) { v.General.HighContrast = on })
-							}
-						}),
-						row("Window opacity", "", func() {
-							pct := math.Round(cfg.General.EffectiveOpacity() * 100)
-							ui.Row(c).AlignItems(ui.Center).Gap(Spacing().M).Children(func() {
-								if ui.Slider(c, &pct, 50, 100).Step(1).Width(160).Label("Window opacity").Changed() {
-									w.change(func(v *settings.Settings) { v.General.Opacity = pct / 100 })
-								}
-								ui.Text(c, fmt.Sprintf("%d%%", int(pct))).Width(36).FontSize(Typography().Body).TextColor(c.Theme().TextMuted)
-							})
-						}),
-					)
-					w.editorGroup(c, cfg)
-					w.languageServersGroup(c)
-					w.terminalGroup(c, cfg)
-					settingsGroup(c, "Window",
-						row("Restore window and repositories", "Reopens your repositories, on the one you left, at the same place on screen.", func() {
-							if on, changed := settingSwitch(c, "Restore window and repositories", cfg.General.RestoreWindow); changed {
-								w.change(func(v *settings.Settings) { v.General.RestoreWindow = on })
-							}
-						}),
-					)
-					settingsGroup(c, "Git",
-						row("Fetch when you return", "When you come back to the window and the last fetch is more than ten minutes old, fetches the remote once, quietly. It never merges or pushes.", func() {
-							if on, changed := settingSwitch(c, "Fetch when you return", !cfg.Workbench.NoFetchOnFocus); changed {
-								w.change(func(v *settings.Settings) { v.Workbench.NoFetchOnFocus = !on })
-							}
-						}),
-						row("Auto-fetch", "Fetches the remote of each repository you have opened this session, quietly, in the background. It never merges or pushes.", func() {
-							label := autoFetchLabel(cfg.Workbench.AutoFetchMinutes)
-							if selectField(c, &label, autoFetchLabels()).Label("Auto-fetch").Changed() {
-								w.change(func(v *settings.Settings) { v.Workbench.AutoFetchMinutes = autoFetchMinutes(label) })
-								for _, ws := range w.repositories {
-									// Only a repository that was read keeps a timer; the
-									// ones never shown stay quiet until their first visit.
-									if ws.sh.git != nil && ws.sh.git.root != "" {
-										ws.sh.rearmAutoFetch()
+			ui.Row(c).FillWidth().Height(maxH).Gap(Spacing().L).AlignItems(ui.Stretch).Children(func() {
+				w.settingsNav(c)
+				ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
+					ui.Column(c).FillWidth().Gap(Spacing().L).Children(func() {
+						switch w.settingsPage {
+						case settingsPageAppearance:
+							settingsGroup(c, "Appearance",
+								row("Theme", "", func() {
+									chosen := appearanceIndex(cfg.General.Appearance)
+									if segmentedControl(c, &chosen, appearanceOptions...).Label("Theme").Changed() {
+										w.change(func(v *settings.Settings) { v.General.Appearance = appearanceFromIndex(chosen) })
 									}
-								}
-							}
-						}),
-					)
+								}),
+								row("Sidebar density", "", func() {
+									idx := densityIndex(cfg.General.Density)
+									if segmentedControl(c, &idx, "Compact", "Default", "Comfortable").Label("Sidebar density").Changed() {
+										w.change(func(v *settings.Settings) { v.General.Density = densityFromIndex(idx) })
+									}
+								}),
+								row("Increase contrast", "", func() {
+									if on, changed := settingSwitch(c, "Increase contrast", cfg.General.HighContrast); changed {
+										w.change(func(v *settings.Settings) { v.General.HighContrast = on })
+									}
+								}),
+								row("Window opacity", "", func() {
+									pct := math.Round(cfg.General.EffectiveOpacity() * 100)
+									ui.Row(c).AlignItems(ui.Center).Gap(Spacing().M).Children(func() {
+										if ui.Slider(c, &pct, 50, 100).Step(1).Width(160).Label("Window opacity").Changed() {
+											w.change(func(v *settings.Settings) { v.General.Opacity = pct / 100 })
+										}
+										ui.Text(c, fmt.Sprintf("%d%%", int(pct))).Width(36).FontSize(Typography().Body).TextColor(c.Theme().TextMuted)
+									})
+								}),
+							)
+
+						case settingsPageEditor:
+							w.editorGroup(c, cfg)
+							w.languageServersGroup(c)
+
+						case settingsPageTerminal:
+							w.terminalGroup(c, cfg)
+
+						case settingsPageGit:
+							settingsGroup(c, "Window",
+								row("Restore window and repositories", "Reopens your repositories, on the one you left, at the same place on screen.", func() {
+									if on, changed := settingSwitch(c, "Restore window and repositories", cfg.General.RestoreWindow); changed {
+										w.change(func(v *settings.Settings) { v.General.RestoreWindow = on })
+									}
+								}),
+							)
+							settingsGroup(c, "Git",
+								row("Fetch when you return", "When you come back to the window and the last fetch is more than ten minutes old, fetches the remote once, quietly. It never merges or pushes.", func() {
+									if on, changed := settingSwitch(c, "Fetch when you return", !cfg.Workbench.NoFetchOnFocus); changed {
+										w.change(func(v *settings.Settings) { v.Workbench.NoFetchOnFocus = !on })
+									}
+								}),
+								row("Auto-fetch", "Fetches the remote of each repository you have opened this session, quietly, in the background. It never merges or pushes.", func() {
+									label := autoFetchLabel(cfg.Workbench.AutoFetchMinutes)
+									if selectField(c, &label, autoFetchLabels()).Label("Auto-fetch").Changed() {
+										w.change(func(v *settings.Settings) { v.Workbench.AutoFetchMinutes = autoFetchMinutes(label) })
+										for _, ws := range w.repositories {
+											// Only a repository that was read keeps a timer; the
+											// ones never shown stay quiet until their first visit.
+											if ws.sh.git != nil && ws.sh.git.root != "" {
+												ws.sh.rearmAutoFetch()
+											}
+										}
+									}
+								}),
+							)
+
+						default:
+							w.repositoriesGroup(c)
+
+						}
+					})
 				})
 			})
 			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
@@ -117,6 +152,33 @@ func (w *Window) settingsSheet(c *ui.Context) {
 				}
 			})
 		})
+	})
+}
+
+// settingsNav is the sheet's left column: one row per page, the open one tinted
+// the way the sidebar tints its selected row.
+func (w *Window) settingsNav(c *ui.Context) {
+	t := c.Theme()
+	tokens := designTokens(t.Dark)
+	ui.Column(c).Width(150).Shrink(0).Gap(2).Children(func() {
+		for _, p := range settingsPages {
+			selected := w.settingsPage == p.page
+			row := ui.ButtonBase(c.Key("settings-nav:"+p.label)).FillWidth().Height(Controls().RegularHeight).Padding(0, 10).
+				Radius(Radius().Row).Justify(ui.Start).AlignItems(ui.Center).Label(p.label)
+			if tint, ok := rowTint(tokens, selected, row.Hovered()); ok {
+				row.Background(tint)
+			}
+			row.Children(func() {
+				weight := WeightMedium
+				if selected {
+					weight = WeightSemibold
+				}
+				ui.Text(c, p.label).FontSize(Typography().Body).FontWeight(weight).SingleLine().PassThrough()
+			})
+			if row.Clicked() {
+				w.settingsPage = p.page
+			}
+		}
 	})
 }
 

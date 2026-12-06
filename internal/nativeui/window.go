@@ -79,6 +79,9 @@ type Window struct {
 	nav navHistory
 
 	settingsOpen bool
+	// settingsPage is the page of the Settings sheet the left navigation shows;
+	// it is kept for the session, not saved.
+	settingsPage settingsPage
 	// removeAsk is the id of the repository whose removal awaits confirmation.
 	removeAsk int
 	quick     quickLaunch

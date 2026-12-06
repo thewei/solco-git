@@ -13,7 +13,7 @@ Solco Git 的全部呈现层；每个文件开头的 L3 头（`[INPUT]/[OUTPUT]/
 - `sync_capsule.go`（2026-12-06 界面优化 S1）：标题带的 Fetch | Pull ↓n | Push ↑n 是一个胶囊（一圈细边、段间分隔线、每段自己的悬停面；窄窗口只留图形与计数；元素键仍是 `band:<词>`）；`syncCountText` 给计数配方向箭头。
 - `title_search.go`（同上）：标题带中央的 ⌘P 搜索框，整块是一个按钮，点它与 ⌘P 一样打开快开的 Files 标签；侧栏开关旁的放大镜仍只过滤侧栏列表。
 - `window_menu.go`：菜单栏（File / Repository / View / Window）的单一来源，只调已有方法；⌃⇥ / ⌃⇧⇥ 是 Window 菜单的可见项（AppKit 不把 Control-Tab 交给视图，Hidden 项的键位也不触发）。
-- `window_dialogs.go`：不属于任何仓库的浮层（设置、移除仓库确认）；设置页的分组顺序是 Repositories、Appearance、Editor、Language servers、Terminal、Window、Git（编辑相关的紧跟 Appearance，落在对话框第一屏）。
+- `window_dialogs.go`：不属于任何仓库的浮层（设置、移除仓库确认）；设置页是左侧导航 + 单页内容（Repositories、Appearance、Editor 含 Language servers、Terminal、Window & Git），对话框高度不随页变；当前页 `Window.settingsPage` 只在会话内保留。
 - `welcome.go`：零仓库页：复用资源包嵌入的应用图标，显示 Open Repository…（⌘O）、最近列表与拖入提示。
 - `quick_launch.go`：快开浮层的壳（Files / Text / Repos 三标签，切标签保留输入）与 Repos 标签：⇧⌘O，已开仓库与最近仓库的筛选列表（仓库下拉复用它的行与匹配）。
 - `terminal_drawer.go`：底部终端抽屉（⌃`，每个仓库一个用户登录 shell，工作目录 = 仓库根；官方 plugins/terminal，库在 Contents/Resources）：Restart / Close 在有进程运行时先问，移除仓库同；用 sh 包装写下 shell 的 pid 来判断「有进程在跑」（插件没有这个接口）；本应用自己的本地 shell，不是 Herdr、不持久化、不记终端字节；`openTerminal` 按设置「终端归属」分流：In Solco Git 开抽屉，In Solco 经 `platform.SolcoLink` 把仓库根交给 Solco（没装就说明、不回退）（2026-11-13 决定第 (5) 条）。

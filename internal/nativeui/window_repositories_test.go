@@ -519,12 +519,13 @@ func TestRepositoryRowsAreReorderedByDragging(t *testing.T) {
 	// The sidebar foot also says "gamma": take the Settings rows by their buttons.
 	from, _ := tt.Find("Move gamma up")
 	to, _ := tt.Find("Move beta up")
-	tt.Press(430, from.Y+from.H/2)
+	x := from.X - 150 // inside the row, left of its buttons
+	tt.Press(x, from.Y+from.H/2)
 	for i := 1; i <= 6; i++ {
-		tt.Move(430, from.Y+(to.Y-from.Y)*float32(i)/6+from.H/2)
+		tt.Move(x, from.Y+(to.Y-from.Y)*float32(i)/6+from.H/2)
 		settle(tt, pump, 1)
 	}
-	tt.Release(430, to.Y+to.H/2)
+	tt.Release(x, to.Y+to.H/2)
 	settle(tt, pump, 3)
 	if got := repositoryNames(w); got != "gamma,beta,alpha" {
 		t.Errorf("settings: gamma dropped on beta (first row): %s, want gamma,beta,alpha", got)

@@ -245,6 +245,7 @@ func TestSettingsListsWhichLanguageServersWereFound(t *testing.T) {
 	}
 	tt := newTester(w, 1280, 1000, false)
 	w.openSettings()
+	w.settingsPage = settingsPageEditor
 	settle(tt, pump, 3)
 	for _, want := range []string{"Language servers", "Go", "/opt/tools/gopls", "Found", "Rust", "Looks for rust-analyzer on your PATH.", "Not installed"} {
 		if !tt.HasText(want) {
@@ -254,12 +255,13 @@ func TestSettingsListsWhichLanguageServersWereFound(t *testing.T) {
 	saveEvidence(t, "lsp-settings", tt)
 }
 
-// The editing choices come right after Appearance, before the terminal and
-// window ones, so they are on the first screen of the sheet.
-func TestSettingsPutsEditorAndLanguageServersAfterAppearance(t *testing.T) {
+// The Editor page carries the editing choices and the language servers
+// together, whole, above the sheet's Done button without scrolling.
+func TestSettingsEditorPageHoldsEditorAndLanguageServers(t *testing.T) {
 	w, pump := newTestWindow(t)
 	tt := newTester(w, 1280, 1000, false)
 	w.openSettings()
+	w.settingsPage = settingsPageEditor
 	settle(tt, pump, 3)
 	y := func(name string) float32 {
 		t.Helper()
@@ -269,13 +271,11 @@ func TestSettingsPutsEditorAndLanguageServersAfterAppearance(t *testing.T) {
 		}
 		return info.Bounds.Y
 	}
-	theme, autosave, term := y("Theme"), y("Auto-save"), y("Where Open Terminal goes")
-	if !(theme < autosave && autosave < term) {
-		t.Errorf("order: Appearance %v, Editor %v, Terminal %v", theme, autosave, term)
+	autosave, servers := y("Auto-save"), y("Language servers")
+	if !(autosave < servers) {
+		t.Errorf("order: Editor %v, Language servers %v", autosave, servers)
 	}
-	// and the whole Editor group is above the sheet's Done button, in the
-	// scroll area's first screen, without scrolling
 	if fmtInfo, ok := tt.Access("Format on save"); !ok || fmtInfo.Bounds.Y+fmtInfo.Bounds.H > y("Done") {
-		t.Errorf("Format on save is not on the first screen: %+v (Done at %v)", fmtInfo.Bounds, y("Done"))
+		t.Errorf("Format on save is not above Done: %+v (Done at %v)", fmtInfo.Bounds, y("Done"))
 	}
 }

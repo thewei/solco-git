@@ -86,3 +86,46 @@ func TestTitleSearchOpensQuickOpenFiles(t *testing.T) {
 		t.Errorf("the box must open Quick Open on Files: open=%v tab=%d", w.quick.open, w.quick.tab)
 	}
 }
+
+func TestDiffHeadSummaryTracksTheReview(t *testing.T) {
+	cases := []struct {
+		files, viewed int
+		want          string
+	}{
+		{0, 0, "No changes"}, {1, 0, "1 file changed"}, {4, 0, "4 files changed"},
+		{4, 1, "4 files changed · 1 viewed"}, {2, 5, "2 files changed · 2 viewed"},
+	}
+	for _, tc := range cases {
+		if got := diffHeadSummary(tc.files, tc.viewed); got != tc.want {
+			t.Errorf("diffHeadSummary(%d, %d) = %q, want %q", tc.files, tc.viewed, got, tc.want)
+		}
+	}
+}
+
+// Settings shows one page at a time; the left navigation switches it, and a
+// setting is never "below the first screen".
+func TestSettingsLeftNavSwitchesPages(t *testing.T) {
+	w, pump := newTestWindow(t)
+	openAndLoad(t, w, pump, gitFixture(t, "settings-nav"))
+	tt := newTester(w, 1280, 800, true)
+	w.openSettings()
+	settle(tt, pump, 3)
+	if !tt.HasText("Add Repository…") || tt.HasText("Increase contrast") {
+		t.Fatalf("the first page is Repositories only: %q", tt.Texts())
+	}
+	for _, tc := range []struct{ nav, shown, hidden string }{
+		{"Appearance", "Increase contrast", "Add Repository…"},
+		{"Editor", "Format on save", "Increase contrast"},
+		{"Terminal", "Where Open Terminal goes", "Format on save"},
+		{"Window & Git", "Auto-fetch", "Where Open Terminal goes"},
+	} {
+		if err := tt.Click(tc.nav); err != nil {
+			t.Fatalf("click %s: %v", tc.nav, err)
+		}
+		settle(tt, pump, 3)
+		if !tt.HasText(tc.shown) || tt.HasText(tc.hidden) {
+			t.Errorf("%s page: want %q shown and %q hidden: %q", tc.nav, tc.shown, tc.hidden, tt.Texts())
+		}
+	}
+	saveEvidence(t, "settings-nav", tt)
+}

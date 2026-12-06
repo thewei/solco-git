@@ -631,6 +631,7 @@ func TestSettingsOffersNoRichPreviewSwitch(t *testing.T) {
 	_ = openAndLoad(t, w, pump, root)
 	tt := newTester(w, 1280, 800, false)
 	w.openSettings()
+	w.settingsPage = settingsPageGit
 	settle(tt, pump, 3)
 	if !tt.HasText("Auto-fetch") {
 		t.Fatalf("the settings sheet did not render; texts: %q", tt.Texts())
