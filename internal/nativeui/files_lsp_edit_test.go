@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -50,6 +51,12 @@ func TestACompletionAnswerForTextThatMovedOnIsDropped(t *testing.T) {
 	pump, sh, tt, _, log := editableGo(t, map[string][]byte{"a.go": []byte("package a\n\nvar x = fmt.Pri\n")})
 	code := sh.rightPanel.nativeCode
 	off := strings.Index(code.Buffer.String(), "Pri") + 3
+	// Hold the debounce so the new text cannot reach the server before the
+	// request goroutine reads the document version: once it has, Manager
+	// answers ErrStale without ever calling the server and the wait below
+	// never sees the call (a slow CI runner lost this race). The UI-side
+	// version check is what this test pins, so the server must be asked.
+	lspDebounce = time.Minute
 	code.OnCompletion(editor.CompletionRequest{Offset: off, Prefix: "Pri", Version: code.Buffer.Version()})
 	typeAtEnd(sh, "// more\n") // the text moves on before the answer is drawn
 	framesUntil(t, tt, pump, "the server to answer", func() bool { return calls(log, "textDocument/completion") == 1 })
