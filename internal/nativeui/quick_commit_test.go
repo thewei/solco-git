@@ -29,3 +29,11 @@ func TestQuickCommitButtonWorksOnTheFirstClick(t *testing.T) {
 		t.Fatalf("one press and release on Commit left the surface at %v (dialog open %v)", sh.surface.current(), sh.commitDialogOpen)
 	}
 }
+
+func TestQuickCommitLabelSaysWhatTheClickDoes(t *testing.T) {
+	for staged, want := range map[int]string{-1: "Commit", 0: "Commit", 1: "Commit 1 file", 2: "Commit 2 files", 12: "Commit 12 files"} {
+		if got := quickCommitLabel(staged); got != want {
+			t.Errorf("quickCommitLabel(%d) = %q, want %q", staged, got, want)
+		}
+	}
+}

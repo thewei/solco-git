@@ -157,7 +157,9 @@ func gitCommitChips(c *ui.Context, chips []gitChip, accent ui.Color, click func(
 			return
 		}
 		tone := gitLaneColors[chip.tone%len(gitLaneColors)]
-		bg, border, fg := tone.Alpha(0.16), tone.Alpha(0.5), tone.Mix(t.Text, 0.45)
+		// 2026-12-06 S3: a quieter chip — the tint and the outline were heavy enough to
+		// outshout the commit subject beside them; the checked-out one stays solid.
+		bg, border, fg := tone.Alpha(0.10), tone.Alpha(0.30), tone.Mix(t.Text, 0.45)
 		glyph := chip.glyph
 		if chip.current {
 			// The checked-out branch is the solid one, with a check.

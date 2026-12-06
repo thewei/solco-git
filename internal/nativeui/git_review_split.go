@@ -230,7 +230,7 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 				s.openQuickCommit(false)
 			}
 			if !open {
-				s.gitQuickCommitActions(c, blocked)
+				s.gitQuickCommitActions(c, blocked, stagedCount)
 			}
 		})
 		if !open {
@@ -246,19 +246,29 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 				countLabel = pluralFiles(len(snap.Files)) + " (0 staged)"
 			}
 			ui.Text(c, countLabel).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
-			s.gitQuickCommitActions(c, blocked)
+			s.gitQuickCommitActions(c, blocked, stagedCount)
 		})
 	})
 }
 
+// quickCommitLabel is the Commit button's word: with files staged it says what
+// the click does ("Commit 3 files"); with none staged it stays "Commit", as the
+// button then opens the dialog to choose.
+func quickCommitLabel(staged int) string {
+	if staged <= 0 {
+		return "Commit"
+	}
+	return "Commit " + pluralFiles(staged)
+}
+
 // gitQuickCommitActions is the Commit button and its options pull-down.
-func (s *Shell) gitQuickCommitActions(c *ui.Context, blocked bool) {
+func (s *Shell) gitQuickCommitActions(c *ui.Context, blocked bool, staged int) {
 	t := c.Theme()
 	// KeepFocus: a press must not move the focus onto the button. Focus in the
 	// form opens it and moves the buttons to the options row mid-click, and the
 	// release then lands on another button — the first click only opened the
 	// form (2026-11-08 run). Tab still reaches the buttons.
-	button := compactPrimaryButton(c, "Commit").KeepFocus()
+	button := compactPrimaryButton(c, quickCommitLabel(staged)).KeepFocus()
 	button.Disabled(blocked)
 	if button.Clicked() {
 		s.openQuickCommit(false)
