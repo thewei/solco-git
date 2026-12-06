@@ -5,6 +5,17 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.4.0 — 2026-12-06
+
+### New
+
+- Command line: `solco-git [folder] [--view changes|commits|files] [--file <path>]` opens a repository in the app from a terminal
+- App menu: Install Command Line Tool… links `solco-git` into /usr/local/bin, or ~/.local/bin when that is not writable, and never replaces an existing file
+
+### Internal
+
+- Release notes come from this changelog, and a language-server test that could time out on slow CI machines no longer does
+
 ## v0.3.0 — 2026-12-06
 
 ### New
