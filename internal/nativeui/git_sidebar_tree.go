@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -93,7 +94,10 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						}
 						shown++
 						worktree := wt
-						item := gitTreeItem{title: label, tooltip: wt.Path, kind: "Worktree", glyph: iconWorktree}
+						item := gitTreeItem{title: label, tooltip: gitWorktreeTooltip(wt), kind: "Worktree", glyph: iconWorktree}
+						if gitWorktreeDetached(wt) {
+							item.badge = "detached"
+						}
 						switch {
 						case wt.Bare:
 						case wt.Branch != "":
@@ -327,15 +331,33 @@ func (s *Shell) gitSidebarSection(c *ui.Context, name string, count int, action 
 	}
 }
 
-// gitWorktreeLabel is a worktree row's title: its branch, or what it lacks.
+// gitWorktreeDetached reports a work tree that has a HEAD but no branch: Git
+// itself says "detached" (a checkout of a commit or tag, a rebase or bisect in
+// progress). It is a fact about that folder, not a failed read.
+func gitWorktreeDetached(wt gitworkbench.Worktree) bool {
+	return !wt.Bare && wt.Branch == ""
+}
+
+// gitWorktreeLabel is a worktree row's title: its branch, or the folder name
+// when it has none (several detached trees must not all read the same; the
+// graph's chip names them by folder as well). "detached" is the row's badge.
 func gitWorktreeLabel(wt gitworkbench.Worktree) string {
 	switch {
 	case wt.Bare:
 		return "(bare)"
 	case wt.Branch == "":
-		return "(detached)"
+		return filepath.Base(wt.Path)
 	}
 	return wt.Branch
+}
+
+// gitWorktreeTooltip is the full path, and for a detached tree the commit it
+// sits on.
+func gitWorktreeTooltip(wt gitworkbench.Worktree) string {
+	if !gitWorktreeDetached(wt) || wt.Head == "" {
+		return wt.Path
+	}
+	return wt.Path + "\nDetached at " + shortHash(wt.Head)
 }
 
 // gitSectionGlyph is the icon of a reference group: the one its rows wear, so
