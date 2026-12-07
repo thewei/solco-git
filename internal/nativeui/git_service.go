@@ -144,6 +144,24 @@ type gitService struct {
 		set   map[string]bool
 		valid bool
 	}
+	localRefCache struct {
+		src    []gitworkbench.Branch
+		filter string
+		roots  []*gitRefNode
+		valid  bool
+	}
+	remoteRefCache struct {
+		src    []gitworkbench.RemoteBranch
+		filter string
+		roots  []*gitRefNode
+		valid  bool
+	}
+	tagRefCache struct {
+		src    []gitworkbench.Tag
+		filter string
+		roots  []*gitRefNode
+		valid  bool
+	}
 	// locateHash is a commit the Commits list must scroll to once it is a row;
 	// flashHash is the one highlighted for a moment after that.
 	locateHash string

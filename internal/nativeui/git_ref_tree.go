@@ -21,11 +21,14 @@ type gitRefNode struct {
 
 func gitRefTree(names []string, filter string) []*gitRefNode {
 	var roots []*gitRefNode
+	rootIdx := map[string]*gitRefNode{}
+	childIdx := map[*gitRefNode]map[string]*gitRefNode{}
 	q := strings.ToLower(strings.TrimSpace(filter))
 	for _, full := range names {
 		if q != "" && !strings.Contains(strings.ToLower(full), q) {
 			continue
 		}
+		var parent *gitRefNode
 		siblings := &roots
 		prefix := ""
 		for _, name := range strings.Split(full, "/") {
@@ -36,17 +39,23 @@ func gitRefTree(names []string, filter string) []*gitRefNode {
 				prefix += "/"
 			}
 			prefix += name
-			var node *gitRefNode
-			for _, candidate := range *siblings {
-				if candidate.name == name {
-					node = candidate
-					break
+			var idx map[string]*gitRefNode
+			if parent == nil {
+				idx = rootIdx
+			} else {
+				idx = childIdx[parent]
+				if idx == nil {
+					idx = map[string]*gitRefNode{}
+					childIdx[parent] = idx
 				}
 			}
+			node := idx[name]
 			if node == nil {
 				node = &gitRefNode{name: name, full: prefix}
 				*siblings = append(*siblings, node)
+				idx[name] = node
 			}
+			parent = node
 			siblings = &node.children
 			if prefix == full {
 				node.leaf = true
@@ -142,6 +151,10 @@ func (s *Shell) gitRenderRefTree(c *ui.Context, scope string, roots []*gitRefNod
 	opened := s.gitRefsAll[scope]
 	limited := !searching && !opened && total > gitRefRowCap
 	budget := gitRefRowCap
+	currentBranch := ""
+	if scope == "local" {
+		currentBranch = s.currentBranchName()
+	}
 	var visit func(*gitRefNode, int)
 	visit = func(n *gitRefNode, level int) {
 		if limited {
@@ -155,15 +168,7 @@ func (s *Shell) gitRenderRefTree(c *ui.Context, scope string, roots []*gitRefNod
 		closed := s.gitFolded(key)
 		value := n.full
 		// HEAD/current branch is identified by the snapshot, never inferred from name.
-		current := false
-		if scope == "local" {
-			for _, b := range s.git.branches {
-				if b.Name == value {
-					current = b.Current
-					break
-				}
-			}
-		}
+		current := scope == "local" && currentBranch != "" && value == currentBranch
 		item := gitTreeItem{title: n.name, tooltip: value, kind: gitRefKinds[scope], glyph: leafGlyph,
 			level: level, folder: folder, closed: closed, current: current}
 		if current && !folder {

@@ -123,11 +123,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					label: tNow("New branch"), menuItem: tNow("New Branch…"), disabled: s.git.branchBusy,
 					run: s.openNewBranchDialog,
 				}, func() {
-					refs := make([]string, 0, len(s.git.branches))
-					for _, b := range s.git.branches {
-						refs = append(refs, b.Name)
-					}
-					s.gitRenderRefTree(c, "local", gitRefTree(refs, s.gitRefsFilter), 0, func(full string) {
+					s.gitRenderRefTree(c, "local", s.cachedLocalRefTree(), 0, func(full string) {
 						for _, branch := range s.git.branches {
 							if branch.Name == full && !branch.Current {
 								s.confirmSwitchBranch(full)
@@ -180,10 +176,6 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					label: tNow("Add remote"), menuItem: tNow("Add Remote…"), disabled: s.git.opBusy,
 					run: func() { s.openRemoteDialog("add", "") },
 				}, func() {
-					refs := make([]string, 0, len(s.git.remoteBranches))
-					for _, b := range s.git.remoteBranches {
-						refs = append(refs, b.Remote+"/"+b.Name)
-					}
 					empties := s.remotesWithoutBranches()
 					for _, rm := range empties {
 						if !gitRefMatches(s.gitRefsFilter, rm.Name, rm.FetchURL) {
@@ -193,13 +185,13 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						s.gitTreeRow(c, gitTreeItem{title: remote.Name, tooltip: remote.FetchURL, kind: "Remote", glyph: iconCloud, badge: tNow("not fetched")},
 							func() {}, func(m *ui.Menu) { s.remoteMenu(m, remote.Name) })
 					}
-					if len(refs) == 0 {
+					if len(s.git.remoteBranches) == 0 {
 						if len(empties) == 0 {
 							s.gitEmptySection(c, 0)
 						}
 						return
 					}
-					s.gitRenderRefTree(c, "remote", gitRefTree(refs, s.gitRefsFilter), 0, func(full string) {
+					s.gitRenderRefTree(c, "remote", s.cachedRemoteRefTree(), 0, func(full string) {
 						s.checkoutRemoteBranch(full)
 					}, func(full string, m *ui.Menu) {
 						if m.Item(T(c, "Check Out…")).Disabled(s.git.opBusy).Chosen() {
@@ -226,11 +218,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					label: tNow("New tag"), menuItem: tNow("New Tag…"), disabled: s.git.opBusy,
 					run: func() { s.openTagDialog("") },
 				}, func() {
-					refs := make([]string, 0, len(s.git.tags))
-					for _, tag := range s.git.tags {
-						refs = append(refs, tag.Name)
-					}
-					s.gitRenderRefTree(c, "tag", gitRefTree(refs, s.gitRefsFilter), 0, func(full string) {
+					s.gitRenderRefTree(c, "tag", s.cachedTagRefTree(), 0, func(full string) {
 						s.locateRef(gitworkbench.RefTagsPrefix + full)
 					}, func(full string, m *ui.Menu) {
 						if m.Item(T(c, "Push Tag")).Disabled(s.git.opBusy).Chosen() {
@@ -309,7 +297,7 @@ func (s *Shell) gitSidebarSection(c *ui.Context, name string, count int, action 
 	// An empty section is its header and the 0: opening it only to read
 	// "None" cost a row per Remotes/Tags/Stashes.
 	closed := s.gitFolded(key) || (count == 0 && strings.TrimSpace(s.gitRefsFilter) == "")
-	spec := sidebarSectionSpec{Key: "git-section:" + name, Title: refSectionTitle(c, name), Count: count, Closed: closed, Nav: &s.nav.gitRefs, Glyph: gitSectionGlyph(name)}
+	spec := sidebarSectionSpec{Key: "git-section:" + name, Title: refSectionTitle(c, name), Count: count, Closed: closed, Nav: &s.nav.gitRefs, Glyph: gitSectionGlyph(name), Caption: true}
 	if action != nil {
 		if !action.disabled {
 			spec.Action = &treeRowAction{Label: action.label, Tooltip: action.menuItem, Glyph: iconPlus, Run: action.run}
@@ -329,6 +317,45 @@ func (s *Shell) gitSidebarSection(c *ui.Context, name string, count int, action 
 	if !closed {
 		children()
 	}
+}
+
+func (s *Shell) cachedLocalRefTree() []*gitRefNode {
+	c := &s.git.localRefCache
+	if c.valid && c.filter == s.gitRefsFilter && sameSlice(c.src, s.git.branches) {
+		return c.roots
+	}
+	refs := make([]string, 0, len(s.git.branches))
+	for _, b := range s.git.branches {
+		refs = append(refs, b.Name)
+	}
+	c.src, c.filter, c.roots, c.valid = s.git.branches, s.gitRefsFilter, gitRefTree(refs, s.gitRefsFilter), true
+	return c.roots
+}
+
+func (s *Shell) cachedRemoteRefTree() []*gitRefNode {
+	c := &s.git.remoteRefCache
+	if c.valid && c.filter == s.gitRefsFilter && sameSlice(c.src, s.git.remoteBranches) {
+		return c.roots
+	}
+	refs := make([]string, 0, len(s.git.remoteBranches))
+	for _, b := range s.git.remoteBranches {
+		refs = append(refs, b.Remote+"/"+b.Name)
+	}
+	c.src, c.filter, c.roots, c.valid = s.git.remoteBranches, s.gitRefsFilter, gitRefTree(refs, s.gitRefsFilter), true
+	return c.roots
+}
+
+func (s *Shell) cachedTagRefTree() []*gitRefNode {
+	c := &s.git.tagRefCache
+	if c.valid && c.filter == s.gitRefsFilter && sameSlice(c.src, s.git.tags) {
+		return c.roots
+	}
+	refs := make([]string, 0, len(s.git.tags))
+	for _, tag := range s.git.tags {
+		refs = append(refs, tag.Name)
+	}
+	c.src, c.filter, c.roots, c.valid = s.git.tags, s.gitRefsFilter, gitRefTree(refs, s.gitRefsFilter), true
+	return c.roots
 }
 
 // gitWorktreeDetached reports a work tree that has a HEAD but no branch: Git
