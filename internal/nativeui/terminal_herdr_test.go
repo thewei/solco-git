@@ -129,7 +129,7 @@ func TestHerdrSessionsSurviveLeavingAndAreAdopted(t *testing.T) {
 	_, pump, sh, tt, root, c := herdrShell(t)
 	x := openHerdr(t, pump, tt, sh)
 	d := &sh.term
-	terminalID, tab := x.hx.terminalID, x.hx.tabID
+	terminalID, tab := x.hx.ap().terminalID, x.hx.tabID
 	mark := filepath.Join(t.TempDir(), "mark")
 	x.t.Send([]byte("SOLCOMARK=42; export SOLCOMARK; echo ready > " + mark + ".ready\n"))
 	waitFile(t, pump, tt, mark+".ready")
@@ -150,7 +150,7 @@ func TestHerdrSessionsSurviveLeavingAndAreAdopted(t *testing.T) {
 	}
 
 	y := openHerdr(t, pump, tt, sh)
-	if len(d.sessions) != 1 || y.hx.terminalID != terminalID || y.hx.tabID != tab || d.hws.created {
+	if len(d.sessions) != 1 || y.hx.ap().terminalID != terminalID || y.hx.tabID != tab || d.hws.created {
 		t.Fatalf("the same pane is adopted, not a new one: %+v created=%v tabs=%d", y.hx, d.hws.created, len(d.sessions))
 	}
 	y.t.Send([]byte("echo $SOLCOMARK > " + mark + "\n"))
@@ -231,7 +231,7 @@ func TestHerdrTabsOpenRenameAndCloseWithTheRunningAsk(t *testing.T) {
 	if len(d.sessions) != 1 || d.cur() != first {
 		t.Fatalf("closing the tab closes it in Herdr too: tabs=%d", len(d.sessions))
 	}
-	if ok, _ := c.PaneExists(ctx, second.hx.paneID); ok {
+	if ok, _ := c.PaneExists(ctx, second.hx.ap().id); ok {
 		t.Error("its pane is gone with it")
 	}
 }

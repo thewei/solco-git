@@ -32,6 +32,7 @@ type menuState struct {
 	hideMovedLines bool
 	inSolco        bool   // the Terminal item's wording
 	termMax        bool   // the Maximize Terminal item says Restore
+	canSplit       bool   // the terminal in front is a Herdr tab that can split
 	locale         string // the menu's language: a new one builds the bar again
 	recent         string
 }
@@ -52,9 +53,10 @@ func (w *Window) currentMenuState() menuState {
 		hasRepo: sh != nil, canSave: canSave, canSaveAs: canSaveAs,
 		canBack: w.nav.canBack(), canForward: w.nav.canForward(),
 		hideStashes: w.settings.Workbench.HideStashes, hideMovedLines: w.settings.Workbench.HideMovedLines,
-		inSolco: w.settings.Workbench.TerminalInSolco,
-		termMax: sh != nil && sh.term.mode == termMax,
-		locale:  i18n.Locale(),
+		inSolco:  w.settings.Workbench.TerminalInSolco,
+		termMax:  sh != nil && sh.term.mode == termMax,
+		canSplit: sh != nil && sh.canSplit(),
+		locale:   i18n.Locale(),
 	}
 	for _, root := range w.settings.Window.Recent {
 		state.recent += root + "\n"
@@ -181,6 +183,10 @@ func (w *Window) MenuBar() *mygo.Menu {
 	}
 	maxTerm := repo(maxLabel, accelMaxTerminal, func(sh *Shell) { sh.toggleTerminalMax() })
 	newTerm.Disabled, maxTerm.Disabled = newTerm.Disabled || inSolco, maxTerm.Disabled || inSolco
+	splitRight := repo(tNow("Split Terminal Right"), accelSplitRight, func(sh *Shell) { sh.splitTerminal("right") })
+	splitDown := repo(tNow("Split Terminal Down"), accelSplitDown, func(sh *Shell) { sh.splitTerminal("down") })
+	canSplit := w.activeShell() != nil && w.activeShell().canSplit() && !inSolco
+	splitRight.Disabled, splitDown.Disabled = !canSplit, !canSplit
 
 	back := do(tNow("Back"), accelBack, w.navBack)
 	back.Disabled = !w.nav.canBack()
@@ -212,6 +218,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 		do(tNow("Toggle Sidebar"), "", w.toggleSidebar),
 		repo(terminalMenuLabel(w.settings.Workbench.TerminalInSolco), accelTerminal, func(sh *Shell) { sh.openTerminal() }),
 		newTerm,
+		splitRight,
+		splitDown,
 		maxTerm,
 		repo(tNow("Refresh"), accelRefresh, func(sh *Shell) { sh.refreshCurrent() }),
 		mygo.Separator(),

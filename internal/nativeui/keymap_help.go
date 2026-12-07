@@ -54,6 +54,8 @@ func globalShortcutRows() []keyAction {
 		{caps: acceleratorKeycaps(accelTerminal), label: N("Toggle Terminal")},
 		{caps: acceleratorKeycaps(accelNewTerminal), label: N("New Terminal")},
 		{caps: acceleratorKeycaps(accelMaxTerminal), label: N("Maximize Terminal")},
+		{caps: acceleratorKeycaps(accelSplitRight), label: N("Split Terminal Right")},
+		{caps: acceleratorKeycaps(accelSplitDown), label: N("Split Terminal Down")},
 		{caps: acceleratorKeycaps(accelGoToFile), label: N("Go to File…")},
 		{caps: acceleratorKeycaps(accelFindInFiles), label: N("Find in Files…")},
 		{caps: acceleratorKeycaps(accelQuickLaunch), label: N("Quick Launch…")},

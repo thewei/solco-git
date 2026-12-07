@@ -97,6 +97,7 @@ type termDrawer struct {
 	// whole terminal when a repository removal was raised (never per frame).
 	ask     string
 	askID   int
+	askPane string // with ask "pane": the Herdr pane to close
 	askBusy bool
 
 	busyAt      time.Time // the last busy poll
@@ -169,6 +170,13 @@ func (s *Shell) syncTerminalTheme(dark bool) {
 	for _, x := range s.term.sessions {
 		if x.t != nil {
 			x.t.SetTheme(t, t)
+		}
+		if x.hx != nil {
+			for _, p := range x.hx.panes {
+				if p.t != nil && p.t != x.t {
+					p.t.SetTheme(t, t)
+				}
+			}
 		}
 	}
 }
@@ -281,8 +289,8 @@ func (s *Shell) shellBase() string { return filepath.Base(s.shellPath()) }
 // liveDir is the folder tab x is in now, as far as it has said: its shell's
 // own report (OSC 7), what Herdr saw for its pane, or where it started.
 func (x *termSession) liveDir() string {
-	if x.hx != nil && x.hx.cwd != "" {
-		return x.hx.cwd
+	if p := x.hx.ap(); p != nil && p.cwd != "" {
+		return p.cwd
 	}
 	if x.t != nil {
 		if d := x.t.Dir(); d != "" {
@@ -400,8 +408,13 @@ func (s *Shell) startSession(x *termSession) {
 func (x *termSession) stop() {
 	x.closed = true
 	x.gen++ // whatever the old terminal still reports is dropped
+	if x.hx != nil {
+		for _, p := range x.hx.panes {
+			p.stop() // the clients end; the panes live on in Herdr
+		}
+	}
 	if x.t != nil {
-		x.t.Close()
+		x.t.Close() // (a Herdr pane's is closed already: Close is safe twice)
 		x.t = nil
 		slog.Info("terminal ended")
 	}
@@ -420,7 +433,7 @@ func (s *Shell) closeTerminal() {
 	}
 	d.sessions, d.active = nil, 0
 	d.mode = termHidden
-	d.ask, d.askID = "", 0
+	d.ask, d.askID, d.askPane = "", 0, ""
 	d.hws, d.opening, d.note = nil, false, ""
 }
 
@@ -524,8 +537,15 @@ func (s *Shell) askTerminal(kind string, id int) {
 
 func (s *Shell) doTerminal(kind string, id int) {
 	d := &s.term
-	d.ask, d.askID = "", 0
+	pane := d.askPane
+	d.ask, d.askID, d.askPane = "", 0, ""
 	_, x := d.byID(id)
+	if kind == "pane" {
+		if x != nil && x.hx != nil {
+			s.closeHerdrPane(x, pane)
+		}
+		return
+	}
 	if kind == "restart" {
 		switch {
 		case x == nil:

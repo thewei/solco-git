@@ -64,6 +64,8 @@ func (s *Shell) termPanel(c *ui.Context) {
 		case cur == nil:
 		case cur.err != "":
 			ui.Text(c, cur.err).FontSize(Typography().Caption).TextColor(t.Danger).Padding(Spacing().S, 12)
+		case cur.hx != nil && len(cur.hx.panes) > 0:
+			ui.Column(c.Key("term-view:" + strconv.Itoa(cur.id))).FillWidth().Grow(1).MinHeight(0).Children(func() { s.herdrPanes(c, cur) })
 		case cur.t != nil:
 			ui.Column(c.Key("term-view:" + strconv.Itoa(cur.id))).FillWidth().Grow(1).MinHeight(0).Children(func() {
 				view := terminal.View(c, cur.t).Fill()
@@ -86,7 +88,7 @@ func (s *Shell) termDot(c *ui.Context, x *termSession) {
 	switch {
 	case x.connecting:
 		tone = ToneMuted
-	case x.exited && x.hx != nil:
+	case x.hx != nil && x.hx.anyExited():
 		tone = ToneWarning
 	case x.exited && x.exitCode != 0:
 		tone = ToneError
@@ -122,8 +124,8 @@ func (s *Shell) termTabs(c *ui.Context) {
 						weight = WeightSemibold
 					}
 					ui.Text(c, x.label()).FontSize(Typography().BodySmall).FontWeight(weight).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
-					if x.hx != nil && x.hx.panes > 1 {
-						ui.Text(c, strconv.Itoa(x.hx.panes)).FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine().PassThrough()
+					if x.hx != nil && len(x.hx.panes) > 1 {
+						ui.Text(c, strconv.Itoa(len(x.hx.panes))).FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine().PassThrough()
 					}
 					s.termDot(c, x)
 				})
@@ -145,6 +147,7 @@ func (s *Shell) termTabs(c *ui.Context) {
 		if plus.Clicked() {
 			s.newTerminal("")
 		}
+		s.termSplitButtons(c, k)
 		more := gorexIconButton(c, k, iconChevronDown, T(c, "Terminal options"), T(c, "Terminal options"), false, 18, 12)
 		more.Menu(func(m *ui.Menu) {
 			if m.Item(T(c, "New Terminal")).Chosen() {
@@ -152,6 +155,13 @@ func (s *Shell) termTabs(c *ui.Context) {
 			}
 			if m.Item(T(c, "New Terminal in Folder…")).Chosen() {
 				s.newTerminalInFolder()
+			}
+			m.Separator()
+			if m.Item(T(c, "Split Right")).Disabled(!s.canSplit()).Chosen() {
+				s.splitTerminal("right")
+			}
+			if m.Item(T(c, "Split Down")).Disabled(!s.canSplit()).Chosen() {
+				s.splitTerminal("down")
 			}
 			m.Separator()
 			if cur := d.cur(); cur != nil {
@@ -230,7 +240,7 @@ func (s *Shell) termStatus(c *ui.Context, cur *termSession) {
 		BorderWidth(1, 0, 0, 0).BorderColor(tokens.BorderSubtle).Children(func() {
 		ui.Icon(c, iconInfo).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
 		switch {
-		case cur != nil && cur.hx != nil && cur.exited:
+		case cur != nil && cur.hx != nil && cur.hx.anyExited():
 			caption(T(c, "Disconnected from Herdr"))
 			if compactButton(c, T(c, "Reattach")).KeepFocus().Clicked() {
 				s.doTerminal("restart", cur.id)
@@ -240,8 +250,8 @@ func (s *Shell) termStatus(c *ui.Context, cur *termSession) {
 			if d.hws.created {
 				line += " · " + tNow("opened by Solco")
 			}
-			if cur.hx.panes > 1 {
-				line += " · " + tNowf("showing 1 of {0} panes", cur.hx.panes)
+			if d.note != "" {
+				line += " · " + d.note
 			}
 			caption(line)
 			ui.Spacer(c)
@@ -354,17 +364,45 @@ func (s *Shell) terminalAsk(c *ui.Context) {
 		return
 	}
 	title, verb := tNow("Close the terminal?"), tNow("Close Terminal")
+	if d.ask == "pane" {
+		title, verb = tNow("Close the pane?"), tNow("Close Pane")
+	}
 	if d.ask == "restart" {
 		title, verb = tNow("Restart the terminal?"), tNow("Restart Terminal")
 	}
 	open := true
 	msg := tNow("A process is still running in it; ending the terminal ends the process.")
+	if d.ask == "pane" {
+		msg = tNow("A process is still running in it; closing the pane ends the process.")
+	}
 	if ui.AlertDialog(c, &open, title, msg, verb, T(c, "Cancel")) == 0 {
 		s.doTerminal(d.ask, d.askID)
 		return
 	}
 	if !open {
-		d.ask, d.askID = "", 0
+		d.ask, d.askID, d.askPane = "", 0, ""
+	}
+}
+
+// termSplitButtons are Split Right / Split Down in the tab strip: for Herdr
+// tabs; a local tab has no splits, and says why.
+func (s *Shell) termSplitButtons(c *ui.Context, k *gorexColors) {
+	for _, b := range []struct {
+		icon              *ui.SVG
+		label, dir, accel string
+	}{
+		{iconSplit, T(c, "Split right"), "right", accelSplitRight},
+		{iconSplitDown, T(c, "Split down"), "down", accelSplitDown},
+	} {
+		if !s.canSplit() {
+			gorexIconButtonDisabled(c.Key("term-split:"+b.dir), k, b.icon, b.label, T(c, "Splitting needs a Herdr terminal"), gorexPaneBtn, gorexPaneGlyph)
+			continue
+		}
+		btn := gorexIconButton(c.Key("term-split:"+b.dir), k, b.icon, b.label, "", false, gorexPaneBtn, gorexPaneGlyph)
+		tipped(c, btn, b.label, tipKeys(acceleratorKeycaps(b.accel)))
+		if btn.Clicked() {
+			s.splitTerminal(b.dir)
+		}
 	}
 }
 

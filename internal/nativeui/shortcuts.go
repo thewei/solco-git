@@ -38,8 +38,11 @@ const (
 	accelTerminal    = "Ctrl+`"
 	// New Terminal and Maximize Terminal. The design draws both on ⌃⇧`; one chord
 	// cannot be two commands, so Maximize is ⌃⌥`.
-	accelNewTerminal    = "Ctrl+Shift+`"
-	accelMaxTerminal    = "Ctrl+Alt+`"
+	accelNewTerminal = "Ctrl+Shift+`"
+	accelMaxTerminal = "Ctrl+Alt+`"
+	// Split the terminal's pane (Herdr terminals), as in Terminal.app and iTerm.
+	accelSplitRight     = "CmdOrCtrl+D"
+	accelSplitDown      = "CmdOrCtrl+Shift+D"
 	accelGoToFile       = "CmdOrCtrl+P"
 	accelFindInFiles    = "CmdOrCtrl+Shift+F"
 	accelCloseWindow    = "CmdOrCtrl+W"

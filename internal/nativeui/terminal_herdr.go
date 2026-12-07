@@ -3,7 +3,7 @@ package nativeui
 /**
  * [INPUT]: herdr 包（客户端）、herdr_service.go 的窗口侧、terminal_drawer.go 的会话与形态、plugins/terminal 的 pty 视图
  * [OUTPUT]: Terminal 的 Herdr 引擎（2026-12-07 spike 后的决定）：设置里选了 Herdr 时，标签 = Herdr 的一个 tab，标签里跑 `herdr terminal attach --takeover <terminal_id>`（只是一个客户端，结束它只是分离）；打开终端时按文件夹找已有工作区并接管它的全部 tab，没有就按设置创建或先问；＋ 在该工作区开 tab；关标签 = 关 Herdr 的 tab（有前台进程先问），× 隐藏 / 退出 App = 分离、会话继续；每 2 秒一次 process-info 给运行点、tab 列表对账（Herdr 里开关的 tab 这边跟着变）；找不到 / 版本不支持 / server 起不来时落回本地 shell 并在状态行说明；也含统一的后台轮询 pollTermBusy
- * [POS]: 只翻译 Herdr 的事实到终端标签，不画界面（terminal_dock.go 画）、不装 / 不升级 Herdr、不碰用户默认会话以外的东西；server 只在用户选了 Herdr 并打开终端时才由我们 setsid 起。拆分（pane split）还没有：一个 tab 有多个 pane 时只显示聚焦的那个并说明
+ * [POS]: 只翻译 Herdr 的事实到终端标签，不画界面（terminal_dock.go 画）、不装 / 不升级 Herdr、不碰用户默认会话以外的东西；server 只在用户选了 Herdr 并打开终端时才由我们 setsid 起。pane 与分屏在 terminal_herdr_panes.go；这里的 herdrTab 持有多个 herdrPane，每个 pane 一个 attach 客户端，轮询对账 pane 集合与 layout
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,13 +19,78 @@ import (
 	"github.com/thewei/solco-git/internal/herdr"
 )
 
-// herdrTab is the Herdr side of a tab: the Herdr tab and the one pane shown.
+// herdrTab is the Herdr side of a tab: the Herdr tab and its panes, each shown
+// through a client of its own.
 type herdrTab struct {
-	cwd        string // where Herdr last saw the pane's foreground process
-	tabID      string
-	paneID     string
+	tabID  string
+	panes  []*herdrPane
+	active int    // index of the pane that has the keyboard
+	zoomed string // id of the pane shown alone (our own zoom; Herdr's is untouched)
+	tree   *herdr.Node
+}
+
+// herdrPane is one pane of a Herdr tab and the client attached to it.
+type herdrPane struct {
+	id         string
 	terminalID string
-	panes      int // how many panes the Herdr tab has; only paneID is shown
+	t          *terminal.Terminal
+	gen        int
+	exited     bool
+	exitCode   int
+	label      string // the name given in Herdr (pane rename)
+	title      string // what the program set
+	cwd        string // where Herdr last saw the foreground process
+	proc       string // the command running in the foreground, "" at the prompt
+	busy       bool
+}
+
+// ap is the pane that has the keyboard (nil for a tab with none yet).
+func (h *herdrTab) ap() *herdrPane {
+	if h == nil || h.active < 0 || h.active >= len(h.panes) {
+		return nil
+	}
+	return h.panes[h.active]
+}
+
+// anyExited is whether a pane's client has ended without the pane being gone.
+func (h *herdrTab) anyExited() bool {
+	for _, p := range h.panes {
+		if p.exited {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *herdrTab) pane(id string) *herdrPane {
+	for _, p := range h.panes {
+		if p.id == id {
+			return p
+		}
+	}
+	return nil
+}
+
+// stop ends the pane's client (the pane itself lives on in Herdr).
+func (p *herdrPane) stop() {
+	p.gen++
+	if p.t != nil {
+		p.t.Close()
+		p.t = nil
+	}
+	p.exited = false
+}
+
+// name is the pane header's title: the name given in Herdr, else what the
+// program says, else the shell.
+func (p *herdrPane) name(fallback string) string {
+	switch {
+	case p.label != "":
+		return p.label
+	case p.title != "":
+		return p.title
+	}
+	return fallback
 }
 
 // herdrWorkspace is the Herdr workspace a repository's tabs live in.
@@ -163,7 +228,7 @@ func (s *Shell) newHerdrTerminal(dir string) {
 			s.removeSession(x.id)
 			return
 		}
-		x.hx = &herdrTab{tabID: tab.ID, paneID: pane.ID, terminalID: pane.TerminalID, panes: 1}
+		x.hx = herdrTabOf(tab, []herdr.Pane{pane})
 		x.base = tab.Label
 		s.attachHerdr(x)
 	})
@@ -239,19 +304,24 @@ func tabFocused(tabs []herdr.Tab, id string) bool {
 	return false
 }
 
-// herdrTabOf pairs a Herdr tab with the pane to show: its focused one, or the
-// first.
+// herdrTabOf is a Herdr tab with its panes; the keyboard starts in the one
+// Herdr has focused.
 func herdrTabOf(t herdr.Tab, panes []herdr.Pane) *herdrTab {
-	hx := &herdrTab{tabID: t.ID, panes: t.Panes}
+	hx := &herdrTab{tabID: t.ID}
 	for _, p := range panes {
 		if p.TabID != t.ID {
 			continue
 		}
-		if hx.paneID == "" || p.Focused {
-			hx.paneID, hx.terminalID = p.ID, p.TerminalID
+		hx.panes = append(hx.panes, newHerdrPane(p))
+		if p.Focused {
+			hx.active = len(hx.panes) - 1
 		}
 	}
 	return hx
+}
+
+func newHerdrPane(p herdr.Pane) *herdrPane {
+	return &herdrPane{id: p.ID, terminalID: p.TerminalID, label: p.Label, title: p.Title, cwd: p.ForegroundCWD}
 }
 
 // herdrEnv is what a new Herdr tab's shell is told: the shell chosen in
@@ -297,9 +367,18 @@ func (s *Shell) declineHerdrWorkspace() {
 	s.newLocalTerminal(s.dir)
 }
 
-// attachHerdr shows a Herdr tab's pane in a pty of ours, once.
+// attachHerdr shows a Herdr tab's panes, each in a pty of ours, once.
 func (s *Shell) attachHerdr(x *termSession) {
-	if x == nil || x.hx == nil || x.t != nil || x.connecting || x.hx.terminalID == "" || s.w == nil {
+	if x == nil || x.hx == nil || x.connecting || s.w == nil {
+		return
+	}
+	var todo []*herdrPane
+	for _, p := range x.hx.panes {
+		if p.t == nil && p.terminalID != "" && !p.exited {
+			todo = append(todo, p)
+		}
+	}
+	if len(todo) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -309,25 +388,35 @@ func (s *Shell) attachHerdr(x *termSession) {
 		x.err = tNowf("Can't start a terminal: {0}", err.Error())
 		return
 	}
-	x.closed, x.err, x.exited = false, "", false
+	x.closed, x.err = false, ""
 	dark := s.resolvedDark(s.win != nil && s.webTheme() == "dark")
-	gen := x.gen
-	cmd := c.AttachCommand(x.hx.terminalID)
+	for _, p := range todo {
+		s.attachHerdrPane(x, p, c, dark)
+	}
+	s.syncActivePane(x)
+	x.focus = true
+}
+
+func (s *Shell) attachHerdrPane(x *termSession, p *herdrPane, c *herdr.Client, dark bool) {
+	gen := p.gen
 	t, err := terminal.New(terminal.Options{
-		Command: cmd,
+		Command: c.AttachCommand(p.terminalID),
 		Dir:     x.dir,
 		Theme:   terminalDrawerTheme(dark),
 		OnTitle: func(title string) {
 			s.applyOnUI(func() {
-				if x.gen == gen && !x.closed {
-					x.title = title
+				if p.gen == gen && !x.closed {
+					p.title = title
+					if x.hx.ap() == p {
+						x.title = title
+					}
 				}
 			})
 		},
 		OnExit: func(code int) {
 			s.applyOnUI(func() {
-				if x.gen == gen && !x.closed {
-					s.herdrDetached(x, code)
+				if p.gen == gen && !x.closed {
+					s.herdrDetached(x, p, code)
 				}
 			})
 		},
@@ -337,33 +426,97 @@ func (s *Shell) attachHerdr(x *termSession) {
 		slog.Warn("herdr attach failed", "err_class", errClass(err))
 		return
 	}
-	x.t, x.focus = t, true
-	slog.Info("herdr tab attached")
+	p.t = t
+	slog.Info("herdr pane attached")
 }
 
-// herdrDetached is the attach client ending. When the pane is gone from Herdr
-// (the shell exited, the tab was closed there) the tab goes; otherwise the tab
-// says it lost the connection and offers to reattach.
-func (s *Shell) herdrDetached(x *termSession, code int) {
-	x.exited, x.exitCode, x.busy = true, code, false
-	pane := x.hx.paneID
+// syncActivePane makes the tab speak for the pane that has the keyboard: its
+// client is the tab's t, its end the tab's exit.
+func (s *Shell) syncActivePane(x *termSession) {
+	p := x.hx.ap()
+	if p == nil {
+		x.t, x.exited = nil, false
+		return
+	}
+	x.t, x.exited, x.exitCode = p.t, p.exited, p.exitCode
+	if p.title != "" {
+		x.title = p.title
+	}
+}
+
+// focusPane gives the keyboard to pane p of tab x.
+func (s *Shell) focusPane(x *termSession, p *herdrPane) {
+	for i, q := range x.hx.panes {
+		if q == p {
+			x.hx.active = i
+			s.syncActivePane(x)
+			return
+		}
+	}
+}
+
+// herdrDetached is a pane's attach client ending. When the pane is gone from
+// Herdr (the shell exited, it was closed there) it goes — the tab with its last
+// pane; otherwise the pane says it lost the connection and offers to reattach.
+func (s *Shell) herdrDetached(x *termSession, p *herdrPane, code int) {
+	p.exited, p.exitCode = true, code
+	if x.hx.ap() == p {
+		x.exited, x.exitCode, x.busy = true, code, false
+	}
+	p.busy = false
+	id := p.id
 	gone := false
 	s.herdrAsync(func(ctx context.Context) {
 		c, err := s.w.herdrClient(ctx)
 		if err != nil {
 			return
 		}
-		if ok, perr := c.PaneExists(ctx, pane); perr == nil && !ok {
+		if ok, perr := c.PaneExists(ctx, id); perr == nil && !ok {
 			gone = true
 		}
 	}, func() {
 		if gone && s.hasSession(x) && !x.closed {
-			s.removeSession(x.id)
+			s.dropPane(x, p)
 		}
 	})
 }
 
-// reattachHerdr is Reattach: drop the dead client and attach again.
+// dropPane forgets pane p after Herdr lost it; the last one takes the tab.
+func (s *Shell) dropPane(x *termSession, p *herdrPane) {
+	hx := x.hx
+	if hx.pane(p.id) == nil {
+		return
+	}
+	if len(hx.panes) == 1 {
+		s.removeSession(x.id)
+		return
+	}
+	was := hx.ap()
+	p.stop()
+	for i, q := range hx.panes {
+		if q == p {
+			hx.panes = append(hx.panes[:i:i], hx.panes[i+1:]...)
+			break
+		}
+	}
+	if hx.zoomed == p.id {
+		hx.zoomed = ""
+	}
+	hx.active = 0
+	for i, q := range hx.panes {
+		if q == was {
+			hx.active = i
+		}
+	}
+	hx.tree = hx.tree.Without(p.id)
+	s.syncActivePane(x)
+	if was == p {
+		x.focus = true
+	}
+	s.term.busyAt = time.Time{}
+}
+
+// reattachHerdr is Reattach: drop the dead clients and attach again.
 func (s *Shell) reattachHerdr(x *termSession) {
 	x.stop()
 	x.closed = false
@@ -382,8 +535,12 @@ func (s *Shell) herdrBusy(x *termSession) bool {
 	if err != nil {
 		return false
 	}
-	busy, _ := c.Busy(ctx, x.hx.paneID)
-	return busy
+	for _, p := range x.hx.panes {
+		if busy, _ := c.Busy(ctx, p.id); busy {
+			return true
+		}
+	}
+	return false
 }
 
 // closeHerdrTab ends the Herdr tab (and what runs in it); the answer is not
@@ -411,15 +568,17 @@ func (s *Shell) renameHerdrTab(x *termSession, name string) {
 // termPoll is what one poll read: the lights, and — with a Herdr workspace —
 // its tabs and panes as they are now.
 type termPoll struct {
-	busy   []bool
-	synced bool
-	tabs   []herdr.Tab
-	panes  []herdr.Pane
+	busy    []bool            // per tab
+	procs   [][]herdr.Process // per tab, per pane of the snapshot (Herdr tabs)
+	layouts map[string]herdr.Layout
+	synced  bool
+	tabs    []herdr.Tab
+	panes   []herdr.Pane
 }
 
 // pollTermBusy re-reads the tabs' running lights (pgrep for local shells,
-// process-info for Herdr's) and reconciles the Herdr tab list, at most every
-// termBusyEvery, in the background; it is called from the frame while the
+// process-info for Herdr's panes) and reconciles the Herdr tab list, at most
+// every termBusyEvery, in the background; it is called from the frame while the
 // terminal shows.
 func (s *Shell) pollTermBusy() {
 	d := &s.term
@@ -428,13 +587,20 @@ func (s *Shell) pollTermBusy() {
 	}
 	d.busyPolling, d.busyAt = true, timeNow()
 	sessions := append([]*termSession(nil), d.sessions...)
+	snaps := make([][]*herdrPane, len(sessions))
+	for i, x := range sessions {
+		if x.hx != nil {
+			snaps[i] = append([]*herdrPane(nil), x.hx.panes...)
+		}
+	}
 	ws := ""
 	if d.hws != nil {
 		ws = d.hws.id
 	}
-	var got termPoll
+	got := termPoll{layouts: map[string]herdr.Layout{}}
 	s.pollAsync(func(ctx context.Context) {
 		got.busy = make([]bool, len(sessions))
+		got.procs = make([][]herdr.Process, len(sessions))
 		var c *herdr.Client
 		for i, x := range sessions {
 			if x.hx == nil {
@@ -444,8 +610,18 @@ func (s *Shell) pollTermBusy() {
 			if c == nil {
 				c, _ = s.w.herdrClient(ctx)
 			}
-			if c != nil && !x.connecting {
-				got.busy[i], _ = c.Busy(ctx, x.hx.paneID)
+			if c == nil || x.connecting {
+				continue
+			}
+			got.procs[i] = make([]herdr.Process, len(snaps[i]))
+			for j, p := range snaps[i] {
+				got.procs[i][j], _ = c.Process(ctx, p.id)
+				got.busy[i] = got.busy[i] || got.procs[i][j].Busy
+			}
+			if len(snaps[i]) > 1 {
+				if l, err := c.Layout(ctx, snaps[i][0].id); err == nil {
+					got.layouts[x.hx.tabID] = l
+				}
 			}
 		}
 		if c != nil && ws != "" {
@@ -456,14 +632,61 @@ func (s *Shell) pollTermBusy() {
 	}, func() {
 		d.busyPolling = false
 		for i, x := range sessions {
-			if !x.closed {
-				x.busy = got.busy[i]
+			if x.closed {
+				continue
+			}
+			x.busy = got.busy[i]
+			for j, p := range snaps[i] {
+				if j < len(got.procs[i]) {
+					p.busy, p.proc = got.procs[i][j].Busy, got.procs[i][j].Command
+				}
 			}
 		}
 		if got.synced {
 			s.reconcileHerdr(got)
 		}
+		for _, x := range sessions {
+			if x.hx != nil && !x.closed {
+				x.hx.useLayout(got.layouts[x.hx.tabID])
+			}
+		}
 	})
+}
+
+// useLayout takes Herdr's reading of the splits — when it is about the panes
+// this tab has now (a reading made before a split, or a close, is not).
+func (h *herdrTab) useLayout(l herdr.Layout) {
+	if len(l.Panes) == 0 {
+		return
+	}
+	tree := l.Tree()
+	have := map[string]bool{}
+	for _, p := range h.panes {
+		have[p.id] = true
+	}
+	ids := tree.Panes()
+	if len(ids) != len(h.panes) {
+		return
+	}
+	for _, id := range ids {
+		if !have[id] {
+			return
+		}
+	}
+	h.tree = tree
+}
+
+// layoutTree is what to draw: Herdr's splits, or — before they are known — the
+// panes side by side.
+func (h *herdrTab) layoutTree() *herdr.Node {
+	if h.tree != nil && len(h.tree.Panes()) == len(h.panes) {
+		return h.tree
+	}
+	ids := make([]string, len(h.panes))
+	for i, p := range h.panes {
+		ids[i] = p.id
+	}
+	return herdr.Row(ids)
 }
 
 // pollAsync is herdrAsync with a shorter leash: a poll that cannot finish in
@@ -486,7 +709,7 @@ func (s *Shell) pollAsync(work func(ctx context.Context), apply func()) {
 }
 
 // reconcileHerdr makes the tab strip say what Herdr says: tabs closed there go,
-// tabs opened there appear, names and pane counts follow.
+// tabs opened there appear, names follow, and so do each tab's panes.
 func (s *Shell) reconcileHerdr(p termPoll) {
 	d := &s.term
 	if d.hws == nil {
@@ -506,12 +729,8 @@ func (s *Shell) reconcileHerdr(p termPoll) {
 			gone = append(gone, x.id)
 			continue
 		}
-		x.base, x.hx.panes = t.Label, t.Panes
-		for _, pn := range p.panes {
-			if pn.ID == x.hx.paneID {
-				x.hx.cwd = pn.ForegroundCWD
-			}
-		}
+		x.base = t.Label
+		s.syncHerdrPanes(x, p.panes)
 	}
 	for _, id := range gone {
 		s.removeSession(id)
@@ -526,4 +745,48 @@ func (s *Shell) reconcileHerdr(p termPoll) {
 		d.sessions = append(d.sessions, x)
 	}
 	d.hws.tabs, d.hws.panes = len(p.tabs), len(p.panes)
+	if cur := d.cur(); cur != nil && cur.hx != nil && cur.t != nil {
+		s.attachHerdr(cur) // a pane opened in Herdr joins the tab in front
+	}
+}
+
+// syncHerdrPanes brings tab x's panes to Herdr's list: panes opened there are
+// added (and attached once the tab is in front), panes closed there leave,
+// names and folders follow.
+func (s *Shell) syncHerdrPanes(x *termSession, all []herdr.Pane) {
+	hx := x.hx
+	var now []herdr.Pane
+	for _, p := range all {
+		if p.TabID == hx.tabID {
+			now = append(now, p)
+		}
+	}
+	if len(now) == 0 {
+		return
+	}
+	live := map[string]herdr.Pane{}
+	for _, p := range now {
+		live[p.ID] = p
+		if q := hx.pane(p.ID); q != nil {
+			q.label, q.cwd = p.Label, p.ForegroundCWD
+			if q.title == "" {
+				q.title = p.Title
+			}
+		}
+	}
+	added := false
+	for _, p := range now {
+		if hx.pane(p.ID) == nil {
+			hx.panes = append(hx.panes, newHerdrPane(p))
+			added = true
+		}
+	}
+	for _, q := range append([]*herdrPane(nil), hx.panes...) {
+		if _, ok := live[q.id]; !ok {
+			s.dropPane(x, q)
+		}
+	}
+	if added {
+		hx.tree = nil // the next reading has the new pane's place
+	}
 }

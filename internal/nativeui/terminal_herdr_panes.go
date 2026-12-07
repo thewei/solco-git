@@ -1,0 +1,268 @@
+package nativeui
+
+/**
+ * [INPUT]: terminal_herdr.go 的 herdrTab / herdrPane（一个 Herdr tab 的多个 pane，每个 pane 一个 attach 客户端）、herdr 包的 Split / ClosePane / Layout 树、terminal_drawer.go 的 askTerminal / doTerminal
+ * [OUTPUT]: Terminal 的分屏（设计稿 tpane / vline）：向右 / 向下拆分当前 pane（--cwd 用当前 pane 的文件夹、--env SHELL）、关 pane（有前台进程先问，最后一个 pane = 关 tab）、缩放 pane（只在本 App 内，不改 Herdr 的缩放）、pane 头（图标、名字、进程 / 文件夹、缩放、关闭）、按 Herdr 的 layout 树画嵌套的横 / 竖分栏（占比 = Herdr 的 ratio）、点哪个 pane 键盘就在哪个 pane
+ * [POS]: 只有 Herdr 引擎有分屏；本地标签没有（按钮置灰并说明）。拆分后立刻在本地把树改好（Graft），不等下一次轮询，轮询的 layout 只在 pane 集合对得上时才采用。不做拖拽调比例、不改 Herdr 的 layout
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+import (
+	"context"
+	"log/slog"
+	"strconv"
+	"time"
+
+	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/thewei/solco-git/internal/herdr"
+)
+
+// canSplit is whether the tab in front can be split: a Herdr tab, attached.
+func (s *Shell) canSplit() bool {
+	cur := s.term.cur()
+	return cur != nil && cur.hx != nil && !cur.connecting && cur.hx.ap() != nil && s.term.shown()
+}
+
+// splitTerminal is Split Right / Split Down: a new pane next to the one that has
+// the keyboard, in its folder, running the shell chosen in Settings.
+func (s *Shell) splitTerminal(direction string) {
+	d := &s.term
+	x := d.cur()
+	if !s.canSplit() || s.w == nil {
+		return
+	}
+	base, dir, env := x.hx.ap(), x.liveDir(), s.herdrEnv()
+	var (
+		fresh herdr.Pane
+		err   error
+	)
+	s.herdrAsync(func(ctx context.Context) {
+		var c *herdr.Client
+		if c, err = s.w.herdrClient(ctx); err == nil {
+			fresh, err = c.Split(ctx, base.id, direction, dir, env...)
+		}
+	}, func() {
+		if x.closed || !s.hasSession(x) {
+			return
+		}
+		if err != nil {
+			slog.Warn("herdr split failed", "err_class", errClass(err))
+			d.note = tNow("Couldn't split the pane.")
+			return
+		}
+		d.note = ""
+		hx := x.hx
+		p := hx.pane(fresh.ID)
+		if p == nil { // (the poll may have found it already)
+			p = newHerdrPane(fresh)
+			hx.panes = append(hx.panes, p)
+		}
+		hx.tree = hx.layoutTree().Graft(base.id, direction, fresh.ID)
+		hx.zoomed = ""
+		s.attachHerdr(x)
+		s.focusPane(x, p)
+		x.focus = true
+		d.busyAt = time.Time{} // read the real layout soon
+	})
+}
+
+// zoomPane shows pane p alone, or — when it is the one shown alone — all again.
+func (s *Shell) zoomPane(x *termSession, p *herdrPane) {
+	if x.hx.zoomed == p.id {
+		x.hx.zoomed = ""
+	} else {
+		x.hx.zoomed = p.id
+	}
+	s.focusPane(x, p)
+	x.focus = true
+}
+
+// askClosePane is a pane's ×: the sheet first when a command runs in it; the
+// last pane of a tab is the tab's own close.
+func (s *Shell) askClosePane(x *termSession, p *herdrPane) {
+	d := &s.term
+	if len(x.hx.panes) == 1 {
+		s.askTerminal("close", x.id)
+		return
+	}
+	if s.paneBusy(p) {
+		d.ask, d.askID, d.askPane = "pane", x.id, p.id
+		return
+	}
+	s.closeHerdrPane(x, p.id)
+}
+
+// paneBusy asks Herdr whether a command runs in the pane (when the user acts,
+// never per frame).
+func (s *Shell) paneBusy(p *herdrPane) bool {
+	if s.w == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
+	defer cancel()
+	c, err := s.w.herdrClient(ctx)
+	if err != nil {
+		return false
+	}
+	busy, _ := c.Busy(ctx, p.id)
+	return busy
+}
+
+// closeHerdrPane ends the Herdr pane (and what runs in it) and takes it off the
+// tab at once.
+func (s *Shell) closeHerdrPane(x *termSession, id string) {
+	p := x.hx.pane(id)
+	if p == nil {
+		return
+	}
+	if len(x.hx.panes) == 1 {
+		s.doTerminal("close", x.id)
+		return
+	}
+	s.herdrAsync(func(ctx context.Context) {
+		if c, err := s.w.herdrClient(ctx); err == nil {
+			if err := c.ClosePane(ctx, id); err != nil {
+				slog.Warn("herdr pane close failed", "err_class", errClass(err))
+			}
+		}
+	}, func() {})
+	s.dropPane(x, p)
+}
+
+// herdrPanes draws the tab's panes as Herdr split them: a nested row / column
+// per split, one pane alone when it is zoomed.
+func (s *Shell) herdrPanes(c *ui.Context, x *termSession) {
+	hx := x.hx
+	if hx.zoomed != "" {
+		if p := hx.pane(hx.zoomed); p != nil {
+			s.herdrPaneView(c, x, p, true)
+			return
+		}
+		hx.zoomed = ""
+	}
+	s.herdrNode(c, x, hx.layoutTree(), "0")
+}
+
+// herdrNode draws one node of the split tree; path names it (the keys of its
+// children), so the terminals' views keep their state while the tree changes.
+func (s *Shell) herdrNode(c *ui.Context, x *termSession, n *herdr.Node, path string) {
+	switch {
+	case n == nil:
+	case n.A == nil:
+		if p := x.hx.pane(n.Pane); p != nil {
+			s.herdrPaneView(c, x, p, false)
+		}
+	default:
+		t := c.Theme()
+		tokens := s.tokens(t.Dark)
+		ratio := clampF(float32(n.Ratio), 0.1, 0.9)
+		side := n.Direction == "right"
+		key := c.Key("hx-split:" + strconv.Itoa(x.id) + ":" + path)
+		var box ui.Element
+		if side {
+			box = ui.Row(key)
+		} else {
+			box = ui.Column(key)
+		}
+		box.FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+			first := ui.Column(c.Key("hx-a:" + strconv.Itoa(x.id) + ":" + path)).Basis(0).Grow(ratio).MinWidth(0).MinHeight(0)
+			second := ui.Column(c.Key("hx-b:" + strconv.Itoa(x.id) + ":" + path)).Basis(0).Grow(1 - ratio).MinWidth(0).MinHeight(0)
+			if side {
+				first.FillHeight()
+				second.FillHeight()
+			} else {
+				first.FillWidth()
+				second.FillWidth()
+			}
+			first.Children(func() { s.herdrNode(c, x, n.A, path+"a") })
+			line := ui.Box(c.Key("hx-line:" + strconv.Itoa(x.id) + ":" + path)).Shrink(0).Background(tokens.BorderSubtle)
+			if side {
+				line.Width(1).FillHeight()
+			} else {
+				line.Height(1).FillWidth()
+			}
+			second.Children(func() { s.herdrNode(c, x, n.B, path+"b") })
+		})
+	}
+}
+
+// herdrPaneView is one pane: its header, and its terminal under it.
+func (s *Shell) herdrPaneView(c *ui.Context, x *termSession, p *herdrPane, alone bool) {
+	t := c.Theme()
+	tokens := s.tokens(t.Dark)
+	k := gorexColorsOf(t.Dark)
+	many := len(x.hx.panes) > 1
+	active := x.hx.ap() == p
+	key := strconv.Itoa(x.id) + ":" + p.id
+	ui.Column(c.Key("hx-pane:" + key)).FillWidth().FillHeight().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+		if many {
+			s.herdrPaneHead(c, x, p, active, alone, tokens, k)
+		}
+		switch {
+		case p.t != nil:
+			view := terminal.View(c.Key("hx-view:"+key), p.t).Fill()
+			switch {
+			case active && x.focus:
+				view.AutoFocus()
+				x.focus = false
+			case view.Focused() && !active:
+				s.focusPane(x, p) // a click in a pane brings the keyboard to it
+			}
+		case p.exited:
+			ui.Text(c, T(c, "Disconnected from Herdr")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S, 12)
+		}
+	})
+}
+
+// herdrPaneHead is the strip over a pane: icon, name, what runs, zoom, close.
+func (s *Shell) herdrPaneHead(c *ui.Context, x *termSession, p *herdrPane, active, alone bool, tokens DesignTokens, k *gorexColors) {
+	t := c.Theme()
+	key := strconv.Itoa(x.id) + ":" + p.id
+	head := ui.Row(c.Key("hx-head:"+key)).FillWidth().Height(24).Shrink(0).Padding(0, 4, 0, 8).Gap(6).AlignItems(ui.Center).
+		BorderWidth(0, 0, 1, 0).BorderColor(tokens.BorderSubtle)
+	if active {
+		head.Background(tokens.SidebarSelect)
+	}
+	head.Children(func() {
+		ui.Icon(c, iconTerminal).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
+		weight := WeightMedium
+		if active {
+			weight = WeightSemibold
+		}
+		name := p.name(s.shellBase())
+		ui.Text(c, name).FontSize(Typography().Caption).FontWeight(weight).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Text(c, s.paneProcess(p, x, name)).FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(2)
+		ui.Spacer(c)
+		if p.busy {
+			ui.Box(c).Size(6, 6).Radius(Radius().Pill).Background(tokens.StatusColor(ToneWorking, t.Dark)).Shrink(0)
+		}
+		zoomLabel := T(c, "Zoom pane")
+		if alone {
+			zoomLabel = T(c, "Show all panes")
+		}
+		if gorexIconButton(c.Key("hx-zoom:"+key), k, iconZoom, zoomLabel, zoomLabel, alone, 20, 11).Clicked() {
+			s.zoomPane(x, p)
+		}
+		if gorexIconButton(c.Key("hx-close:"+key), k, iconClose, T(c, "Close pane"), T(c, "Close pane"), false, 20, 11).Clicked() {
+			s.askClosePane(x, p)
+		}
+	})
+}
+
+// paneProcess is the header's second line: the command that runs, or the shell
+// and the folder it is in.
+func (s *Shell) paneProcess(p *herdrPane, x *termSession, name string) string {
+	if p.busy && p.proc != "" {
+		return p.proc
+	}
+	dir := p.cwd
+	if dir == "" {
+		dir = x.dir
+	}
+	if name == s.shellBase() { // the name already says the shell
+		return tildePath(dir)
+	}
+	return s.shellBase() + " · " + tildePath(dir)
+}

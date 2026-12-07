@@ -267,6 +267,8 @@ type Pane struct {
 	CWD           string `json:"cwd"`
 	ForegroundCWD string `json:"foreground_cwd"`
 	Focused       bool   `json:"focused"`
+	Label         string `json:"label"`                   // the name given with pane rename
+	Title         string `json:"terminal_title_stripped"` // what the program set
 }
 
 func decode(raw json.RawMessage, into any) error {
@@ -410,24 +412,244 @@ func (c *Client) PaneExists(ctx context.Context, pane string) (bool, error) {
 	return err == nil, err
 }
 
-// Busy is whether a command runs in the pane's foreground. An idle shell is
-// its own foreground process group (it also is while it reads its rc files), a
-// command gets a group of its own.
-func (c *Client) Busy(ctx context.Context, pane string) (bool, error) {
+// Process is what a pane runs in its foreground.
+type Process struct {
+	Busy    bool   // a command, not the idle shell
+	Command string // the command line of the foreground group's leader, when Busy
+}
+
+// Process says what runs in the pane's foreground. An idle shell is its own
+// foreground process group (it also is while it reads its rc files), a command
+// gets a group of its own.
+func (c *Client) Process(ctx context.Context, pane string) (Process, error) {
 	raw, err := c.call(ctx, "pane", "process-info", "--pane", pane)
 	if err != nil {
-		return false, err
+		return Process{}, err
 	}
 	var r struct {
 		Info struct {
 			Group    int `json:"foreground_process_group_id"`
 			ShellPID int `json:"shell_pid"`
+			Procs    []struct {
+				PID     int    `json:"pid"`
+				Cmdline string `json:"cmdline"`
+			} `json:"foreground_processes"`
 		} `json:"process_info"`
 	}
 	if err := decode(raw, &r); err != nil {
-		return false, err
+		return Process{}, err
 	}
-	return r.Info.Group != 0 && r.Info.ShellPID != 0 && r.Info.Group != r.Info.ShellPID, nil
+	in := r.Info
+	if in.Group == 0 || in.ShellPID == 0 || in.Group == in.ShellPID {
+		return Process{}, nil
+	}
+	p := Process{Busy: true}
+	for _, q := range in.Procs {
+		if q.PID == in.Group {
+			p.Command = q.Cmdline
+		}
+	}
+	return p, nil
+}
+
+// Busy is whether a command runs in the pane's foreground.
+func (c *Client) Busy(ctx context.Context, pane string) (bool, error) {
+	p, err := c.Process(ctx, pane)
+	return p.Busy, err
+}
+
+// Rect is a cell rectangle of Herdr's layout area.
+type Rect struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"width"`
+	H int `json:"height"`
+}
+
+func (r Rect) union(o Rect) Rect {
+	x0, y0 := min(r.X, o.X), min(r.Y, o.Y)
+	x1, y1 := max(r.X+r.W, o.X+o.W), max(r.Y+r.H, o.Y+o.H)
+	return Rect{x0, y0, x1 - x0, y1 - y0}
+}
+
+// Layout is how a tab's panes are split.
+type Layout struct {
+	Area    Rect         `json:"area"`
+	Panes   []LayoutPane `json:"panes"`
+	Splits  []Split      `json:"splits"`
+	Focused string       `json:"focused_pane_id"`
+}
+
+type LayoutPane struct {
+	ID      string `json:"pane_id"`
+	Rect    Rect   `json:"rect"`
+	Focused bool   `json:"focused"`
+}
+
+type Split struct {
+	ID        string  `json:"id"`
+	Direction string  `json:"direction"` // "right": side by side; "down": stacked
+	Ratio     float64 `json:"ratio"`     // the first child's share
+	Rect      Rect    `json:"rect"`
+}
+
+// Layout reads the split layout of the tab the pane is in.
+func (c *Client) Layout(ctx context.Context, pane string) (Layout, error) {
+	raw, err := c.call(ctx, "pane", "layout", "--pane", pane)
+	if err != nil {
+		return Layout{}, err
+	}
+	var r struct {
+		Layout Layout `json:"layout"`
+	}
+	return r.Layout, decode(raw, &r)
+}
+
+// Node is the layout as a tree: a leaf is one pane, an inner node is a split
+// of two subtrees (A is left / top).
+type Node struct {
+	Pane      string
+	Direction string
+	Ratio     float64
+	A, B      *Node
+}
+
+// Tree rebuilds the split tree from the flat list Herdr answers with: a split's
+// rectangle is exactly the bounding box of the panes under it, so each split is
+// matched by the box of the panes that fall on one side of it. A layout that
+// does not add up (a Herdr that changed shape) degrades to a plain row of the
+// panes instead of failing.
+func (l Layout) Tree() *Node {
+	if len(l.Panes) == 0 {
+		return nil
+	}
+	return l.build(l.Panes)
+}
+
+func box(ps []LayoutPane) Rect {
+	r := ps[0].Rect
+	for _, p := range ps[1:] {
+		r = r.union(p.Rect)
+	}
+	return r
+}
+
+func (l Layout) build(ps []LayoutPane) *Node {
+	if len(ps) == 1 {
+		return &Node{Pane: ps[0].ID}
+	}
+	b := box(ps)
+	for _, sp := range l.Splits {
+		if sp.Rect != b {
+			continue
+		}
+		var first, second []LayoutPane
+		for _, p := range ps {
+			var mid, edge int
+			if sp.Direction == "right" {
+				mid, edge = p.Rect.X*2+p.Rect.W, 2*b.X+int(float64(b.W)*sp.Ratio*2)
+			} else {
+				mid, edge = p.Rect.Y*2+p.Rect.H, 2*b.Y+int(float64(b.H)*sp.Ratio*2)
+			}
+			if mid < edge {
+				first = append(first, p)
+			} else {
+				second = append(second, p)
+			}
+		}
+		if len(first) == 0 || len(second) == 0 {
+			continue
+		}
+		return &Node{Direction: sp.Direction, Ratio: sp.Ratio, A: l.build(first), B: l.build(second)}
+	}
+	// no split explains this group: a row of equal panes
+	ids := make([]string, len(ps))
+	for i, p := range ps {
+		ids[i] = p.ID
+	}
+	return Row(ids)
+}
+
+// Without is the tree with the pane taken out: its sibling takes the room.
+// nil when it was the only pane.
+func (n *Node) Without(pane string) *Node {
+	switch {
+	case n == nil:
+		return nil
+	case n.A == nil:
+		if n.Pane == pane {
+			return nil
+		}
+		return n
+	}
+	a, b := n.A.Without(pane), n.B.Without(pane)
+	switch {
+	case a == nil:
+		return b
+	case b == nil:
+		return a
+	}
+	return &Node{Direction: n.Direction, Ratio: n.Ratio, A: a, B: b}
+}
+
+// Graft is the tree with a new pane split off pane (direction as for Split):
+// the two share the room the old one had. A tree that does not hold pane comes
+// back unchanged.
+func (n *Node) Graft(pane, direction, fresh string) *Node {
+	switch {
+	case n == nil:
+		return nil
+	case n.A == nil:
+		if n.Pane != pane {
+			return n
+		}
+		return &Node{Direction: direction, Ratio: 0.5, A: n, B: &Node{Pane: fresh}}
+	}
+	return &Node{Direction: n.Direction, Ratio: n.Ratio, A: n.A.Graft(pane, direction, fresh), B: n.B.Graft(pane, direction, fresh)}
+}
+
+// Panes lists the tree's panes, first to last.
+func (n *Node) Panes() []string {
+	switch {
+	case n == nil:
+		return nil
+	case n.A == nil:
+		return []string{n.Pane}
+	}
+	return append(n.A.Panes(), n.B.Panes()...)
+}
+
+// Row is the tree of panes side by side, equal; what shows until Herdr's own
+// layout has been read.
+func Row(panes []string) *Node {
+	if len(panes) == 0 {
+		return nil
+	}
+	n := &Node{Pane: panes[len(panes)-1]}
+	for i := len(panes) - 2; i >= 0; i-- {
+		n = &Node{Direction: "right", Ratio: 1 / float64(len(panes)-i), A: &Node{Pane: panes[i]}, B: n}
+	}
+	return n
+}
+
+// Split opens a pane beside (direction "right") or under ("down") the pane,
+// starting in dir; env as for CreateWorkspace.
+func (c *Client) Split(ctx context.Context, pane, direction, dir string, env ...string) (Pane, error) {
+	a := []string{"pane", "split", pane, "--direction", direction, "--cwd", dir, "--no-focus"}
+	raw, err := c.call(ctx, append(a, envArgs(env)...)...)
+	if err != nil {
+		return Pane{}, err
+	}
+	var r struct {
+		Pane Pane `json:"pane"`
+	}
+	return r.Pane, decode(raw, &r)
+}
+
+// ClosePane ends one pane and what runs in it.
+func (c *Client) ClosePane(ctx context.Context, pane string) error {
+	_, err := c.call(ctx, "pane", "close", pane)
+	return err
 }
 
 // AttachCommand is the command that shows a terminal in a pty of our own. It
