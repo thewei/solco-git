@@ -338,12 +338,19 @@ func (s *Shell) navList(c *ui.Context, nav *listNav, ctx keyContext, autoFocus b
 func (s *Shell) navVirtualList(c *ui.Context, nav *listNav, state *ui.ListState, ctx keyContext, autoFocus bool, navRows []navRow, rowCount int, rowIndex func(key string) int, padTop, padX, padBottom float32, buildRow func(int)) {
 	nav.begin(s.navPass(), autoFocus)
 	nav.seed(navRows)
+	wantIdx := -1
 	if nav.apply != "" {
-		if idx := rowIndex(nav.apply); idx >= 0 {
-			state.ScrollTo(idx, ui.Center)
+		if wantIdx = rowIndex(nav.apply); wantIdx >= 0 {
+			state.ScrollIntoView(wantIdx)
 		}
 	}
 	list := ui.List(c, state, rowCount, buildRow).Grow(1).MinHeight(0).Padding(padTop, padX, padBottom).FocusGroup(ui.Vertical)
+	// If the target row was off-screen before ScrollIntoView took effect,
+	// carry the focus request into the next pass once the row is in view.
+	if nav.apply != "" && wantIdx >= 0 && nav.want == "" {
+		nav.want = nav.apply
+		c.AnimationFrame()
+	}
 	nav.finish(c)
 	s.keymapPass(list, ctx)
 }

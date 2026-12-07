@@ -403,7 +403,7 @@ func (w *Window) quickGraphBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		msg = tNow("No matches")
 	}
 	if reveal && n > 0 {
-		qo.list.ScrollTo(q.sel, ui.Center)
+		qo.list.ScrollIntoView(q.sel)
 	}
 	count := n
 	hashIdx := -1

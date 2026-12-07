@@ -123,6 +123,7 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 	}
 	if changed {
 		q.sel = 0
+		q.qo.list.ScrollTo(0, ui.Start)
 	}
 	q.qo.markDone(q.tab == quickTabAll)
 }
@@ -473,7 +474,7 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		msg = tNow("No matches")
 	}
 	if reveal && n > 0 {
-		qo.list.ScrollTo(q.sel, ui.Center)
+		qo.list.ScrollIntoView(q.sel)
 	}
 	count := n
 	if msg != "" {
