@@ -263,10 +263,10 @@ func (s *Shell) collectDirectoryRows(dir string, level int, rows *[]filesTreeRow
 	}
 	switch visible := countVisible(entries, func(e filesview.Entry) bool { return s.filesIgnored(e) }); {
 	case len(entries) == 0:
-		*rows = append(*rows, filesTreeRow{kind: filesTreeRowMuted, level: level, msg: "Empty"})
+		*rows = append(*rows, filesTreeRow{kind: filesTreeRowMuted, level: level, msg: tNow("Empty")})
 		return
 	case visible == 0:
-		*rows = append(*rows, filesTreeRow{kind: filesTreeRowMuted, level: level, msg: "Hidden by ignore rules"})
+		*rows = append(*rows, filesTreeRow{kind: filesTreeRowMuted, level: level, msg: tNow("Hidden by ignore rules")})
 		return
 	}
 	for _, e := range entries {
@@ -325,7 +325,7 @@ func (s *Shell) renderDirectoryList(c *ui.Context, root string) {
 				ui.Spinner(c).Size(10, 10)
 			})
 		case filesTreeRowMuted:
-			filesMutedRow(c, T(c, r.msg), r.level)
+			filesMutedRow(c, r.msg, r.level)
 		case filesTreeRowEntry:
 			e := r.entry
 			glyph, kind := iconFile, "File"
