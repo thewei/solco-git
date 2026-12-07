@@ -353,12 +353,12 @@ func filesSearchDir(rel string) string {
 	return ""
 }
 
-func filesSearchDirText(c *ui.Context, dir string) {
+func filesSearchDirText(c *ui.Context, dir string, marks [][2]int) {
 	if dir == "" {
 		return
 	}
-	ui.Text(c, dir).Font(gdCodeFont()).FontSize(Typography().Micro).TextColor(c.Theme().TextMuted).
-		SingleLine().Shrink(3).MinWidth(0)
+	highlightedText(c, dir, marks).Font(gdCodeFont()).FontSize(Typography().Micro).TextColor(c.Theme().TextMuted).
+		Shrink(3).MinWidth(0)
 }
 
 // filesSearchMenu is a hit's right-click menu: the tree row's own.
@@ -390,10 +390,10 @@ func (s *Shell) filesSearchNameRows(c *ui.Context, root string) {
 		abs := filepath.Join(root, rel)
 		dir := filesSearchDir(rel)
 		_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-			Key: "find-file:" + rel, Title: filepath.Base(rel), Label: tNowf("File {0}", rel), Tooltip: rel,
+			Key: "find-file:" + rel, Title: filepath.Base(rel), Marks: rangesWithin(pathMatchRanges(rel, st.query), len(rel)-len(filepath.Base(rel)), len(rel)), Label: tNowf("File {0}", rel), Tooltip: rel,
 			Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
 			Menu:     s.filesSearchMenu(root, rel),
-			Trailing: func() { filesSearchDirText(c, dir) },
+			Trailing: func() { filesSearchDirText(c, dir, rangesWithin(pathMatchRanges(rel, st.query), 0, len(dir))) },
 		})
 		if clicked {
 			s.openFilePreview(abs)
@@ -439,7 +439,7 @@ func (s *Shell) filesSearchContentRows(c *ui.Context, root string) {
 			Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
 			Menu: s.filesSearchMenu(root, f.Path),
 			Trailing: func() {
-				filesSearchDirText(c, dir)
+				filesSearchDirText(c, dir, nil)
 				ui.Text(c, itoa(n)).FontSize(Typography().Micro).TextColor(c.Theme().TextMuted).Shrink(0).Margin(0, 0, 0, 6)
 			},
 		})
@@ -470,17 +470,16 @@ func (s *Shell) filesSearchMatchRow(c *ui.Context, abs string, m filesview.Conte
 	row.Children(func() {
 		ui.Text(c, itoa(m.Line)).Font(gdCodeFont()).FontSize(Typography().Micro).TextColor(t.TextMuted).
 			Width(28).Shrink(0).SingleLine().PassThrough()
-		spans := []ui.Span{{Text: m.Text, Color: t.Text}}
-		if m.Start >= 0 && m.End <= len(m.Text) && m.Start < m.End {
-			mark := gdPaletteFor(t).match
-			spans = []ui.Span{
-				{Text: m.Text[:m.Start], Color: t.Text},
-				{Text: m.Text[m.Start:m.End], Color: t.Text, Background: mark},
-				{Text: m.Text[m.End:], Color: t.Text},
-			}
+		// Every occurrence is marked, in the one search colour; the first
+		// hit's own range stands in when the line has no literal copy of the
+		// query (a case fold that changes length).
+		ranges := textMatchRanges(m.Text, s.filesSearch.query)
+		if len(ranges) == 0 && m.Start >= 0 && m.End <= len(m.Text) && m.Start < m.End {
+			ranges = [][2]int{{m.Start, m.End}}
 		}
+		spans := markedSpans(m.Text, 0, len(m.Text), ranges, searchMarkColor(t))
 		ui.Box(c).Grow(1).MinWidth(0).ClipX().PassThrough().Children(func() {
-			ui.RichText(c, spans...).Font(gdCodeFont()).FontSize(Typography().BodySmall).NoWrap().PassThrough()
+			ui.RichText(c, spans...).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.Text).NoWrap().PassThrough()
 		})
 	})
 	return row.Clicked()

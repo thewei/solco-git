@@ -25,16 +25,16 @@ func splitFileExt(name string) (stem, ext string) {
 // fileNameLabel is a file row's name: when the row is too narrow the stem
 // ends in an ellipsis and the extension stays, so session-index.json and
 // session-index_test.json no longer both read as "session-in…".
-func fileNameLabel(c *ui.Context, name, tooltip string) ui.Element {
+func fileNameLabel(c *ui.Context, name, tooltip string, marks [][2]int) ui.Element {
 	size := Typography().Body
 	stem, ext := splitFileExt(name)
 	if ext == "" {
-		return tipped(c, ui.Text(c, name).FontSize(size).SingleLine().Grow(1).Shrink(1).MinWidth(0), tooltip)
+		return tipped(c, highlightedText(c, name, marks).FontSize(size).Grow(1).Shrink(1).MinWidth(0), tooltip)
 	}
 	row := ui.Row(c).Grow(1).Shrink(1).MinWidth(0).Label(name) // one name for screen readers and lookups
 	row.Children(func() {
-		ui.Text(c, stem).FontSize(size).SingleLine().Shrink(1).MinWidth(0)
-		ui.Text(c, ext).FontSize(size).SingleLine().Shrink(0)
+		highlightedText(c, stem, rangesWithin(marks, 0, len(stem))).FontSize(size).Shrink(1).MinWidth(0)
+		highlightedText(c, ext, rangesWithin(marks, len(stem), len(name))).FontSize(size).Shrink(0)
 	})
 	return tipped(c, row, tooltip)
 }

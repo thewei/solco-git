@@ -289,7 +289,7 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 				s.reviewCommit(cmp.Or(chip.review, cm.Hash))
 				s.revealInSidebar(chip.target)
 			})
-			gitCommitSubject(c, cm.Subject, subjectColor)
+			gitCommitSubject(c, cm.Subject, subjectColor, tokenMatchRanges(cm.Subject, s.gitCommitFilter))
 			if !flat && fold.foldable(cm.Hash) {
 				s.foldToggle(c, cm.Hash, foldedCounts[cm.Hash])
 			}
@@ -308,11 +308,11 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 					tipped(c, ui.Row(c).Width(w).Shrink(0).Gap(5).AlignItems(ui.Center), cm.Author).Children(func() {
 						authorAvatar(c, cm.Author, commitAvatarSize)
 						if named {
-							ui.Text(c, cm.Author).FontSize(Typography().BodySmall).TextColor(muted).Grow(1).MinWidth(0).SingleLine()
+							highlightedText(c, cm.Author, textMatchRanges(cm.Author, s.gitCommitFilter)).FontSize(Typography().BodySmall).TextColor(muted).Grow(1).MinWidth(0)
 						}
 					})
 				case "hash":
-					ui.Text(c, cm.Short).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(ref).Width(w).Shrink(0).SingleLine()
+					highlightedText(c, cm.Short, hashMatchRanges(cm.Hash, cm.Short, s.gitCommitFilter)).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(ref).Width(w).Shrink(0)
 				case "date":
 					ui.Text(c, gdRelativeTime(c.Locale(), cm.Time)).FontSize(Typography().BodySmall).TextColor(muted).Width(w).Shrink(0).SingleLine()
 				}

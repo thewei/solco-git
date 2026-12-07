@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: filesview.MatchFiles 的匹配规则（逐词：名字前缀 / 名字子串 / 路径子串 / 名字子序列 / 路径子序列）；markdown.DefaultTheme 的 Mark 色
- * [OUTPUT]: 全站共用的搜索高亮：pathMatchRanges（路径的逐词命中，同 MatchFiles 的排序规则）、textMatchRanges（文本里查询的每处出现，大小写不敏感）、mergeRanges、markedSpans（按范围切成 RichText 的 Span）、highlightedText（一步画出带高亮的单行文字）、searchMarkColor；Quick Open、侧栏过滤、提交列表、文件内容搜索、提交内查找都用它
+ * [OUTPUT]: 全站共用的搜索高亮：pathMatchRanges（路径的逐词命中，同 MatchFiles 的排序规则）、textMatchRanges（文本里查询的每处出现，大小写不敏感）、tokenMatchRanges（逐词的每处出现，给提交说明）、rangesWithin（把范围裁到一段文字里）、hashMatchRanges（哈希前缀命中）、nameMatchRanges（短名字里的命中：逐词子串，不行就按字母顺序；树行 / 分支 / 表格单元格用）、mergeRanges、markedSpans（按范围切成 RichText 的 Span）、highlightedText（一步画出带高亮的单行文字）、searchMarkColor；Quick Open、侧栏过滤、提交列表、文件内容搜索、提交内查找都用它
  * [POS]: 2026-12-07 从 quick_open_match.go 提出（原先只有 Quick Open 用）；匹配规则在 solco-gitkit 里，这里只重放"命中了哪里"，不改变排序；大小写折叠改变字节数的路径 / 行不标（宁可不标也不标错位置）；颜色与 Markdown 的查找标记同一个
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -90,6 +90,16 @@ func textMatchRanges(text, query string) [][2]int {
 	}
 }
 
+// tokenMatchRanges is every occurrence of each whitespace-separated word of
+// query in text (case-insensitive): where a commit's words matched.
+func tokenMatchRanges(text, query string) [][2]int {
+	var out [][2]int
+	for _, w := range strings.Fields(query) {
+		out = append(out, textMatchRanges(text, w)...)
+	}
+	return mergeRanges(out)
+}
+
 // mergeRanges sorts ranges and joins the ones that touch or overlap.
 func mergeRanges(rs [][2]int) [][2]int {
 	if len(rs) < 2 {
@@ -137,4 +147,40 @@ func highlightedText(c *ui.Context, text string, ranges [][2]int) ui.Element {
 		return ui.Text(c, text).SingleLine()
 	}
 	return ui.RichText(c, markedSpans(text, 0, len(text), ranges, searchMarkColor(c.Theme()))...).SingleLine()
+}
+
+// nameMatchRanges is where query matched in a short name — the title of a
+// tree row, a branch, a table cell: each word as a substring, else its letters
+// in order. No match (or an empty query) marks nothing.
+func nameMatchRanges(name, query string) [][2]int {
+	if strings.TrimSpace(query) == "" {
+		return nil
+	}
+	if _, ranges, ok := refMatch(name, query); ok {
+		return ranges
+	}
+	return nil
+}
+
+// rangesWithin keeps the part of rs inside whole[from:to], shifted to index
+// that piece: a row that draws a path in two texts (name, folder) marks each.
+func rangesWithin(rs [][2]int, from, to int) [][2]int {
+	var out [][2]int
+	for _, r := range rs {
+		a, b := max(r[0], from), min(r[1], to)
+		if a < b {
+			out = append(out, [2]int{a - from, b - from})
+		}
+	}
+	return out
+}
+
+// hashMatchRanges marks the leading characters of a short hash that a
+// hex-prefix query typed.
+func hashMatchRanges(hash, short, query string) [][2]int {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if len(q) < 1 || !strings.HasPrefix(hash, q) {
+		return nil
+	}
+	return [][2]int{{0, min(len(q), len(short))}}
 }

@@ -501,24 +501,6 @@ func TestQuickRowsListRepositoriesThenRecentsNotInTheList(t *testing.T) {
 	}
 }
 
-func TestSplitMatchCutsAroundTheFirstToken(t *testing.T) {
-	cases := []struct{ name, query, pre, mid, post string }{
-		{"solco-git", "", "solco-git", "", ""},
-		{"solco-git", "git", "solco-", "git", ""},
-		{"Solco-Git", "git", "Solco-", "Git", ""},
-		{"solco-git", "sol", "", "sol", "co-git"},
-		{"solco-git", "zzz", "solco-git", "", ""},
-		{"solco-git", "git sol", "solco-", "git", ""}, // the first token only
-		{"İstanbul", "ist", "İstanbul", "", ""},       // a case fold that changes length is not sliced
-	}
-	for _, c := range cases {
-		pre, mid, post := splitMatch(c.name, c.query)
-		if pre != c.pre || mid != c.mid || post != c.post {
-			t.Errorf("splitMatch(%q, %q) = %q|%q|%q, want %q|%q|%q", c.name, c.query, pre, mid, post, c.pre, c.mid, c.post)
-		}
-	}
-}
-
 func TestFetchedAgoReadsNaturally(t *testing.T) {
 	cases := map[time.Duration]string{
 		0:                        "just now",

@@ -180,15 +180,16 @@ func gitCommitChips(c *ui.Context, chips []gitChip, accent ui.Color, click func(
 // gitCommitSubject draws a commit subject on one line. A conventional-commit
 // type ("feat:", "fix(ui):") is set in bold, as Fork does, so the kind of a
 // change reads before its words.
-func gitCommitSubject(c *ui.Context, subject string, color ui.Color) {
+func gitCommitSubject(c *ui.Context, subject string, color ui.Color, marks [][2]int) {
 	kind, rest, ok := splitConventionalSubject(subject)
 	if !ok {
-		ui.Text(c, subject).FontSize(Typography().Body).TextColor(color).Grow(1).MinWidth(0).SingleLine()
+		highlightedText(c, subject, marks).FontSize(Typography().Body).TextColor(color).Grow(1).MinWidth(0)
 		return
 	}
 	ui.Row(c).Grow(1).MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, kind).FontSize(Typography().Body).FontWeight(WeightSemibold).TextColor(color).Shrink(0).SingleLine()
-		ui.Text(c, rest).FontSize(Typography().Body).TextColor(color).Grow(1).MinWidth(0).SingleLine()
+		cut := len(subject) - len(rest)
+		highlightedText(c, kind, rangesWithin(marks, 0, len(kind))).FontSize(Typography().Body).FontWeight(WeightSemibold).TextColor(color).Shrink(0)
+		highlightedText(c, rest, rangesWithin(marks, cut, len(subject))).FontSize(Typography().Body).TextColor(color).Grow(1).MinWidth(0)
 	})
 }
 

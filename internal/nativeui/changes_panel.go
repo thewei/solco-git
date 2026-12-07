@@ -178,7 +178,7 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 		if node.Dir {
 			ui.Icon(c, iconFolder).FontSize(treeGlyphW).TextColor(muted).Shrink(0)
 			ui.Box(c).Width(treeTitleGap).Shrink(0).PassThrough()
-			tipped(c, ui.Text(c, node.Name).FontSize(Typography().Body).FontWeight(WeightMedium).SingleLine().Grow(1).Shrink(1).MinWidth(0), node.Path)
+			tipped(c, highlightedText(c, node.Name, nameMatchRanges(node.Name, s.changes.filter)).FontSize(Typography().Body).FontWeight(WeightMedium).Grow(1).Shrink(1).MinWidth(0), node.Path)
 			if !s.gdReviewingCommit() && (pane == gdViewUnstaged || pane == gdViewStaged) {
 				paths := gitDirectoryPaths(s.gitSnapshot(), node.Path, pane)
 				if len(paths) > 0 {
@@ -205,7 +205,7 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 		ui.Box(c).Width(treeTitleGap).Shrink(0).PassThrough()
 		// Full path on hover (F113): the 250px pane truncates names so
 		// service_index.go and service_index_test.go read as the same row.
-		name := fileNameLabel(c, node.Name, node.Path)
+		name := fileNameLabel(c, node.Name, node.Path, nameMatchRanges(node.Name, s.changes.filter))
 		if viewed && !(selected && focused) {
 			name.TextColor(t.TextMuted)
 		}

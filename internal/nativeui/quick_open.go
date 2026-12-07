@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: quick_launch.go 的浮层与 quickLaunch 状态、files_search.go 的文件索引（filesSearchEnsureIndex）、filesview.MatchFiles / SearchContent、editor.State
- * [OUTPUT]: 快开的 Files 与 Text 两个标签（2026-11-13 决定第 (3) 条，E2）：⌘P（Files：当前仓库的文件名，子序列匹配，空输入列最近打开的）、⇧⌘F（Text：内容搜索，停顿后才起进程）；↑↓ 选、↵ 打开（Text 落在命中行）、⌘↵ 在 Files 树里定位但不打开（切到 Files、展开、行标成选中并滚到位，右侧已打开的文件不动）、⌥↵ 在 Finder 里显示、右侧只读预览（Files 看开头，Text 落在命中行）；Repos 标签就是原 Quick Launch（⇧⌘O）
+ * [OUTPUT]: 快开的五个标签：Files / Text（2026-11-13 决定第 (3) 条，E2）与 Commits / Branches & tags（2026-12-07，见 quick_search.go：提交说明走 gitkit 的 SearchCommits，引用在内存里按名字找，↵ 切到 Commits 并选中），⌘P（Files：当前仓库的文件名，子序列匹配，空输入列最近打开的）、⇧⌘F（Text：内容搜索，停顿后才起进程）；↑↓ 选、↵ 打开（Text 落在命中行）、⌘↵ 在 Files 树里定位但不打开（切到 Files、展开、行标成选中并滚到位，右侧已打开的文件不动）、⌥↵ 在 Finder 里显示、右侧只读预览（Files 看开头，Text 落在命中行）；Repos 标签就是原 Quick Launch（⇧⌘O）
  * [POS]: 不需要 fzf：匹配是 filesview 的 Go 实现；索引与侧栏搜索共用同一份（刷新 / 文件操作后一并失效）；预览读文件的前 256 KiB，不是 Files 视图的那一个编辑器
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,8 @@ import (
 const (
 	quickTabFiles = iota
 	quickTabText
+	quickTabCommits
+	quickTabRefs
 	quickTabRepos
 )
 
@@ -49,6 +51,15 @@ type quickOpenState struct {
 	total   int
 	note    string
 	loading bool
+	capped  bool // the rows are the newest N of more
+
+	// The Commits and Branches & tags tabs' rows (quick_search.go) and the
+	// selected commit's whole message.
+	commits []quickCommitRow
+	refs    []quickRefRow
+	msgAsk  string
+	msg     string
+	msgGen  atomic.Uint64
 
 	gen    atomic.Uint64
 	cancel context.CancelFunc
@@ -88,7 +99,11 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 		sh.filesSearchEnsureIndex()
 	}
 	query := strings.TrimSpace(q.query)
-	key := strings.Join([]string{itoa(q.tab), query, sh.rightPanel.currentRoot, boolKey(idx.indexReady), idx.indexErr, boolKey(sh.rightPanel.showIgnored)}, "\x00")
+	refs := 0
+	if sh.git != nil {
+		refs = len(sh.git.branches) + len(sh.git.remoteBranches) + len(sh.git.tags) + len(sh.git.commits)
+	}
+	key := strings.Join([]string{itoa(q.tab), query, sh.rightPanel.currentRoot, boolKey(idx.indexReady), idx.indexErr, boolKey(sh.rightPanel.showIgnored), itoa(refs)}, "\x00")
 	if key == qo.key {
 		return
 	}
@@ -98,7 +113,7 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 		qo.cancel()
 		qo.cancel = nil
 	}
-	qo.rows, qo.total, qo.note, qo.loading = nil, 0, "", false
+	qo.rows, qo.commits, qo.refs, qo.total, qo.note, qo.loading, qo.capped = nil, nil, nil, 0, "", false, false
 	q.sel = 0
 	root := sh.rightPanel.currentRoot
 	switch q.tab {
@@ -127,6 +142,10 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 			return
 		}
 		w.quickOpenRunText(sh, qo, root, query)
+	case quickTabCommits:
+		w.quickCommitsSync(sh, qo, query)
+	case quickTabRefs:
+		w.quickRefsSync(sh, qo, query)
 	}
 }
 

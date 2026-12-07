@@ -87,7 +87,8 @@ func treeChevron(c *ui.Context, folder, expanded bool, color ui.Color) {
 type sidebarTreeSpec struct {
 	Key      string
 	Title    string
-	Label    string // accessibility label; the title when empty
+	Marks    [][2]int // where the search matched in Title (byte ranges), drawn as the one search highlight
+	Label    string   // accessibility label; the title when empty
 	Tooltip  string
 	Level    int
 	Folder   bool
@@ -205,7 +206,7 @@ func (s *Shell) sidebarTreeRow(c *ui.Context, spec sidebarTreeSpec) (ui.Element,
 		ui.Box(c).Width(treeGlyphGap).Shrink(0).PassThrough()
 		ui.Icon(c, spec.Glyph).FontSize(treeGlyphW).TextColor(glyph).Shrink(0)
 		ui.Box(c).Width(treeTitleGap).Shrink(0).PassThrough()
-		title := ui.Text(c, spec.Title).FontSize(Typography().Body).SingleLine().Grow(1).MinWidth(0)
+		title := highlightedText(c, spec.Title, spec.Marks).FontSize(Typography().Body).Grow(1).MinWidth(0)
 		if spec.Current {
 			title.FontWeight(WeightSemibold)
 		}

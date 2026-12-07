@@ -343,7 +343,7 @@ func (s *Shell) gitTreeRow(c *ui.Context, it gitTreeItem, action func(), menu fu
 	}
 	row, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
 		Action: eyeAction, ActionSticky: it.eye != nil && it.eye.hidden, Dim: it.eye != nil && it.eye.hidden,
-		Key: key, Title: it.title, Label: it.kind + " " + it.title,
+		Key: key, Title: it.title, Marks: nameMatchRanges(it.title, s.gitRefsFilter), Label: it.kind + " " + it.title,
 		Tooltip: it.tooltip, Level: it.level, Folder: it.folder, Expanded: !it.closed,
 		Glyph: it.glyph, Current: it.current, Trailing: trailing, Menu: menu, Nav: &s.nav.gitRefs,
 		Deliberate: true, Selected: s.gitRefsSelected == key,

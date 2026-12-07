@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: 依赖 window.go 的仓库与最近列表、welcome.go 的 recentBranches（最近仓库的分支名）、mygo/ui 的 Modal/键盘事件
- * [OUTPUT]: 对外提供 Quick Launch（⇧⌘O）：quickItems（仓库与最近的仓库，按输入过滤、名字命中靠前，输入路径时多一行"打开该路径"）、quickRow（一行：文件夹、命中高亮的名字、路径与分支、当前仓库的对勾/有草稿的圆点；仓库下拉共用）、openQuickLaunch、quickLaunchView（浮层：输入框 + 两节列表 + 底部键位提示；↑↓ 选、↵ 切换或打开、esc 关）
+ * [OUTPUT]: 对外提供 Quick Launch（⇧⌘O）：quickItems（仓库与最近的仓库，按输入过滤、名字命中靠前，输入路径时多一行"打开该路径"）、quickRow（一行：文件夹、标出命中的名字（nameMatchRanges，同全站一个颜色）、路径与分支、当前仓库的对勾/有草稿的圆点；仓库下拉共用）、openQuickLaunch、quickLaunchView（浮层：输入框 + 两节列表 + 底部键位提示；↑↓ 选、↵ 切换或打开、esc 关）
  * [POS]: 打开仓库的快捷路径：同一个仓库根只有一个仓库，所以"打开"一个已在清单里的仓库就是切过去；列表项的"动作"全部走 window.go（chooseRepository / OpenRepository）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,7 +19,7 @@ import (
 // quickLaunch is the palette's state: open, the query, the highlighted row.
 type quickLaunch struct {
 	open   bool
-	tab    int // quickTabFiles / quickTabText / quickTabRepos
+	tab    int // quickTabFiles / quickTabText / quickTabCommits / quickTabRefs / quickTabRepos
 	query  string
 	sel    int
 	reveal bool
@@ -170,13 +170,17 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 		ui.Column(c).Width(width).MaxWidth(width + 60).Gap(Spacing().S).Children(func() {
 			if hasRepo {
 				tab := q.tab
-				segmentedControl(c, &q.tab, T(c, "Files"), T(c, "Text"), T(c, "Repos")).Label(T(c, "Quick open"))
+				segmentedControl(c, &q.tab, T(c, "Files"), T(c, "Text"), T(c, "Commits"), T(c, "Branches & tags"), T(c, "Repos")).Label(T(c, "Quick open"))
 				if q.tab != tab { // the query stays: the same words, another place to look
 					q.sel = 0
 					return
 				}
 			}
-			if q.tab != quickTabRepos {
+			switch q.tab {
+			case quickTabCommits, quickTabRefs:
+				w.quickGraphBody(c, q, k)
+				return
+			case quickTabFiles, quickTabText:
 				w.quickOpenBody(c, q, k)
 				return
 			}
@@ -259,8 +263,8 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	})
 }
 
-// quickRow is one row: the folder glyph, the name with the matched part in
-// the accent, the path and branch, and — for a repository — a dot while
+// quickRow is one row: the folder glyph, the name with the matched letters
+// marked (one colour, as everywhere), the path and branch, and — for a repository — a dot while
 // something in it is pending and a check on the one in front. scope keeps the
 // keys of two lists that show the same repository apart.
 func (w *Window) quickRow(c *ui.Context, k *gorexColors, item quickItem, query string, selected bool, scope string) ui.Element {
@@ -275,19 +279,7 @@ func (w *Window) quickRow(c *ui.Context, k *gorexColors, item quickItem, query s
 		}
 		row.Children(func() {
 			ui.Icon(c, iconFolder).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0).PassThrough()
-			pre, mid, post := splitMatch(item.Name, query)
-			ui.Row(c).Shrink(0).AlignItems(ui.Center).PassThrough().Children(func() {
-				if pre != "" {
-					ui.Text(c, pre).FontSize(Typography().Section).SingleLine().PassThrough()
-				}
-				if mid != "" {
-					ui.Text(c, mid).FontSize(Typography().Section).FontWeight(WeightSemibold).TextColor(t.Accent).
-						SingleLine().PassThrough()
-				}
-				if post != "" {
-					ui.Text(c, post).FontSize(Typography().Section).SingleLine().PassThrough()
-				}
-			})
+			highlightedText(c, item.Name, nameMatchRanges(item.Name, query)).FontSize(Typography().Section).Shrink(0).PassThrough()
 			detail := middlePath(tildePath(item.Path), recentPathMax)
 			if item.Branch != "" {
 				detail += " · " + item.Branch
@@ -313,27 +305,6 @@ func (w *Window) quickRow(c *ui.Context, k *gorexColors, item quickItem, query s
 		})
 	})
 	return row
-}
-
-// splitMatch cuts name around the first occurrence of the query's first token
-// (case-insensitive): what comes before, the match, what comes after. No
-// match, or an empty query, leaves the whole name before.
-func splitMatch(name, query string) (pre, mid, post string) {
-	tokens := strings.Fields(query)
-	if len(tokens) == 0 {
-		return name, "", ""
-	}
-	lower := strings.ToLower(name)
-	tok := strings.ToLower(tokens[0])
-	at := strings.Index(lower, tok)
-	if at < 0 || len(lower) != len(name) { // a case fold that changes length cannot be sliced by byte
-		return name, "", ""
-	}
-	end := at + len(tok)
-	if end > len(name) {
-		return name, "", ""
-	}
-	return name[:at], name[at:end], name[end:]
 }
 
 // isDir reports whether path names an existing directory.
