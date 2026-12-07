@@ -450,7 +450,7 @@ func (s *Shell) aiPreviewSheet(c *ui.Context) {
 
 			if len(p.LeftOut) > 0 {
 				ui.Column(c).FillWidth().Gap(Spacing().XXS).Children(func() {
-					groupLabel(c, T(c, "Left out"))
+					sectionLabel(c, T(c, "Left out"))
 					for i, path := range p.LeftOut {
 						if i == 6 {
 							ui.Text(c, Tf(c, "and {0} more", len(p.LeftOut)-i)).FontSize(Typography().Caption).TextColor(t.TextMuted)
@@ -462,7 +462,7 @@ func (s *Shell) aiPreviewSheet(c *ui.Context) {
 			}
 			if len(p.Examples) > 0 {
 				ui.Column(c).FillWidth().Gap(Spacing().XXS).Children(func() {
-					groupLabel(c, Tf(c, "Style examples: last {0} subjects", len(p.Examples)))
+					sectionLabel(c, Tf(c, "Style examples: last {0} subjects", len(p.Examples)))
 					for _, sub := range p.Examples {
 						ui.Text(c, sub).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
 					}

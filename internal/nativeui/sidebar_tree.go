@@ -270,7 +270,7 @@ type sidebarSectionSpec struct {
 func (s *Shell) sidebarSectionHeader(c *ui.Context, spec sidebarSectionSpec) (ui.Element, bool) {
 	t := c.Theme()
 	ui.Box(c).Height(4).Shrink(0)
-	row := tipped(c, ui.ButtonBase(c.Key(spec.Key)).FillWidth().Height(s.treeRowHeight()+2).
+	row := tipped(c, ui.ButtonBase(c.Key(spec.Key)).FillWidth().Height(s.treeRowHeight()).
 		Padding(0, treeRowPad).Radius(treeRowRadius).FocusRing(true).FocusRingOffset(treeRowRingInset).AlignItems(ui.Center).
 		Label(Tf(c, "Toggle {0}", spec.Title)), spec.Tooltip)
 	switch {

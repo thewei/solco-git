@@ -310,6 +310,9 @@ func (s *Shell) gdCardWidth(c *ui.Context) float32 {
 	return s.gdColumnWidth(c) - 2*gdListMargin
 }
 
+// gdFileHeadHeight is one file card's header row: the design's .dhead.
+const gdFileHeadHeight float32 = 36
+
 // gdFileHeader draws one file's card header.
 func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) {
 	t := c.Theme()
@@ -323,7 +326,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 	band := ui.Column(c).Background(s.tokens(t.Dark).Content)
 	var h ui.Element
 	band.Children(func() {
-		h = ui.Row(c).Height(46).Padding(0, 8, 0, 6).Gap(8).Background(pal.headerBg).Border(1, pal.cardBorder)
+		h = ui.Row(c).Height(gdFileHeadHeight).Padding(0, 8, 0, 6).Gap(8).Background(pal.headerBg).Border(1, pal.cardBorder)
 	})
 	if collapsed {
 		h.Radius(cardRadius())
@@ -382,7 +385,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 		}
 	})
 	h.Children(func() {
-		toggle := tipped(c, ui.ButtonBase(c).Gap(8).Grow(1).Shrink(1).MinWidth(0).Height(46).Label(cf.Path), cf.Path)
+		toggle := tipped(c, ui.ButtonBase(c).Gap(8).Grow(1).Shrink(1).MinWidth(0).Height(gdFileHeadHeight).Label(cf.Path), cf.Path)
 		if toggle.Clicked() {
 			f.collapsed = !collapsed
 			if !f.collapsed && s.gdSearching() {

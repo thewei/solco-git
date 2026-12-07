@@ -280,9 +280,28 @@ func TestStripHeightsMatchTheDesign(t *testing.T) {
 		"terminal tab":       {termTabHeight, 28},
 		"minimized strip":    {termStripHeight, 28},
 		"list head":          {sectionHeadHeight, 40},
+		"diff file head":     {gdFileHeadHeight, 36},
+		"section label":      {secHeadHeight, 26},
 	} {
 		if got[0] != got[1] {
 			t.Errorf("%s is %v, the design says %v", name, got[0], got[1])
 		}
+	}
+}
+
+// The Changes group head renders 28 points high at the default density (the
+// design's .group-h = --h-row), measured on the real window, not the constant.
+func TestChangesGroupHeadIsTheDesignRowHeight(t *testing.T) {
+	root := gitFixture(t, "dirty")
+	w, pump := newTestWindow(t)
+	openAndLoad(t, w, pump, root)
+	tt := newTester(w, 1280, 800, true)
+	settle(tt, pump, 4)
+	info, ok := tt.Access("Toggle Unstaged Files")
+	if !ok {
+		t.Fatalf("no Unstaged Files group head: %q", tt.Texts())
+	}
+	if info.Bounds.H != 28 {
+		t.Errorf("group head is %v high, the design says 28", info.Bounds.H)
 	}
 }

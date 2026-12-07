@@ -252,6 +252,14 @@ func groupLabel(c *ui.Context, label string) {
 		TextColor(c.Theme().TextMuted).Padding(0, 0, 0, Spacing().XS)
 }
 
+// secHeadHeight is a small section label's row (the design's .sec-h).
+const secHeadHeight float32 = 26
+
+// sectionLabel is groupLabel in the design's 26-point section row.
+func sectionLabel(c *ui.Context, label string) {
+	ui.Row(c).FillWidth().Height(secHeadHeight).Shrink(0).AlignItems(ui.Center).Children(func() { groupLabel(c, label) })
+}
+
 // settingsGroup is the grouped list used by every settings-like surface: a
 // quiet label above one rounded panel whose rows are split by inset
 // hairlines, as in macOS' own Settings.
