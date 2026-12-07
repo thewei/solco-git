@@ -80,9 +80,7 @@ func (w *Window) recentCard(c *ui.Context) {
 			ui.Box(c).FillWidth().Height(1).Shrink(0).Background(tokens.BorderSubtle)
 			row := tipped(c, ui.ButtonBase(c.Key("recent:"+root)).FillWidth().Height(44).Padding(0, 14).Gap(10).
 				AlignItems(ui.Center).Label(pathBase(root)), tildePath(root))
-			if tint, ok := rowTint(tokens, false, row.Hovered()); ok {
-				row.Background(tint)
-			}
+			paintRowTint(row, tokens, false, 0)
 			row.Children(func() {
 				ui.Icon(c, iconFolder).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0).PassThrough()
 				ui.Text(c, pathBase(root)).FontWeight(WeightSemibold).SingleLine().Shrink(0).PassThrough()

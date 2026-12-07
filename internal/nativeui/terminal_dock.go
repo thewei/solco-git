@@ -117,9 +117,7 @@ func (s *Shell) termTabs(c *ui.Context) {
 				Radius(Radius().Row).Children(func() {
 				tab := ui.ButtonBase(c.Key("term-tab-face:"+strconv.Itoa(x.id))).Height(termTabHeight).MinWidth(0).Shrink(1).Padding(0, 4, 0, 8).Gap(6).
 					Radius(Radius().Row).AlignItems(ui.Center).Label(x.label())
-				if tint, ok := rowTint(tokens, selected, tab.Hovered()); ok {
-					tab.Background(tint)
-				}
+				paintRowTint(tab, tokens, selected, Radius().Row)
 				tab.Children(func() {
 					tabIcon := iconTerminal
 					if x.hx.agent() != "" {

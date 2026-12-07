@@ -90,14 +90,22 @@ func (w *Window) repositorySwitcher(c *ui.Context, k *gorexColors) {
 			Radius(Radius().Row).Padding(0, 8).Gap(6).AlignItems(ui.Center).Label(Tf(c, "Repository: {0}", label))
 		tipped(c, chip, tildePath(front.sh.dir))
 		tokens := designTokens(t.Dark)
-		switch {
-		case chip.Pressed():
-			chip.Background(tokens.SidebarSelectStrong)
-		case w.picker.open && !w.sidebarCollapsed:
+		open := w.picker.open && !w.sidebarCollapsed
+		if open {
 			chip.Background(tokens.SidebarSelect)
-		case chip.Hovered():
-			chip.Background(tokens.SidebarHover)
 		}
+		pressed, hover, rad := tokens.SidebarSelectStrong, tokens.SidebarHover, Radius().Row
+		chip.Draw(func(p *ui.Painter, r ui.Rect) {
+			if !chip.Valid() {
+				return
+			}
+			switch {
+			case chip.Pressed():
+				p.Fill(r, pressed, rad)
+			case !open && chip.Hovered():
+				p.Fill(r, hover, rad)
+			}
+		})
 		chip.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
 		chip.Children(func() {
 			ui.Box(c).Size(14, 14).Shrink(0).Center().Children(func() {
@@ -313,7 +321,6 @@ func (w *Window) repositoriesGroup(c *ui.Context) {
 		})
 	}
 	ui.Column(c).FillWidth().Gap(sp.S).Children(func() {
-		groupLabel(c, T(c, "Repositories"))
 		ui.Column(c).FillWidth().Radius(cardRadius()).Background(tokens.Panel).
 			Border(1, tokens.BorderSubtle).Clip().Children(func() {
 			if len(w.repositories) > 0 {

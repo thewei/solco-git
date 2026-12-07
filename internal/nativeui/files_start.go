@@ -129,9 +129,7 @@ func (s *Shell) filesStartRow(c *ui.Context, key, abs, name, detail, status stri
 	sp := Spacing()
 	row := ui.ButtonBase(c.Key(key)).FillWidth().Height(30).Radius(Radius().Control).
 		Padding(0, sp.M).Label(Tf(c, "Open {0}", name))
-	if tint, ok := rowTint(designTokens(t.Dark), false, row.Hovered()); ok {
-		row.Background(tint)
-	}
+	paintRowTint(row, designTokens(t.Dark), false, Radius().Control)
 	row.Transition(rowFade)
 	row.Children(func() {
 		ui.Row(c).FillWidth().Gap(sp.S).AlignItems(ui.Center).Children(func() {

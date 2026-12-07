@@ -88,14 +88,19 @@ func iconCountPrimary(c *ui.Context, svg *ui.SVG, count int, tip string, busy bo
 	b := ui.Row(c).Height(Controls().CompactHeight).Padding(0, Spacing().M).Gap(Spacing().XS).AlignItems(ui.Center).Justify(ui.Center).
 		Radius(Radius().Control).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(tip).Focusable().KeepFocus()
 	tipped(c, b, tip)
-	switch {
-	case b.Pressed():
-		b.Background(t.AccentPressed)
-	case b.Hovered():
-		b.Background(t.AccentHover)
-	default:
-		b.Background(t.Accent)
-	}
+	b.Background(t.Accent)
+	pressed, hover, rad := t.AccentPressed, t.AccentHover, Radius().Control
+	b.Draw(func(p *ui.Painter, r ui.Rect) {
+		if !b.Valid() {
+			return
+		}
+		switch {
+		case b.Pressed():
+			p.Fill(r, pressed, rad)
+		case b.Hovered():
+			p.Fill(r, hover, rad)
+		}
+	})
 	b.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
 	pressFeedback(b)
 	ink := ui.RGBA(255, 255, 255, 1)

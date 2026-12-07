@@ -40,9 +40,12 @@ func (w *Window) titleSearch(c *ui.Context, k *gorexColors) {
 		Radius(Radius().Row).AlignItems(ui.Center).Grow(1).MinWidth(titleSearchMinWidth).MaxWidth(titleSearchMaxWidth).
 		Background(r.Hover).Border(1, r.LineOnMaterial).Cursor(ui.CursorPointer).
 		Label(T(c, "Go to file")), T(c, "Go to file, commit or text"), tipKeys(caps))
-	if box.Hovered() || box.Pressed() {
-		box.Background(r.Select)
-	}
+	sel, rad := r.Select, Radius().Row
+	box.Draw(func(p *ui.Painter, rect ui.Rect) {
+		if box.Valid() && (box.Hovered() || box.Pressed()) {
+			p.Fill(rect, sel, rad)
+		}
+	})
 	box.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
 	pressFeedback(box)
 	box.Children(func() {

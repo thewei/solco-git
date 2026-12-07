@@ -195,14 +195,22 @@ func gorexContentCard(c *ui.Context, k *gorexColors, build func()) {
 // grown a blue tint, an accent tint and this chip). List and tree rows keep
 // the sidebar selection tint instead — a row is selected, a button is on.
 func gorexToggleFace(b ui.Element, k *gorexColors, on bool) {
-	switch {
-	case b.Pressed():
-		b.Background(k.pressed)
-	case b.Hovered():
-		b.Background(k.hover)
-	case on:
+	if on {
 		b.Background(k.tabActive)
 	}
+	pressed, hover := k.pressed, k.hover
+	b.Draw(func(p *ui.Painter, r ui.Rect) {
+		if !b.Valid() {
+			return
+		}
+		rad := iconButtonRadius(min(r.W, r.H))
+		switch {
+		case b.Pressed():
+			p.Fill(r, pressed, rad)
+		case b.Hovered():
+			p.Fill(r, hover, rad)
+		}
+	})
 }
 
 // iconButtonRadius is the corner of an icon button this many points on a
