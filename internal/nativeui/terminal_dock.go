@@ -143,12 +143,12 @@ func (s *Shell) termTabs(c *ui.Context) {
 		plus := gorexIconButton(c, k, iconPlus, T(c, "New terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
 		tipped(c, plus, T(c, "New terminal"), tipKeys(acceleratorKeycaps(accelNewTerminal)))
 		if plus.Clicked() {
-			s.newTerminal(s.dir)
+			s.newTerminal("")
 		}
 		more := gorexIconButton(c, k, iconChevronDown, T(c, "Terminal options"), T(c, "Terminal options"), false, 18, 12)
 		more.Menu(func(m *ui.Menu) {
 			if m.Item(T(c, "New Terminal")).Chosen() {
-				s.newTerminal(s.dir)
+				s.newTerminal("")
 			}
 			if m.Item(T(c, "New Terminal in Folder…")).Chosen() {
 				s.newTerminalInFolder()

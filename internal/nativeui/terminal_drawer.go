@@ -222,7 +222,7 @@ func (s *Shell) toggleTerminal() {
 func (s *Shell) showTerminal() {
 	d := &s.term
 	if len(d.sessions) == 0 {
-		s.newTerminal(s.dir)
+		s.newTerminal("")
 		return
 	}
 	if d.mode == termHidden || d.mode == termMin {
@@ -238,7 +238,7 @@ func (s *Shell) toggleTerminalMax() {
 		return
 	}
 	if len(d.sessions) == 0 {
-		s.newTerminal(s.dir)
+		s.newTerminal("")
 	}
 	s.setTermMode(termMax)
 }
@@ -263,18 +263,50 @@ func sweepStaleTerminalPIDFiles() {
 	})
 }
 
-// shellBase is the default tab name: the login shell's own.
-func shellBase() string {
-	sh := os.Getenv("SHELL")
-	if sh == "" {
-		sh = "/bin/zsh"
+// shellPath is the shell new tabs run: the Settings choice, else the login
+// shell, else zsh.
+func (s *Shell) shellPath() string {
+	if p := s.settings.Workbench.ShellPath; p != "" {
+		return p
 	}
-	return filepath.Base(sh)
+	if p := os.Getenv("SHELL"); p != "" {
+		return p
+	}
+	return "/bin/zsh"
+}
+
+// shellBase is the default tab name: the shell's own.
+func (s *Shell) shellBase() string { return filepath.Base(s.shellPath()) }
+
+// liveDir is the folder tab x is in now, as far as it has said: its shell's
+// own report (OSC 7), what Herdr saw for its pane, or where it started.
+func (x *termSession) liveDir() string {
+	if x.hx != nil && x.hx.cwd != "" {
+		return x.hx.cwd
+	}
+	if x.t != nil {
+		if d := x.t.Dir(); d != "" {
+			return d
+		}
+	}
+	return x.dir
+}
+
+// startDir is where a new tab starts when no folder was chosen: the repository
+// root, or — by Settings — the folder the tab in front is in.
+func (s *Shell) startDir() string {
+	if s.settings.Workbench.ShellStartLast {
+		if cur := s.term.cur(); cur != nil {
+			if d := cur.liveDir(); d != "" {
+				return d
+			}
+		}
+	}
+	return s.dir
 }
 
 // freshBase is a default tab name no other tab has: "zsh", then "zsh 2".
-func (d *termDrawer) freshBase() string {
-	base := shellBase()
+func (d *termDrawer) freshBase(base string) string {
 	taken := map[string]bool{}
 	for _, x := range d.sessions {
 		taken[x.label()] = true
@@ -293,7 +325,7 @@ func (d *termDrawer) freshBase() string {
 // terminal up (a maximized one stays maximized).
 func (s *Shell) newTerminal(dir string) {
 	if dir == "" {
-		dir = s.dir
+		dir = s.startDir()
 	}
 	if s.herdrWanted() {
 		s.newHerdrTerminal(dir)
@@ -307,7 +339,7 @@ func (s *Shell) newLocalTerminal(dir string) {
 	d := &s.term
 	x := &termSession{id: d.nextID + 1, dir: dir}
 	d.nextID = x.id
-	x.base = d.freshBase()
+	x.base = d.freshBase(s.shellBase())
 	d.sessions = append(d.sessions, x)
 	d.active = len(d.sessions) - 1
 	s.startSession(x)
@@ -335,7 +367,7 @@ func (s *Shell) startSession(x *termSession) {
 	t, err := terminal.New(terminal.Options{
 		Command: []string{"/bin/sh", "-c", termWrapper},
 		Dir:     x.dir,
-		Env:     []string{termPidEnv + "=" + x.pidFile},
+		Env:     []string{termPidEnv + "=" + x.pidFile, "SHELL=" + s.shellPath()},
 		Theme:   terminalDrawerTheme(dark),
 		OnTitle: func(title string) {
 			s.applyOnUI(func() {

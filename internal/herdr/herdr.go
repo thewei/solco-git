@@ -350,9 +350,19 @@ func (c *Client) FindWorkspace(ctx context.Context, root string) (Workspace, boo
 	return Workspace{}, false, nil
 }
 
-// CreateWorkspace opens a workspace in dir (its first tab is returned too).
-func (c *Client) CreateWorkspace(ctx context.Context, dir, label string) (Workspace, Tab, Pane, error) {
-	raw, err := c.call(ctx, "workspace", "create", "--cwd", dir, "--label", label, "--no-focus")
+// envArgs turns KEY=VALUE pairs into --env flags.
+func envArgs(env []string) []string {
+	var a []string
+	for _, kv := range env {
+		a = append(a, "--env", kv)
+	}
+	return a
+}
+
+// CreateWorkspace opens a workspace in dir (its first tab is returned too);
+// env is extra KEY=VALUE for its shell (SHELL=… picks the shell).
+func (c *Client) CreateWorkspace(ctx context.Context, dir, label string, env ...string) (Workspace, Tab, Pane, error) {
+	raw, err := c.call(ctx, append([]string{"workspace", "create", "--cwd", dir, "--label", label, "--no-focus"}, envArgs(env)...)...)
 	if err != nil {
 		return Workspace{}, Tab{}, Pane{}, err
 	}
@@ -365,9 +375,9 @@ func (c *Client) CreateWorkspace(ctx context.Context, dir, label string) (Worksp
 	return r.Workspace, r.Tab, r.Pane, err
 }
 
-// CreateTab opens a tab (one pane) in the workspace.
-func (c *Client) CreateTab(ctx context.Context, workspace, dir, label string) (Tab, Pane, error) {
-	raw, err := c.call(ctx, "tab", "create", "--workspace", workspace, "--cwd", dir, "--label", label, "--no-focus")
+// CreateTab opens a tab (one pane) in the workspace; env as for CreateWorkspace.
+func (c *Client) CreateTab(ctx context.Context, workspace, dir, label string, env ...string) (Tab, Pane, error) {
+	raw, err := c.call(ctx, append([]string{"tab", "create", "--workspace", workspace, "--cwd", dir, "--label", label, "--no-focus"}, envArgs(env)...)...)
 	if err != nil {
 		return Tab{}, Pane{}, err
 	}

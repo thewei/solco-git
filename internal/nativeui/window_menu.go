@@ -174,7 +174,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 	// New Terminal and Maximize Terminal are this app's own terminal's; with the
 	// terminal in Solco they have nothing to act on.
 	inSolco := w.settings.Workbench.TerminalInSolco
-	newTerm := repo(tNow("New Terminal"), accelNewTerminal, func(sh *Shell) { sh.newTerminal(sh.dir) })
+	newTerm := repo(tNow("New Terminal"), accelNewTerminal, func(sh *Shell) { sh.newTerminal("") })
 	maxLabel := tNow("Maximize Terminal")
 	if sh := w.activeShell(); sh != nil && sh.term.mode == termMax {
 		maxLabel = tNow("Restore Terminal")

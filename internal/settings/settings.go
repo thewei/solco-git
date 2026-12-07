@@ -98,6 +98,13 @@ type WorkbenchSettings struct {
 	// HerdrAskFirst asks before creating a workspace when Herdr has none for
 	// the folder; the default is to create one named after the folder.
 	HerdrAskFirst bool `json:"herdr_ask_first,omitempty"`
+	// ShellPath is the shell terminal tabs run; "" is the login shell
+	// ($SHELL, then /bin/zsh). Checked to be an executable file when set.
+	ShellPath string `json:"shell_path,omitempty"`
+	// ShellStartLast starts a new terminal tab in the folder the tab in front
+	// is in instead of the repository root; stored this way round so the
+	// default is the repository root.
+	ShellStartLast bool `json:"shell_start_last,omitempty"`
 	// FormatOnSave formats the open file through its language server before ⌘S
 	// and the Save button write it. Off by default: formatting only happens
 	// when the user chose it (2026-11-13 decision, item 4).

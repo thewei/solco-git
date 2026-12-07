@@ -60,6 +60,8 @@ type Window struct {
 	ai *aiService
 	// herdr is what this window knows of the user's Herdr (terminal engine).
 	herdr *herdrService
+	// shellErr is why the shell typed in Settings → Terminal was not kept.
+	shellErr string
 
 	setMu    sync.Mutex // serializes read-modify-write of the preferences
 	settings settings.Settings

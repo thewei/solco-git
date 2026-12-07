@@ -21,6 +21,7 @@ import (
 
 // herdrTab is the Herdr side of a tab: the Herdr tab and the one pane shown.
 type herdrTab struct {
+	cwd        string // where Herdr last saw the pane's foreground process
 	tabID      string
 	paneID     string
 	terminalID string
@@ -78,6 +79,7 @@ type herdrOpened struct {
 // asking" (the user already said yes).
 func (s *Shell) herdrLookup(ctx context.Context, root string, create bool) herdrOpened {
 	cfg := s.settings.Workbench
+	env := s.herdrEnv()
 	var out herdrOpened
 	c, err := s.w.herdrClient(ctx)
 	if err == nil {
@@ -106,10 +108,10 @@ func (s *Shell) herdrLookup(ctx context.Context, root string, create bool) herdr
 		out.ws = herdr.Workspace{Label: filepath.Base(root)}
 		return out
 	}
-	ws, tab, pane, cerr := c.CreateWorkspace(ctx, root, filepath.Base(root))
+	ws, tab, pane, cerr := c.CreateWorkspace(ctx, root, filepath.Base(root), env...)
 	out.ws, out.created, out.err = ws, true, cerr
 	if cerr == nil {
-		if name := shellBase(); c.RenameTab(ctx, tab.ID, name) == nil { // "1" says nothing
+		if name := s.shellBase(); c.RenameTab(ctx, tab.ID, name) == nil { // "1" says nothing
 			tab.Label = name
 		}
 	}
@@ -128,14 +130,14 @@ func (s *Shell) newHerdrTerminal(dir string) {
 	}
 	x := &termSession{id: d.nextID + 1, dir: dir, connecting: true}
 	d.nextID = x.id
-	x.base = d.freshBase()
+	x.base = d.freshBase(s.shellBase())
 	d.sessions = append(d.sessions, x)
 	d.active = len(d.sessions) - 1
 	if d.mode == termHidden || d.mode == termMin {
 		s.setTermMode(termDock)
 	}
 	x.focus = true
-	ws, base := d.hws.id, x.base
+	ws, base, env := d.hws.id, x.base, s.herdrEnv()
 	var (
 		tab  herdr.Tab
 		pane herdr.Pane
@@ -144,7 +146,7 @@ func (s *Shell) newHerdrTerminal(dir string) {
 	s.herdrAsync(func(ctx context.Context) {
 		var c *herdr.Client
 		if c, err = s.w.herdrClient(ctx); err == nil {
-			tab, pane, err = c.CreateTab(ctx, ws, dir, base)
+			tab, pane, err = c.CreateTab(ctx, ws, dir, base, env...)
 		}
 	}, func() {
 		if x.closed || !s.hasSession(x) {
@@ -250,6 +252,15 @@ func herdrTabOf(t herdr.Tab, panes []herdr.Pane) *herdrTab {
 		}
 	}
 	return hx
+}
+
+// herdrEnv is what a new Herdr tab's shell is told: the shell chosen in
+// Settings (Herdr runs $SHELL otherwise).
+func (s *Shell) herdrEnv() []string {
+	if p := s.settings.Workbench.ShellPath; p != "" {
+		return []string{"SHELL=" + p}
+	}
+	return nil
 }
 
 func (s *Shell) hasSession(x *termSession) bool {
@@ -496,6 +507,11 @@ func (s *Shell) reconcileHerdr(p termPoll) {
 			continue
 		}
 		x.base, x.hx.panes = t.Label, t.Panes
+		for _, pn := range p.panes {
+			if pn.ID == x.hx.paneID {
+				x.hx.cwd = pn.ForegroundCWD
+			}
+		}
 	}
 	for _, id := range gone {
 		s.removeSession(id)

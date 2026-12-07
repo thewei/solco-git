@@ -10,6 +10,8 @@ package nativeui
 import (
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
@@ -296,6 +298,50 @@ func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 			}
 		}),
 	)
+	w.shellGroup(c, wb)
+}
+
+// shellGroup is the shell new terminal tabs run and where they start. An empty
+// shell is the login shell; one that is not an executable file is not kept.
+func (w *Window) shellGroup(c *ui.Context, wb settings.WorkbenchSettings) {
+	def := os.Getenv("SHELL")
+	if def == "" {
+		def = "/bin/zsh"
+	}
+	shellNote := T(c, "Used by the local engine and for new Herdr tabs. Empty runs your login shell. Applies to new tabs.")
+	if w.shellErr != "" {
+		shellNote = w.shellErr
+	}
+	settingsGroup(c, T(c, "Shell"),
+		row(T(c, "Shell"), shellNote, func() {
+			w.deferredText(c, "shell-path", wb.ShellPath, false, 220, T(c, "Shell path"), def, func(value string) {
+				if value != "" && !executableFile(value) {
+					w.shellErr = tNowf("“{0}” is not an executable file.", value)
+					return
+				}
+				w.shellErr = ""
+				w.change(func(v *settings.Settings) { v.Workbench.ShellPath = value })
+			})
+		}),
+		row(T(c, "Start in"), T(c, "Where a new tab starts when you did not pick a folder."), func() {
+			chosen := 0
+			if wb.ShellStartLast {
+				chosen = 1
+			}
+			if segmentedControl(c, &chosen, T(c, "Repository root"), T(c, "Last folder")).Label(T(c, "Start in")).Changed() {
+				w.change(func(v *settings.Settings) { v.Workbench.ShellStartLast = chosen == 1 })
+			}
+		}),
+	)
+}
+
+// executableFile is whether path is an absolute path to a file that can run.
+func executableFile(path string) bool {
+	if !filepath.IsAbs(path) {
+		return false
+	}
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0
 }
 
 // editorGroup is Settings → Editor: when an edited file is written.

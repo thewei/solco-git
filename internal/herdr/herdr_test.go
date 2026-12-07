@@ -121,6 +121,30 @@ func TestAgainstARealHerdr(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 
+	// SHELL given on creation is the shell the pane runs
+	if _, err := os.Stat("/bin/sh"); err == nil {
+		shTab, shPane, err := c.CreateTab(ctx, ws.ID, repo, "sh", "SHELL=/bin/sh")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := filepath.Join(repo, "zero")
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			_, _ = c.call(ctx, "pane", "run", shPane.ID, "echo $0 > "+out)
+			if data, err := os.ReadFile(out); err == nil && strings.TrimSpace(string(data)) != "" {
+				if got := strings.TrimSpace(string(data)); got != "-sh" && got != "sh" {
+					t.Fatalf("the pane runs the shell it was told to: %q", got)
+				}
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the pane never answered")
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		_ = c.CloseTab(ctx, shTab.ID)
+	}
+
 	if err := c.CloseTab(ctx, dev.ID); err != nil {
 		t.Fatal(err)
 	}
