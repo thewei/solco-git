@@ -39,9 +39,24 @@ func (s *Shell) graphHiddenList() []string {
 }
 
 func (s *Shell) graphHiddenSet() map[string]bool {
-	set := map[string]bool{}
-	for _, ref := range s.graphHiddenList() {
+	list := s.graphHiddenList()
+	if len(list) == 0 {
+		return nil
+	}
+	if s.git != nil {
+		c := &s.git.hiddenCache
+		if c.valid && sameSlice(c.list, list) {
+			return c.set
+		}
+	}
+	set := make(map[string]bool, len(list))
+	for _, ref := range list {
 		set[ref] = true
+	}
+	if s.git != nil {
+		s.git.hiddenCache.list = list
+		s.git.hiddenCache.set = set
+		s.git.hiddenCache.valid = true
 	}
 	return set
 }

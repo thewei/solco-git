@@ -22,6 +22,13 @@ func (s *Shell) gitListHead(c *ui.Context, search *headerSearch, padX float32, s
 	})
 }
 
+func sameSlice[T any](a, b []T) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	return len(a) == 0 || &a[0] == &b[0]
+}
+
 // filteredCommits is the history the Commits search leaves: subject, author
 // or a hash prefix match, within what the Git-side Filters left.
 func (s *Shell) filteredCommits() []gitworkbench.CommitInfo {
@@ -29,6 +36,12 @@ func (s *Shell) filteredCommits() []gitworkbench.CommitInfo {
 	q := strings.ToLower(strings.TrimSpace(s.gitCommitFilter))
 	if q == "" {
 		return base
+	}
+	if s.git != nil {
+		c := &s.git.filteredCache
+		if c.valid && c.query == q && sameSlice(c.src, base) {
+			return c.out
+		}
 	}
 	var entries []gitworkbench.CommitInfo
 	for _, cm := range base {
@@ -38,5 +51,34 @@ func (s *Shell) filteredCommits() []gitworkbench.CommitInfo {
 			entries = append(entries, cm)
 		}
 	}
+	if s.git != nil {
+		s.git.filteredCache.src = base
+		s.git.filteredCache.query = q
+		s.git.filteredCache.out = entries
+		s.git.filteredCache.valid = true
+	}
 	return entries
+}
+
+// sortedFilteredCommits returns filteredCommits ordered by sort, cached across
+// steady frames so scrolling and hovering never copy or re-sort the history.
+func (s *Shell) sortedFilteredCommits(by tableSort) []gitworkbench.CommitInfo {
+	rows := s.filteredCommits()
+	if !by.Active() {
+		return rows
+	}
+	if s.git != nil {
+		c := &s.git.sortedCache
+		if c.valid && c.by == by && sameSlice(c.src, rows) {
+			return c.out
+		}
+	}
+	out := sortCommits(rows, by)
+	if s.git != nil {
+		s.git.sortedCache.src = rows
+		s.git.sortedCache.by = by
+		s.git.sortedCache.out = out
+		s.git.sortedCache.valid = true
+	}
+	return out
 }

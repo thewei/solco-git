@@ -66,13 +66,23 @@ type gitChipIndex struct {
 }
 
 func (s *Shell) newGitChipIndex() gitChipIndex {
+	hideStashes := s.settings.Workbench.HideStashes
+	if s.git != nil {
+		c := &s.git.chipCache
+		if c.valid && c.hideStashes == hideStashes &&
+			sameSlice(c.stashes, s.git.stashes) &&
+			sameSlice(c.worktrees, s.git.worktrees) &&
+			sameSlice(c.branches, s.git.branches) {
+			return c.index
+		}
+	}
 	x := gitChipIndex{
 		stashes:    map[string][]gitworkbench.Stash{},
 		detached:   map[string][]gitworkbench.Worktree{},
 		checkedOut: map[string]string{},
 	}
 	for _, st := range s.git.stashes {
-		if st.Base != "" && !s.settings.Workbench.HideStashes {
+		if st.Base != "" && !hideStashes {
 			x.stashes[st.Base] = append(x.stashes[st.Base], st)
 		}
 	}
@@ -84,6 +94,14 @@ func (s *Shell) newGitChipIndex() gitChipIndex {
 		case wt.Branch != "" && !s.isCurrentBranch(wt.Branch):
 			x.checkedOut[wt.Branch] = wt.Path
 		}
+	}
+	if s.git != nil {
+		s.git.chipCache.stashes = s.git.stashes
+		s.git.chipCache.worktrees = s.git.worktrees
+		s.git.chipCache.branches = s.git.branches
+		s.git.chipCache.hideStashes = hideStashes
+		s.git.chipCache.index = x
+		s.git.chipCache.valid = true
 	}
 	return x
 }
@@ -127,9 +145,13 @@ func (x gitChipIndex) chips(cm gitworkbench.CommitInfo, hidden map[string]bool) 
 // gitLaneColors are the chips' kind colours (the graph's lanes have their own
 // palette, gitGraphColor).
 var gitLaneColors = []ui.Color{
-	ui.Hex("#e9a134"), ui.Hex("#5da6ec"), ui.Hex("#65ba85"),
-	ui.Hex("#c68ae5"), ui.Hex("#e7858f"), ui.Hex("#e5ca68"),
+	ui.Hex("#e8a23a"), ui.Hex("#5b9bff"), ui.Hex("#43c07a"),
+	ui.Hex("#a97bff"), ui.Hex("#e56fa0"), ui.Hex("#e5ca68"),
 }
+
+// gitHeadChipColor is the checked-out branch's solid chip (the design's
+// KIND.head); its text is white.
+var gitHeadChipColor = ui.Hex("#346bf1")
 
 // Chip tones: indexes into gitLaneColors (amber, blue, green, violet, rose).
 const (
@@ -159,13 +181,13 @@ func gitCommitChips(c *ui.Context, chips []gitChip, accent ui.Color, click func(
 		tone := gitLaneColors[chip.tone%len(gitLaneColors)]
 		// 2026-12-06 S3: a quieter chip — the tint and the outline were heavy enough to
 		// outshout the commit subject beside them; the checked-out one stays solid.
-		bg, border, fg := tone.Alpha(0.10), tone.Alpha(0.30), tone.Mix(t.Text, 0.45)
+		bg, border, fg := tone.Alpha(0.15), tone.Alpha(0.28), tone.Mix(t.Text, 0.45)
 		glyph := chip.glyph
 		if chip.current {
-			// The checked-out branch is the solid one, with a check.
-			bg, border, fg, glyph = tone.Alpha(0.34), tone, t.Text, iconCheck
+			// The checked-out branch is the solid one, in the head blue (the design).
+			bg, border, fg = gitHeadChipColor, gitHeadChipColor, ui.Hex("#ffffff")
 		}
-		el := ui.Row(c).Height(18).Gap(4).AlignItems(ui.Center).Padding(0, 6).Radius(Radius().Control).Background(bg).
+		el := ui.Row(c).Height(19).Gap(4).AlignItems(ui.Center).Padding(0, 6, 0, 5).Radius(Radius().Control).Background(bg).
 			Border(1, border).Shrink(0).MaxWidth(160).Children(func() {
 			ui.Icon(c, glyph).FontSize(10).TextColor(fg).Shrink(0)
 			ui.Text(c, chip.text).FontSize(Typography().Caption).FontWeight(WeightSemibold).TextColor(fg).SingleLine().MinWidth(0)

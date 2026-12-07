@@ -406,6 +406,15 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 				ic := ui.Icon(c, iconChevronDown).FontSize(Controls().IconRegular).TextColor(t.TextMuted)
 				ic.Rotate(ic.Animate("rot", target, 160*time.Millisecond))
 			})
+			// the design's .st badge: the status as a small tinted tile before the path
+			letter := gdStatusLetterColor(cf.Status, pal, t)
+			if viewed {
+				letter = t.TextMuted
+			}
+			ui.Box(c).Size(16, 16).Shrink(0).Radius(treeRowRadius).Background(letter.Alpha(0.16)).Center().PassThrough().Children(func() {
+				ui.Text(c, gdStatusLetter(cf)).Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
+					TextColor(letter).PassThrough()
+			})
 			pathColor := t.Text
 			if collapsed || viewed {
 				pathColor = t.TextMuted
@@ -459,7 +468,8 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 			}
 		}
 		if adds, dels := f.sideCounts(); gdCountable(cf) && (adds > 0 || dels > 0) {
-			tipped(c, ui.Row(c).Gap(8).Padding(4, 9).Radius(Radius().Pill).Background(pal.pill).Shrink(0), gdLines(adds, "added")+", "+gdLines(dels, "removed")).Children(func() {
+			// plain coloured figures, as the design's header has them (no capsule)
+			tipped(c, ui.Row(c).Gap(6).Padding(4, 4).Shrink(0), gdLines(adds, "added")+", "+gdLines(dels, "removed")).Children(func() {
 				if adds > 0 {
 					ui.Text(c, "+"+gdThousands(adds)).Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(pal.addText)
 				}
@@ -806,6 +816,12 @@ func gdMovedTip(m gitworkbench.MovedLine) string {
 // gdLineSpans styles the code of a line: kept from frame to frame, apart from
 // the lines holding matches of the find bar, whose marks move.
 func (s *Shell) gdLineSpans(f *gdFile, ls gdLineSide, sd gdSide, pal *gdPalette, wordColor ui.Color) []ui.Span {
+	key := gdSpanKey{hunk: ls.hunk, index: ls.index, num: int32(ls.num), side: sd, dark: pal.dark}
+	if !s.gdSearching() {
+		if spans, ok := f.spans[key]; ok {
+			return spans
+		}
+	}
 	marks := gdWordMarks(ls.text, ls.words, wordColor)
 	if s.gdSearching() {
 		if found := gdFindRanges(ls.text, s.git.gdQuery); found != nil {
@@ -819,10 +835,9 @@ func (s *Shell) gdLineSpans(f *gdFile, ls gdLineSide, sd gdSide, pal *gdPalette,
 			}
 			return gdCodeSpans(ls.text, ls.segs, marks, pal)
 		}
-	}
-	key := gdSpanKey{hunk: ls.hunk, index: ls.index, num: int32(ls.num), side: sd, dark: pal.dark}
-	if spans, ok := f.spans[key]; ok {
-		return spans
+		if spans, ok := f.spans[key]; ok {
+			return spans
+		}
 	}
 	spans := gdCodeSpans(ls.text, ls.segs, marks, pal)
 	if f.spans == nil {

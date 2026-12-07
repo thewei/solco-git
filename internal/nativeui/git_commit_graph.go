@@ -243,7 +243,7 @@ const (
 	// gitGraphRowH is the glyph's height and, by being the tallest child of a
 	// padding-free row, the Commits row pitch: adjacent glyphs tile edge to
 	// edge, so the lines run unbroken across rows.
-	gitGraphRowH float32 = 24
+	gitGraphRowH float32 = 28 // the design's --h-row
 	// gitGraphBend is how much of the row a lane transition takes: VS Code
 	// sweeps 80 % of it, so a branch leaves its lane in a long S rather than a
 	// short elbow.
@@ -273,22 +273,23 @@ func gitGraphDotsWidth(lanes, rowLanes int) float32 {
 // gitGraphColor is the colour of a lane: a fixed cycle of mid-tone hues, so a
 // lane reads the same in both themes and crossing lines stay tellable apart on
 // either background.
+var gitGraphPalette = [...]ui.Color{
+	ui.Hex("#4f7cf7"), // blue
+	ui.Hex("#d9822b"), // orange
+	ui.Hex("#8b5cf6"), // violet
+	ui.Hex("#2f9e6e"), // green
+	ui.Hex("#d9468a"), // pink
+	ui.Hex("#0f9bb0"), // teal
+	ui.Hex("#dc4c4c"), // red
+	ui.Hex("#8a7b2a"), // olive
+}
+
 func gitGraphColor(lane int) ui.Color {
-	palette := [...]ui.Color{
-		ui.Hex("#4f7cf7"), // blue
-		ui.Hex("#d9822b"), // orange
-		ui.Hex("#8b5cf6"), // violet
-		ui.Hex("#2f9e6e"), // green
-		ui.Hex("#d9468a"), // pink
-		ui.Hex("#0f9bb0"), // teal
-		ui.Hex("#dc4c4c"), // red
-		ui.Hex("#8a7b2a"), // olive
-	}
-	lane %= len(palette)
+	lane %= len(gitGraphPalette)
 	if lane < 0 {
-		lane += len(palette)
+		lane += len(gitGraphPalette)
 	}
-	return palette[lane]
+	return gitGraphPalette[lane]
 }
 
 // gitGraphGlyph draws one row of the graph in a column width wide. halo is the

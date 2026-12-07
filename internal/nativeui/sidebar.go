@@ -66,8 +66,8 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 			// The Unstaged pane (untracked files included) takes the space
 			// above the divider. The pane action targets the Cmd/Shift
 			// selection when there is one, else the whole pane.
-			s.gdSectionHeader(c, T(c, "Unstaged Files"), len(unstagedFiles), &s.unstagedOpen,
-				T(c, "Stage"), gdActionPaths(&s.unstagedChoice, unstagedFiles), s.stageFiles)
+			s.gdSectionHeader(c, T(c, "Unstaged"), len(unstagedFiles), &s.unstagedOpen,
+				paneActionLabel(&s.unstagedChoice, T(c, "Stage all"), T(c, "Stage selected")), gdActionPaths(&s.unstagedChoice, unstagedFiles), s.stageFiles)
 			if s.unstagedOpen && len(unstagedRows) > 0 {
 				s.gdChangedTreeList(c, pal, unstagedRows, &s.unstagedList, &s.unstagedSelected,
 					&s.unstagedChoice, gdViewUnstaged, s.changes.filter, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewUnstaged) })
@@ -78,8 +78,8 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 			}
 
 			// The Staged pane sits below the divider at the dragged height.
-			s.gdSectionHeader(c, T(c, "Staged Files"), len(stagedFiles), &s.stagedOpen,
-				T(c, "Unstage"), gdActionPaths(&s.stagedChoice, stagedFiles), s.unstageFiles)
+			s.gdSectionHeader(c, T(c, "Staged"), len(stagedFiles), &s.stagedOpen,
+				paneActionLabel(&s.stagedChoice, T(c, "Unstage all"), T(c, "Unstage selected")), gdActionPaths(&s.stagedChoice, stagedFiles), s.unstageFiles)
 			if s.stagedOpen && len(stagedRows) > 0 {
 				list := s.gdChangedTreeList(c, pal, stagedRows, &s.stagedList, &s.stagedSelected,
 					&s.stagedChoice, gdViewStaged, s.changes.filter, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewStaged) })
@@ -121,7 +121,7 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 	layout := s.commitsLayout(c)
 	sorted := layout.sort.Active()
 	if filtering || sorted {
-		entries = sortCommits(s.filteredCommits(), layout.sort)
+		entries = s.sortedFilteredCommits(layout.sort)
 	}
 	// A search or a sort breaks the neighbour relation the graph draws.
 	flat := filtering || sorted
@@ -463,14 +463,24 @@ func gdActionPaths(choice *ui.Selection[string], files []gitworkbench.ChangeFile
 	return choiceFiles(choice, files)
 }
 
+// paneActionLabel is the pane button's word: it acts on the selection when
+// there is one, else on the whole pane.
+func paneActionLabel(choice *ui.Selection[string], all, selected string) string {
+	if choice.Len() > 0 {
+		return selected
+	}
+	return all
+}
+
 // gdSectionHeader is one pane's title row: the shared tree header (chevron,
 // semibold title, count) with the pane's Stage/Unstage action kept visible at
 // its right edge.
 func (s *Shell) gdSectionHeader(c *ui.Context, title string, count int, open *bool, actionLabel string, paths []string, action func([]string)) {
+	ghost := title == T(c, "Staged") // the design: Stage all is outlined, Unstage all is quiet
 	spec := sidebarSectionSpec{Key: "changes:" + title, Title: title, Count: count, Closed: !*open}
 	if count > 0 && !s.git.opBusy {
 		spec.Trailing = func() {
-			if sectionTextAction(c, actionLabel, Tf(c, "{0} ({1:file|files})", actionLabel, len(paths))).Clicked() {
+			if paneAction(c, actionLabel, Tf(c, "{0} ({1:file|files})", actionLabel, len(paths)), ghost).Clicked() {
 				action(paths)
 			}
 		}
@@ -576,11 +586,11 @@ func (s *Shell) cleanSections(c *ui.Context) {
 	note := func(text string) {
 		ui.Text(c, text).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Padding(2, treeRowPad+22, 8)
 	}
-	s.gdSectionHeader(c, T(c, "Unstaged Files"), 0, &s.unstagedOpen, "", nil, nil)
+	s.gdSectionHeader(c, T(c, "Unstaged"), 0, &s.unstagedOpen, "", nil, nil)
 	if s.unstagedOpen {
 		note(T(c, "Nothing to stage"))
 	}
-	s.gdSectionHeader(c, T(c, "Staged Files"), 0, &s.stagedOpen, "", nil, nil)
+	s.gdSectionHeader(c, T(c, "Staged"), 0, &s.stagedOpen, "", nil, nil)
 	if s.stagedOpen {
 		note(T(c, "Nothing staged"))
 	}

@@ -45,7 +45,7 @@ type gitService struct {
 	rootCancel       context.CancelFunc
 
 	// changes presentation
-	snapshot   *gitworkbench.ChangesSnapshot
+	snapshot       *gitworkbench.ChangesSnapshot
 	refreshing     bool
 	refreshPending bool
 
@@ -117,6 +117,33 @@ type gitService struct {
 	// commitView is the Commits list's projection (folds, graph lanes) of
 	// commits, rebuilt only when the commits or the folds change.
 	commitView *gitCommitView
+	// Per-frame caches for the Commits pane and ref tree, keyed by backing
+	// slice header + filter/sort inputs so steady frames allocate nothing.
+	filteredCache struct {
+		src   []gitworkbench.CommitInfo
+		query string
+		out   []gitworkbench.CommitInfo
+		valid bool
+	}
+	sortedCache struct {
+		src   []gitworkbench.CommitInfo
+		by    tableSort
+		out   []gitworkbench.CommitInfo
+		valid bool
+	}
+	chipCache struct {
+		stashes     []gitworkbench.Stash
+		worktrees   []gitworkbench.Worktree
+		branches    []gitworkbench.Branch
+		hideStashes bool
+		index       gitChipIndex
+		valid       bool
+	}
+	hiddenCache struct {
+		list  []string
+		set   map[string]bool
+		valid bool
+	}
 	// locateHash is a commit the Commits list must scroll to once it is a row;
 	// flashHash is the one highlighted for a moment after that.
 	locateHash string
