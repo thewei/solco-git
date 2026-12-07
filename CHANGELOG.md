@@ -5,6 +5,37 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.6.0 — 2026-12-07
+
+### New
+
+- AI Commit (off by default): Settings → AI Commit picks a provider (OpenAI, DeepSeek, OpenRouter, Ollama or your own endpoint); the ✦ in the commit box (⌥⌘G) drafts the subject and description, shows what will be sent before the first request, holds secret-looking files back, and keeps the API key in the macOS Keychain
+- Terminal dock: several tabs per repository, rename, restart, a running dot per tab, minimize to a strip, maximize over the page, split panes, and a choice of shell and starting folder in Settings → Terminal
+- Terminal on your own Herdr: where a supported Herdr is found, tabs are Herdr tabs in the repository's workspace, so closing the window only detaches and the next open picks the same panes up
+- Search center: All, Commits and Branches & tags tabs with ⌘1–⌘4 jumps, one query across commits, refs, files and code, and the matched text highlighted everywhere a list is filtered
+- Commits: filter by author, sortable and hideable table columns that remember their layout, and a head and footer that say "N of M" honestly; the list reads the next page when you reach the end
+- Worktrees: Remove Worktree checks the checkout first and, when it has changes, offers to stash (untracked files included) or discard instead of showing Git's "use --force" refusal
+- Quick Open: actions you can run from the palette and a scope for what it searches, a split Commit button, and resizing a Herdr split from the terminal
+- Languages: the interface, menus, toasts and dialogs are available in English, 简体中文 and 繁體中文
+- Settings has a navigation on the left, one page at a time; Resolve Conflicts takes the content column instead of a dialog
+
+### Improved
+
+- Fetch, Pull and Push are one capsule with ↓ behind and ↑ ahead counts; a centred search box in the title bar opens Quick Open, as ⌘P does
+- The Commit button says "Commit N files", reference chips on the graph are quieter, and text contrast is held to WCAG AA
+- The diff head carries layout toggles and review progress, commit filters are removable chips, and split handles show a grip
+- Large repositories feel lighter: the Files, Changed and Commit trees and the search lists only draw the rows in view, and hover and pressed states no longer redraw the whole window
+- A worktree with no branch is named by its folder instead of "(detached)"
+- The AI Commit test reads "Connected · model · ms", and a saved key shows as dots
+
+### Fixed
+
+- Keyboard focus stays on the right row when it scrolls out of view in a long list
+
+### Internal
+
+- Updated to solco-gitkit 0.4.0 (commit search, graph size, worktree inspection, author filter)
+
 ## v0.5.0 — 2026-12-06
 
 ### Improved
