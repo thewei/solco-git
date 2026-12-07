@@ -101,7 +101,7 @@ func TestMenusSpeakRepositoriesNotTabs(t *testing.T) {
 		"Close Window":             accelCloseWindow,
 		"Open Repository…":         accelOpen,
 		"Quick Launch…":            accelQuickLaunch,
-		"Go to File…":              accelGoToFile,
+		"Search…":                  accelGoToFile,
 		"Find in Files…":           accelFindInFiles,
 		"Toggle Terminal":          accelTerminal,
 		"Show Next Repository":     accelNextRepository,

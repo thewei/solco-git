@@ -132,7 +132,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 		do(tNow("Open Repository…"), accelOpen, w.pickRepositoryFolder),
 		{Label: tNow("Open Recent"), Submenu: recent},
 		do(tNow("Quick Launch…"), accelQuickLaunch, w.openQuickLaunch),
-		repo(tNow("Go to File…"), accelGoToFile, func(*Shell) { w.openQuickTab(quickTabAll) }),
+		repo(tNow("Search…"), accelGoToFile, func(*Shell) { w.openQuickTab(quickTabAll) }),
 		repo(tNow("Find in Files…"), accelFindInFiles, func(*Shell) { w.openQuickTab(quickTabText) }),
 		mygo.Separator(),
 		saveItem,

@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: terminal_drawer.go、真实临时仓库、MyGo 终端插件（libghostty-vt 取不到时整组跳过）、headless ui.Tester
- * [OUTPUT]: 终端的合同（2026-11-13 决定第 (5) 条 + 2026-12-07 设计稿本地部分）：⌃` 起第一个标签的 shell（工作目录 = 仓库根，包装层写下的 pid 就是 shell 的 pid），再按收成最小化条、再按回 dock；＋ / ⌃⇧` 多开、在所选文件夹开、改名；关标签只结束那一个（有进程在跑先问，Cancel 什么都不动）；× 只隐藏、进程继续跑；⌃⌥` 最大化盖住页面、还原后页面回来；标签的运行点与最小化条的「N running」；有进程时移除仓库 / 退出先问；shell 自己退出后状态行显示退出码
+ * [OUTPUT]: 终端的合同（2026-11-13 决定第 (5) 条 + 2026-12-07 设计稿本地部分）：⌃` 起第一个标签的 shell（工作目录 = 仓库根，包装层写下的 pid 就是 shell 的 pid），再按收成最小化条、再按回 dock；＋ / ⌃⇧` 多开、在所选文件夹开、改名；关标签只结束那一个（有进程在跑先问，Cancel 什么都不动）；× 只隐藏、进程继续跑；⌘⇧↩ 最大化盖住页面、还原后页面回来；标签的运行点与最小化条的「N running」；有进程时移除仓库 / 退出先问；shell 自己退出后状态行显示退出码
  * [POS]: 用 SHELL=/bin/sh 保证确定性；每条规则做过变异检查（去掉询问分支 / 去掉 pid 文件 / 不设 Dir，对应测试必红）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -225,7 +225,7 @@ func TestTerminalTabsAreSeparateShells(t *testing.T) {
 	}
 }
 
-// × hides the terminal and the shells go on; ⌃⌥` maximizes over the page and
+// × hides the terminal and the shells go on; ⌘⇧↩ maximizes over the page and
 // back; the strip's chips bring the dock back on their tab.
 func TestTerminalModesHideMaximizeAndFold(t *testing.T) {
 	_, pump, sh, tt, _ := termShell(t)

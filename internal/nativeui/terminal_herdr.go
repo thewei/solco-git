@@ -168,6 +168,28 @@ func (s *Shell) herdrLookup(ctx context.Context, root string, create bool) herdr
 			return out
 		}
 	}
+	if cfg.HerdrNoReuse {
+		// Not matching by folder, but the workspace this window made for it
+		// earlier is still ours to go back to.
+		if id := s.w.ownedWorkspace(root); id != "" {
+			all, werr := c.Workspaces(ctx)
+			if werr != nil {
+				out.err = werr
+				return out
+			}
+			for _, ws := range all {
+				if ws.ID != id {
+					continue
+				}
+				out.ws, out.created = ws, true
+				if out.tabs, out.err = c.Tabs(ctx, ws.ID); out.err == nil {
+					out.panes, out.err = c.Panes(ctx, ws.ID)
+				}
+				return out
+			}
+			s.w.rememberWorkspace(root, "") // closed in Herdr since
+		}
+	}
 	if cfg.HerdrAskFirst && !create {
 		out.ask = true
 		out.ws = herdr.Workspace{Label: filepath.Base(root)}
@@ -176,6 +198,9 @@ func (s *Shell) herdrLookup(ctx context.Context, root string, create bool) herdr
 	ws, tab, pane, cerr := c.CreateWorkspace(ctx, root, filepath.Base(root), env...)
 	out.ws, out.created, out.err = ws, true, cerr
 	if cerr == nil {
+		if cfg.HerdrNoReuse {
+			s.w.rememberWorkspace(root, ws.ID)
+		}
 		if name := s.shellBase(); c.RenameTab(ctx, tab.ID, name) == nil { // "1" says nothing
 			tab.Label = name
 		}

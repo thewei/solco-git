@@ -86,9 +86,11 @@ The tool only builds the link above and hands it to the installed app with `open
 |---|---|
 | ⌘O | Open Repository… |
 | ⇧⌘O | Quick Launch |
-| ⌘P | Go to File… |
+| ⌘P | Search… |
 | ⇧⌘F | Find in Files… |
 | ⌃` | Toggle Terminal (or Open Terminal in Solco) |
+| ⌃⇧` / ⇧⌘↩ | New Terminal / Maximize Terminal |
+| ⌘D / ⇧⌘D | Split Terminal Right / Down (Herdr terminals) |
 | ⌘S / ⇧⌘S | Save / Save As… (Files editor) |
 | ⌥⌘Z / ⇧⌥⌘Z | Undo / Redo Git Action… |
 | ? | Keyboard shortcuts for the focused list or diff |

@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: 依赖 aicommit 包（Build/Messages/Client/Describe）、ai_service.go 的窗口级 key 缓存与配置、git_review_split.go 的快速提交输入框、gitSnapshot 的变更快照
- * [OUTPUT]: 对外提供 Shell.ai（草稿状态：空闲/生成中/已出稿/失败/需设置）、aiStart / aiStop / aiDiscard、aiSubjectButton（主题栏里的 ✦ / 停止）、aiBar（出稿后的再生成与丢弃、失败与未设置的提示）、aiScopeLine（输入框下的发送范围）、aiPreviewSheet（「将发送的内容」确认页）
+ * [OUTPUT]: 对外提供 Shell.ai（草稿状态：空闲/生成中/已出稿/失败/需设置）、aiStart / aiStop / aiDiscard、aiSubjectButton（主题输入框内右端的 ✦ / 停止，设计稿位置）、aiBar（出稿后的再生成与丢弃、失败与未设置的提示）、aiScopeLine（输入框下的发送范围）、aiPreviewSheet（「将发送的内容」确认页）
  * [POS]: 输入框与 AI 之间的唯一一层：草稿只写进主题/描述两个字段（用户随时可改、可丢弃），失败不改任何内容；真正的请求构造与网络都在 aicommit 包，key 在钥匙串
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

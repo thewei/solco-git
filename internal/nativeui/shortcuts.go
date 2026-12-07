@@ -37,9 +37,9 @@ const (
 	accelQuickLaunch = "CmdOrCtrl+Shift+O"
 	accelTerminal    = "Ctrl+`"
 	// New Terminal and Maximize Terminal. The design draws both on ⌃⇧`; one chord
-	// cannot be two commands, so Maximize is ⌃⌥`.
+	// cannot be two commands, so Maximize is ⌘⇧↩ (the user's choice, 2026-12-07).
 	accelNewTerminal = "Ctrl+Shift+`"
-	accelMaxTerminal = "Ctrl+Alt+`"
+	accelMaxTerminal = "CmdOrCtrl+Shift+Enter"
 	// Split the terminal's pane (Herdr terminals), as in Terminal.app and iTerm.
 	accelSplitRight     = "CmdOrCtrl+D"
 	accelSplitDown      = "CmdOrCtrl+Shift+D"
@@ -79,8 +79,11 @@ func acceleratorKeycaps(accelerator string) []string {
 			}
 		}
 	}
-	if key == "Tab" {
+	switch key {
+	case "Tab":
 		key = "⇥"
+	case "Enter":
+		key = "↩"
 	}
 	return append(caps, strings.ToUpper(key))
 }

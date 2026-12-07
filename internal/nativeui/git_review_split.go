@@ -264,16 +264,26 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 	}
 	form.Children(func() {
 		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-			subject := textField(c.Key("git-quick-subject"), &s.gitQuickSubject).Grow(1).MinWidth(0).Height(Controls().RegularHeight).
-				Placeholder(T(c, "Commit subject")).Label(T(c, "Commit subject draft"))
-			if s.keyFocusSubject {
-				s.keyFocusSubject = false
-				subject.Focus()
-			}
-			if (subject.Submitted() || (form.FocusWithin() && c.Shortcut(ui.Super, ui.KeyEnter))) && !blocked && strings.TrimSpace(s.gitQuickSubject) != "" {
-				s.openQuickCommit(false)
-			}
-			s.aiSubjectButton(c, form)
+			// The ✦ sits inside the subject field, at its right end (the design's
+			// composer): it only fills that field. The text keeps clear of it.
+			ui.Row(c.Key("git-quick-subject-row")).Grow(1).MinWidth(0).Height(Controls().RegularHeight).AlignItems(ui.Center).Children(func() {
+				clear := float32(34)
+				if s.ai.phase == aiRunning {
+					clear = 96 // the spinner and Stop
+				}
+				subject := textField(c.Key("git-quick-subject"), &s.gitQuickSubject).Grow(1).MinWidth(0).Height(Controls().RegularHeight).
+					Placeholder(T(c, "Commit subject")).Label(T(c, "Commit subject draft")).PaddingRight(clear)
+				if s.keyFocusSubject {
+					s.keyFocusSubject = false
+					subject.Focus()
+				}
+				if (subject.Submitted() || (form.FocusWithin() && c.Shortcut(ui.Super, ui.KeyEnter))) && !blocked && strings.TrimSpace(s.gitQuickSubject) != "" {
+					s.openQuickCommit(false)
+				}
+				ui.Row(c.Key("git-quick-ai")).Absolute().Right(4).Top(0).Height(Controls().RegularHeight).Gap(4).AlignItems(ui.Center).Children(func() {
+					s.aiSubjectButton(c, form)
+				})
+			})
 			if !open {
 				s.gitQuickCommitActions(c, blocked, stagedCount)
 			}

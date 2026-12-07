@@ -408,3 +408,37 @@ func TestSettingsTerminalPageSaysWhatWasFoundOfHerdr(t *testing.T) {
 		t.Error("choosing Local shell is remembered")
 	}
 }
+
+// With "Reuse this repository's workspace" off, the workspace the window made is
+// still its own to go back to: opening the terminal again does not pile up
+// another one, until the app is started afresh.
+func TestHerdrNoReuseMakesOneWorkspacePerSessionNotOnePerOpening(t *testing.T) {
+	w, pump, sh, tt, _, c := herdrShell(t, func(v *settings.Settings) { v.Workbench.HerdrNoReuse = true })
+	d := &sh.term
+	ctx := context.Background()
+	x := openHerdr(t, pump, tt, sh)
+	first := d.hws.id
+	tab, terminalID := x.hx.tabID, x.hx.ap().terminalID
+	all, err := c.Workspaces(ctx)
+	if err != nil || len(all) != 1 {
+		t.Fatalf("one workspace so far: %+v %v", all, err)
+	}
+
+	sh.closeTerminal() // leaving detaches; the workspace stays in Herdr
+	y := openHerdr(t, pump, tt, sh)
+	if all, _ := c.Workspaces(ctx); len(all) != 1 || d.hws.id != first {
+		t.Fatalf("opening again goes back to the workspace it made: %+v ws=%q first=%q", all, d.hws.id, first)
+	}
+	if y.hx.tabID != tab || y.hx.ap().terminalID != terminalID || !d.hws.created {
+		t.Errorf("and to its tab: %+v", y.hx)
+	}
+
+	// a workspace that has been closed in Herdr meanwhile is forgotten, and a
+	// new one is made
+	sh.closeTerminal()
+	w.rememberWorkspace(sh.dir, "w999")
+	z := openHerdr(t, pump, tt, sh)
+	if z.hx == nil || d.hws.id == "w999" || w.ownedWorkspace(sh.dir) != d.hws.id {
+		t.Fatalf("the vanished workspace is dropped for a new one: %+v owned=%q", d.hws, w.ownedWorkspace(sh.dir))
+	}
+}

@@ -532,6 +532,8 @@ func TestAcceleratorKeycaps(t *testing.T) {
 		"CmdOrCtrl+[":       "⌘ [",
 		"CmdOrCtrl+1":       "⌘ 1",
 		"Shift+CmdOrCtrl+W": "⇧ ⌘ W",
+		accelMaxTerminal:    "⇧ ⌘ ↩", // Return is a keycap, not the word
+		accelSplitDown:      "⇧ ⌘ D",
 	}
 	for accelerator, want := range cases {
 		if got := strings.Join(acceleratorKeycaps(accelerator), " "); got != want {

@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: MyGo 官方 plugins/terminal（Ghostty libghostty-vt，运行时加载，mygo build 放进 Contents/Resources）、shell.go 的 Shell 与舞台（frame.go stage）、window_repositories.go 的移除确认、dialogs.go 的单字段对话框（重命名）
- * [OUTPUT]: 底部终端（2026-11-13 决定第 (5) 条 In Solco Git；2026-12-07 设计稿 app-terminal 的本地部分）：每个仓库一组终端标签（会话），每个都是用户登录 shell、工作目录 = 仓库根或所选文件夹；四种形态 hidden / dock / max / min（⌃` 在 dock 与最小化条之间切换，⌃⇧` 新建，⌃⌥` 最大化 / 还原，× 只隐藏、会话继续跑）；关标签 / 重启 / 移除仓库 / 退出遇到还在跑的进程先问；窗口收起 / 仓库移除时全部结束
+ * [OUTPUT]: 底部终端（2026-11-13 决定第 (5) 条 In Solco Git；2026-12-07 设计稿 app-terminal 的本地部分）：每个仓库一组终端标签（会话），每个都是用户登录 shell、工作目录 = 仓库根或所选文件夹；四种形态 hidden / dock / max / min（⌃` 在 dock 与最小化条之间切换，⌃⇧` 新建，⌘⇧↩ 最大化 / 还原，× 只隐藏、会话继续跑）；关标签 / 重启 / 移除仓库 / 退出遇到还在跑的进程先问；窗口收起 / 仓库移除时全部结束
  * [POS]: 这是本应用自己的本地 shell，不是 Herdr 也不是第二个运行时：不持久化、不恢复、不记录终端字节，"随应用关闭"。插件没有"前台进程"接口，所以用一层 sh 包装先把自己的 pid 写到临时文件再 exec 成登录 shell（pid 不变），"有进程在跑" = 该 pid 有子进程（pgrep -P）。Herdr 引擎见 terminal_herdr.go（Herdr 标签 hx != nil：t 只是 attach 客户端，stop 只是分离）；分栏（split）还没有做
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -238,7 +238,7 @@ func (s *Shell) showTerminal() {
 	}
 }
 
-// toggleTerminalMax is ⌃⌥`: the terminal over the whole stage, and back.
+// toggleTerminalMax is ⌘⇧↩: the terminal over the whole stage, and back.
 func (s *Shell) toggleTerminalMax() {
 	d := &s.term
 	if d.mode == termMax {

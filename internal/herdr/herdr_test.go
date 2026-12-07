@@ -185,6 +185,17 @@ func TestAgainstARealHerdr(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 
+	// what runs: the command line of the foreground process
+	var proc Process
+	for deadline = time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if proc, err = c.Process(ctx, devPane.ID); err == nil && proc.Busy && proc.Command == "sleep 31.9" {
+			break
+		}
+	}
+	if err != nil || !proc.Busy || proc.Command != "sleep 31.9" {
+		t.Fatalf("what runs: %+v %v", proc, err)
+	}
+
 	// SHELL given on creation is the shell the pane runs
 	if _, err := os.Stat("/bin/sh"); err == nil {
 		shTab, shPane, err := c.CreateTab(ctx, ws.ID, repo, "sh", "SHELL=/bin/sh")
@@ -231,9 +242,6 @@ func TestAgainstARealHerdr(t *testing.T) {
 	}
 	if lay, _ := c.Layout(ctx, devPane.ID); len(lay.Panes) != 2 {
 		t.Fatalf("closing a pane leaves two: %+v", lay.Panes)
-	}
-	if proc, err := c.Process(ctx, devPane.ID); err != nil || !proc.Busy || proc.Command != "sleep 31.9" {
-		t.Fatalf("what runs: %+v %v", proc, err)
 	}
 
 	if err := c.CloseTab(ctx, dev.ID); err != nil {

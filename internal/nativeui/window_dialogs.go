@@ -314,7 +314,7 @@ func (w *Window) shellGroup(c *ui.Context, wb settings.WorkbenchSettings) {
 	}
 	settingsGroup(c, T(c, "Shell"),
 		row(T(c, "Shell"), shellNote, func() {
-			w.deferredText(c, "shell-path", wb.ShellPath, false, 220, T(c, "Shell path"), def, func(value string) {
+			w.deferredText(c, "shell-path", wb.ShellPath, false, 220, T(c, "Shell"), def, func(value string) {
 				if value != "" && !executableFile(value) {
 					w.shellErr = tNowf("“{0}” is not an executable file.", value)
 					return

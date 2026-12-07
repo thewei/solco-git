@@ -87,8 +87,20 @@ func TestSettingsShellRowKeepsOnlyAnExecutableFile(t *testing.T) {
 	}
 	typeShell := func(path string) {
 		t.Helper()
-		if err := tt.Click("Shell path"); err != nil {
+		// the input, the row's title and the group's are all "Shell": Tab from the
+		// row's note to the input rather than clicking a name three things share
+		note := "Used by the local engine and for new Herdr tabs. Empty runs your login shell. Applies to new tabs."
+		if w.shellErr != "" {
+			note = w.shellErr // the note's place, while a path was refused
+		}
+		if err := tt.Click(note); err != nil {
 			t.Fatal(err)
+		}
+		for i := 0; i < 12 && !tt.Focused("Shell"); i++ {
+			tt.Key(0, ui.KeyTab)
+		}
+		if !tt.Focused("Shell") {
+			t.Fatal("the Shell input never took the focus")
 		}
 		for _, ch := range path {
 			tt.TypeKey(0, ui.Key(0), string(ch))

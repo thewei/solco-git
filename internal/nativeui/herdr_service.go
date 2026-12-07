@@ -27,6 +27,11 @@ type herdrService struct {
 	info    herdr.Info
 	found   bool
 
+	// owned is the workspace this window made for a folder while "Reuse this
+	// repository's workspace" is off: opening the terminal again in the same
+	// session goes back to it instead of making another.
+	owned map[string]string
+
 	status    herdr.Status
 	supported bool // the probe's herdr is one this build drives
 	probed    bool
@@ -99,3 +104,24 @@ func (w *Window) probeHerdr() {
 
 // herdrUsable is whether the last probe found a herdr this build drives.
 func (w *Window) herdrUsable() bool { return w.herdr.probed && w.herdr.supported }
+
+// ownedWorkspace is the workspace this window made for root, or "".
+func (w *Window) ownedWorkspace(root string) string {
+	w.herdr.mu.Lock()
+	defer w.herdr.mu.Unlock()
+	return w.herdr.owned[root]
+}
+
+// rememberWorkspace notes the workspace made for root ("" forgets it).
+func (w *Window) rememberWorkspace(root, id string) {
+	w.herdr.mu.Lock()
+	defer w.herdr.mu.Unlock()
+	if id == "" {
+		delete(w.herdr.owned, root)
+		return
+	}
+	if w.herdr.owned == nil {
+		w.herdr.owned = map[string]string{}
+	}
+	w.herdr.owned[root] = id
+}
