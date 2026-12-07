@@ -25,10 +25,12 @@ import (
 
 const (
 	termMinHeight     float32 = 120
-	termDefaultHeight float32 = 280
+	termDefaultHeight float32 = 236 // the design's dock
 	termMinAbove      float32 = 160 // what the page above keeps
 	termPageChrome    float32 = 60  // the title band and its margins, out of the window height
 	termStripHeight   float32 = 28  // the minimized strip
+	termBarHeight     float32 = 36  // the tab strip over the terminal (the design's)
+	termTabHeight     float32 = 28  // and one tab in it
 	termPidEnv                = "SOLCO_GIT_TERMINAL_PID_FILE"
 
 	// termBusyEvery is how often the tabs' running dots are re-read (pgrep per

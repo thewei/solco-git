@@ -271,3 +271,18 @@ func TestMenuAndStripSayWhichTabsAreAgentsAndWhichSolcoMade(t *testing.T) {
 	}
 	saveEvidence(t, "terminal-min-agent", tt)
 }
+
+// The strips keep the design's heights (kit.mjs: .tt 36, .ttab 28, .ph
+// --h-head 40, .tstrip 28), so a change to one is a decision, not drift.
+func TestStripHeightsMatchTheDesign(t *testing.T) {
+	for name, got := range map[string][2]float32{
+		"terminal tab strip": {termBarHeight, 36},
+		"terminal tab":       {termTabHeight, 28},
+		"minimized strip":    {termStripHeight, 28},
+		"list head":          {sectionHeadHeight, 40},
+	} {
+		if got[0] != got[1] {
+			t.Errorf("%s is %v, the design says %v", name, got[0], got[1])
+		}
+	}
+}

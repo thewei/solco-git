@@ -110,12 +110,12 @@ func (s *Shell) termTabs(c *ui.Context) {
 	t := c.Theme()
 	tokens := s.tokens(t.Dark)
 	k := gorexColorsOf(t.Dark)
-	ui.Row(c).FillWidth().Height(sectionHeadHeight).Shrink(0).Padding(0, 8).Gap(4).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).FillWidth().Height(termBarHeight).Shrink(0).Padding(0, 6).Gap(2).AlignItems(ui.Center).Children(func() {
 		for i, x := range d.sessions {
 			selected := i == d.active
-			ui.Row(c.Key("term-tab:"+strconv.Itoa(x.id))).Height(24).MinWidth(0).Shrink(1).AlignItems(ui.Center).Padding(0, 2, 0, 0).
+			ui.Row(c.Key("term-tab:"+strconv.Itoa(x.id))).Height(termTabHeight).MinWidth(0).Shrink(1).AlignItems(ui.Center).Padding(0, 2, 0, 0).
 				Radius(Radius().Row).Children(func() {
-				tab := ui.ButtonBase(c.Key("term-tab-face:"+strconv.Itoa(x.id))).Height(24).MinWidth(0).Shrink(1).Padding(0, 4, 0, 8).Gap(6).
+				tab := ui.ButtonBase(c.Key("term-tab-face:"+strconv.Itoa(x.id))).Height(termTabHeight).MinWidth(0).Shrink(1).Padding(0, 4, 0, 8).Gap(6).
 					Radius(Radius().Row).AlignItems(ui.Center).Label(x.label())
 				if tint, ok := rowTint(tokens, selected, tab.Hovered()); ok {
 					tab.Background(tint)
@@ -144,7 +144,7 @@ func (s *Shell) termTabs(c *ui.Context) {
 				if tab.Clicked() {
 					s.activate(x.id)
 				}
-				if gorexIconButton(c, k, iconClose, tNowf("Close {0}", x.label()), T(c, "Close tab"), false, 20, 12).Clicked() {
+				if gorexIconButton(c, k, iconClose, tNowf("Close {0}", x.label()), T(c, "Close tab"), false, 18, 12).Clicked() {
 					s.askTerminal("close", x.id)
 				}
 			})

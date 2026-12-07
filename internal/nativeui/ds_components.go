@@ -412,10 +412,10 @@ type splitDrag struct {
 	Reset bool
 }
 
-// sectionHeadHeight is the height of a list's or drawer's head strip (the
-// Changes / Commits list head, the terminal drawer head): one step above the
-// regular control, so the controls inside it keep a margin.
-const sectionHeadHeight float32 = 32
+// sectionHeadHeight is the height of a list's head strip (the Changes /
+// Commits list head): the design's --h-head. The terminal's tab strip has its
+// own pair (termBarHeight 36, termTabHeight 28).
+const sectionHeadHeight float32 = 40
 
 // countBadge is the one pill for a number or a short count — a section's item
 // count, a branch's ahead / behind, a "+3 more" overflow: 16 points high,
