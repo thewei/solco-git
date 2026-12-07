@@ -73,6 +73,25 @@ func TestLayoutTreeRebuildsTheSplitsFromTheFlatList(t *testing.T) {
 	}
 }
 
+// Herdr names the agent that runs in a pane (the real thing only while it does:
+// a report for a plain shell is released again within moments), so the shape is
+// pinned from what `pane get` printed.
+func TestPaneKnowsItsAgent(t *testing.T) {
+	var r struct {
+		Panes []Pane `json:"panes"`
+	}
+	raw := []byte(`{"panes":[{"agent":"claude","agent_status":"blocked","cwd":"/a","foreground_cwd":"/a","pane_id":"w1:p1","tab_id":"w1:t1","terminal_id":"t"},{"agent_status":"unknown","pane_id":"w1:p2","tab_id":"w1:t1"}]}`)
+	if err := decode(raw, &r); err != nil || len(r.Panes) != 2 {
+		t.Fatal(err, r)
+	}
+	if p := r.Panes[0]; p.Agent != "claude" || p.AgentStatus != "blocked" {
+		t.Errorf("the agent: %+v", p)
+	}
+	if p := r.Panes[1]; p.Agent != "" || p.AgentStatus != "unknown" {
+		t.Errorf("a plain shell has none: %+v", p)
+	}
+}
+
 func TestTreeEditsKeepTheRestOfTheLayout(t *testing.T) {
 	tree := Row([]string{"a", "b"})
 	g := tree.Graft("b", "down", "c")

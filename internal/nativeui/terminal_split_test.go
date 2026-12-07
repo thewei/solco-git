@@ -228,3 +228,46 @@ func TestALocalTabHasNoSplits(t *testing.T) {
 		t.Fatalf("splitting a local tab does nothing: %+v", x.hx)
 	}
 }
+
+// The ▾ menu lists the workspace's tabs with who made them and what runs in them,
+// and the minimized strip counts agents apart from running commands (the design's
+// agent light: Herdr says which agent runs where).
+func TestMenuAndStripSayWhichTabsAreAgentsAndWhichSolcoMade(t *testing.T) {
+	_, pump, sh, tt, _, _ := herdrShell(t)
+	d := &sh.term
+	first := openHerdr(t, pump, tt, sh)
+	sh.newTerminal("")
+	pump.until(t, "the second tab", func() bool {
+		return len(d.sessions) == 2 && d.sessions[1].hx != nil && d.sessions[1].t != nil
+	})
+	second := d.sessions[1]
+	d.busyPolling = true // the poll would put back what Herdr says: nothing runs here
+	second.hx.panes[0].agent = "claude"
+	first.busy = true // a running command in the other tab
+	settle(tt, pump, 3)
+
+	if err := tt.Click("Terminal options"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt, pump, 3)
+	for _, want := range []string{"New Terminal in Folder…", "Split Right", "Split Down", "Rename Tab…", "Herdr · workspace " + d.hws.label, "agent", "Solco"} {
+		if !tt.HasText(want) {
+			t.Errorf("the menu says %q: %q", want, tt.Texts())
+		}
+	}
+	saveEvidence(t, "terminal-menu", tt)
+	if err := tt.Click(first.label()); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt, pump, 2)
+	if d.cur() != first {
+		t.Errorf("choosing a tab in the menu brings it up: %q", d.cur().label())
+	}
+
+	sh.setTermMode(termMin)
+	settle(tt, pump, 2)
+	if !tt.HasText("1 running · 1 agent") {
+		t.Errorf("the strip counts a running command and an agent apart: %q", tt.Texts())
+	}
+	saveEvidence(t, "terminal-min-agent", tt)
+}

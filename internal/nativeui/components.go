@@ -2,7 +2,9 @@ package nativeui
 
 import (
 	"strings"
+	"sync"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -96,4 +98,27 @@ func (s *Shell) sidebarRowHeight() float32 {
 	default:
 		return 30
 	}
+}
+
+var (
+	menuIconMu sync.Mutex
+	menuIcons  = map[*ui.SVG]ui.MenuIcon{}
+)
+
+// menuIconOf is an icon of ours as the icon of a menu item. Each is made once
+// (a menu rebuilds every frame it is open) and drawn in the color of the item's
+// text.
+func menuIconOf(svg *ui.SVG) ui.MenuIcon {
+	menuIconMu.Lock()
+	defer menuIconMu.Unlock()
+	if icon, ok := menuIcons[svg]; ok {
+		return icon
+	}
+	icon, err := mygo.NewMenuIconSVG(svg, true)
+	if err != nil {
+		menuIcons[svg] = nil
+		return nil
+	}
+	menuIcons[svg] = icon
+	return icon
 }

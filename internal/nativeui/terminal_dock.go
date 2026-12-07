@@ -2,13 +2,14 @@ package nativeui
 
 /**
  * [INPUT]: terminal_drawer.go 的会话与形态、gorex_style.go 的图标按钮、design_system.go 的状态色、dialogs.go 的单字段对话框、window.go 的文件夹选择
- * [OUTPUT]: 终端的画面（设计稿 app-terminal）：dock / 最大化共用的「标签条 + 终端 + 状态行」（标签：图标、名字、运行点、×；＋ 与 ▾ 菜单：New Terminal / in Folder… / Rename Tab… / Restart Terminal；引擎徽标 Local / herdr · 工作区；最大化 / 还原、最小化、× 隐藏）、最小化的单行条（标签 chip 点一下回到 dock）、关标签 / 重启前的询问、标题带的终端按钮
+ * [OUTPUT]: 终端的画面（设计稿 app-terminal）：dock / 最大化共用的「标签条 + 终端 + 状态行」（标签：图标（有 agent 为 sparkles）、名字、pane 数 tag、运行点（忙=Warning、agent=强调色）、×；＋、向右 / 向下拆分按钮与 ▾ 菜单：New Terminal / in Folder… / Split Right·Down / Herdr 工作区各 tab（标 Solco / agent）/ Rename Tab… / Restart Terminal；引擎徽标 Local / herdr · 工作区；最大化 / 还原、最小化、× 隐藏）、最小化的单行条（标签 chip 点一下回到 dock）、关标签 / 重启前的询问、标题带的终端按钮
  * [POS]: 只画界面；会话、形态切换、pgrep 都在 terminal_drawer.go。× 只是隐藏，会话继续跑；关某个标签才结束它的 shell
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
@@ -89,13 +90,15 @@ func (s *Shell) termDot(c *ui.Context, x *termSession) {
 	case x.connecting:
 		tone = ToneMuted
 	case x.hx != nil && x.hx.anyExited():
-		tone = ToneWarning
+		tone = ToneError
 	case x.exited && x.exitCode != 0:
 		tone = ToneError
 	case x.exited:
 		tone = ToneMuted
+	case x.hx.agent() != "":
+		tone = ToneInfo // the design's agent light: the accent
 	case x.busy:
-		tone = ToneWorking
+		tone = ToneWarning // and a running command is the warm one
 	}
 	ui.Box(c).Size(6, 6).Radius(Radius().Pill).Background(tokens.StatusColor(tone, t.Dark)).Shrink(0)
 }
@@ -118,14 +121,18 @@ func (s *Shell) termTabs(c *ui.Context) {
 					tab.Background(tint)
 				}
 				tab.Children(func() {
-					ui.Icon(c, iconTerminal).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
+					tabIcon := iconTerminal
+					if x.hx.agent() != "" {
+						tabIcon = iconSparkles
+					}
+					ui.Icon(c, tabIcon).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
 					weight := WeightMedium
 					if selected {
 						weight = WeightSemibold
 					}
 					ui.Text(c, x.label()).FontSize(Typography().BodySmall).FontWeight(weight).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
 					if x.hx != nil && len(x.hx.panes) > 1 {
-						ui.Text(c, strconv.Itoa(len(x.hx.panes))).FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine().PassThrough()
+						neutralCountBadge(c, strconv.Itoa(len(x.hx.panes))).PassThrough()
 					}
 					s.termDot(c, x)
 				})
@@ -150,22 +157,23 @@ func (s *Shell) termTabs(c *ui.Context) {
 		s.termSplitButtons(c, k)
 		more := gorexIconButton(c, k, iconChevronDown, T(c, "Terminal options"), T(c, "Terminal options"), false, 18, 12)
 		more.Menu(func(m *ui.Menu) {
-			if m.Item(T(c, "New Terminal")).Chosen() {
+			if m.Item(T(c, "New Terminal")).Icon(menuIconOf(iconTerminal)).Shortcut(ui.Ctrl|ui.Shift, ui.KeyBackquote).Chosen() {
 				s.newTerminal("")
 			}
-			if m.Item(T(c, "New Terminal in Folder…")).Chosen() {
+			if m.Item(T(c, "New Terminal in Folder…")).Icon(menuIconOf(iconFolderOpen)).Chosen() {
 				s.newTerminalInFolder()
 			}
 			m.Separator()
-			if m.Item(T(c, "Split Right")).Disabled(!s.canSplit()).Chosen() {
+			if m.Item(T(c, "Split Right")).Icon(menuIconOf(iconSplit)).Shortcut(ui.Super, ui.KeyD).Disabled(!s.canSplit()).Chosen() {
 				s.splitTerminal("right")
 			}
-			if m.Item(T(c, "Split Down")).Disabled(!s.canSplit()).Chosen() {
+			if m.Item(T(c, "Split Down")).Icon(menuIconOf(iconSplitDown)).Shortcut(ui.Super|ui.Shift, ui.KeyD).Disabled(!s.canSplit()).Chosen() {
 				s.splitTerminal("down")
 			}
 			m.Separator()
+			s.termMenuTabs(c, m)
 			if cur := d.cur(); cur != nil {
-				if m.Item(T(c, "Rename Tab…")).Chosen() {
+				if m.Item(T(c, "Rename Tab…")).Icon(menuIconOf(iconEdit)).Chosen() {
 					s.openTextDialog("term-rename", strconv.Itoa(cur.id), tNow("Rename Tab"), tNow("Tab name"), cur.label())
 					s.dialogAction = "Rename"
 				}
@@ -211,7 +219,7 @@ func (s *Shell) termEngineChip(c *ui.Context) {
 		label := "herdr · " + d.hws.label
 		chip := ui.Row(c).Height(20).Padding(0, 7).Gap(4).AlignItems(ui.Center).Radius(Radius().Pill).Shrink(1).MinWidth(0).
 			Background(tokens.StatusBackground(ToneInfo, t.Dark)).Children(func() {
-			ui.Icon(c, iconTerminal).Size(12, 12).TextColor(tokens.StatusColor(ToneInfo, t.Dark)).Shrink(0)
+			ui.Icon(c, iconLayoutBoard).Size(12, 12).TextColor(tokens.StatusColor(ToneInfo, t.Dark)).Shrink(0)
 			ui.Text(c, label).FontSize(Typography().Caption).FontWeight(WeightMedium).TextColor(tokens.StatusColor(ToneInfo, t.Dark)).
 				SingleLine().Ellipsis("…").MinWidth(0)
 		})
@@ -238,7 +246,11 @@ func (s *Shell) termStatus(c *ui.Context, cur *termSession) {
 	}
 	ui.Row(c).FillWidth().Height(26).Shrink(0).Padding(0, 12).Gap(6).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(tokens.BorderSubtle).Children(func() {
-		ui.Icon(c, iconInfo).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+		statusIcon := iconInfo
+		if cur != nil && cur.hx != nil && d.hws != nil && !cur.hx.anyExited() {
+			statusIcon = iconLayoutBoard
+		}
+		ui.Icon(c, statusIcon).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
 		switch {
 		case cur != nil && cur.hx != nil && cur.hx.anyExited():
 			caption(T(c, "Disconnected from Herdr"))
@@ -293,9 +305,12 @@ func (s *Shell) termStrip(c *ui.Context) {
 	t := c.Theme()
 	tokens := s.tokens(t.Dark)
 	k := gorexColorsOf(t.Dark)
-	running := 0
+	running, agents := 0, 0
 	for _, x := range d.sessions {
-		if x.busy {
+		switch {
+		case x.hx.agent() != "":
+			agents++
+		case x.busy:
 			running++
 		}
 	}
@@ -316,8 +331,15 @@ func (s *Shell) termStrip(c *ui.Context) {
 				s.setTermMode(termDock)
 			}
 		}
+		var counts []string
 		if running > 0 {
-			ui.Text(c, tNowf("{0} running", running)).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0)
+			counts = append(counts, tNowf("{0} running", running))
+		}
+		if agents > 0 {
+			counts = append(counts, tNowf("{0:agent|agents}", agents))
+		}
+		if len(counts) > 0 {
+			ui.Text(c, strings.Join(counts, " · ")).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0)
 		}
 		ui.Spacer(c)
 		restore := gorexIconButton(c, k, iconChevronUp, T(c, "Restore terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
@@ -437,4 +459,44 @@ func (s *Shell) terminalToggle(c *ui.Context) {
 			s.showTerminal()
 		}
 	}
+}
+
+// termMenuTabs is the ▾ menu's section for a Herdr workspace: its heading and
+// its tabs, each with a mark for who made it (Solco) or what runs in it (an
+// agent), a click brings the tab up. Local tabs have no such section.
+func (s *Shell) termMenuTabs(c *ui.Context, m *ui.Menu) {
+	d := &s.term
+	if d.hws == nil {
+		return
+	}
+	any := false
+	for _, x := range d.sessions {
+		if x.hx != nil {
+			any = true
+		}
+	}
+	if !any {
+		return
+	}
+	m.Item(tNowf("Herdr · workspace {0}", d.hws.label)).Disabled(true)
+	for _, x := range d.sessions {
+		if x.hx == nil {
+			continue
+		}
+		icon, tag := iconLayoutBoard, ""
+		switch {
+		case x.hx.agent() != "":
+			icon, tag = iconSparkles, tNow("agent")
+		case x.hx.byUs:
+			tag = "Solco"
+		}
+		item := m.Item(x.label()).Icon(menuIconOf(icon))
+		if tag != "" {
+			item.Trailing(tag)
+		}
+		if item.Chosen() {
+			s.activate(x.id)
+		}
+	}
+	m.Separator()
 }

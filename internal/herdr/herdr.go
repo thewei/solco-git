@@ -267,6 +267,8 @@ type Pane struct {
 	CWD           string `json:"cwd"`
 	ForegroundCWD string `json:"foreground_cwd"`
 	Focused       bool   `json:"focused"`
+	Agent         string `json:"agent"`                   // the agent Herdr knows runs here ("claude"); "" for a plain shell
+	AgentStatus   string `json:"agent_status"`            // idle, working, blocked or unknown
 	Label         string `json:"label"`                   // the name given with pane rename
 	Title         string `json:"terminal_title_stripped"` // what the program set
 }

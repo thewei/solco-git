@@ -1,6 +1,6 @@
 # Solco Git — native macOS Git client + Files viewer (Go / MyGo Native UI)
 
-Go 1.27.3 + MyGo Native UI (upstream v0.8.1, no vendored fork). One window, every repository you work on chosen from a pull-down in the sidebar's foot (in the title band while the sidebar is shut), with Back / Forward arrows on the sidebar band as in Solco (that list of repositories is this app's own — nothing to do with Herdr's workspaces); Git only through `git` (the runner in `solco-gitkit`). The standalone form of Solco's former Git and Files views (decision: Solco `docs/product-decisions.md`, 2026-11-07 · Solco Git and the right panel).
+Go 1.27.3 + MyGo Native UI (upstream v0.11.1, no vendored fork). One window, every repository you work on chosen from a pull-down in the sidebar's foot (in the title band while the sidebar is shut), with Back / Forward arrows on the sidebar band as in Solco (that list of repositories is this app's own — nothing to do with Herdr's workspaces); Git only through `git` (the runner in `solco-gitkit`). The standalone form of Solco's former Git and Files views (decision: Solco `docs/product-decisions.md`, 2026-11-07 · Solco Git and the right panel).
 
 <directory>
 cmd/solco-git/ - the `solco-git [folder] [--view] [--file]` command line tool: builds the app's own `solcogit://open` link and hands it to the installed app with `open -b`; bundled in Contents/Resources, linked by the app menu's Install Command Line Tool…; never prints the link, runs no command
@@ -22,7 +22,7 @@ docs/ - [private: link into private Hub] releasing.md: the updater key/secret se
 </directory>
 
 <config>
-go.mod - module github.com/thewei/solco-git, Go 1.27.3, MyGo v0.8.1, `solco-gitkit` at a tagged version (never a relative `replace`)
+go.mod - module github.com/thewei/solco-git, Go 1.27.3, MyGo v0.11.1, `solco-gitkit` at a tagged version (never a relative `replace`)
 go.work - local and gitignored: makes `../solco-gitkit` win on a machine with the repositories side by side (see README.md)
 mygo.config.ts - app name/identifier/version, the `solcogit` URL scheme, icon, macOS minimum and the `updates` block (public key + `thewei/solco-git`; the secret key is only in the CI secret and the maintainer's key directory — docs/releasing.md)
 .gitignore - build output, the local go.work, the built command line tool in resources/darwin

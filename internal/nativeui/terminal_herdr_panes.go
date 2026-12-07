@@ -213,6 +213,11 @@ func (s *Shell) herdrPaneView(c *ui.Context, x *termSession, p *herdrPane, alone
 		case p.exited:
 			ui.Text(c, T(c, "Disconnected from Herdr")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S, 12)
 		}
+		if many && active {
+			// the design's focus ring: an accent line round the pane that has the keyboard
+			ui.Box(c.Key("hx-ring:"+key)).Absolute().Left(0).Top(0).Right(0).Bottom(0).PassThrough().
+				Border(1.5, tokens.StatusColor(ToneInfo, t.Dark).Alpha(0.55))
+		}
 	})
 }
 
@@ -220,23 +225,20 @@ func (s *Shell) herdrPaneView(c *ui.Context, x *termSession, p *herdrPane, alone
 func (s *Shell) herdrPaneHead(c *ui.Context, x *termSession, p *herdrPane, active, alone bool, tokens DesignTokens, k *gorexColors) {
 	t := c.Theme()
 	key := strconv.Itoa(x.id) + ":" + p.id
-	head := ui.Row(c.Key("hx-head:"+key)).FillWidth().Height(24).Shrink(0).Padding(0, 4, 0, 8).Gap(6).AlignItems(ui.Center).
+	head := ui.Row(c.Key("hx-head:"+key)).FillWidth().Height(24).Shrink(0).Padding(0, 6, 0, 10).Gap(6).AlignItems(ui.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(tokens.BorderSubtle)
+	ink := t.TextMuted.Alpha(0.75) // the design's "faint": the pane without the keyboard
 	if active {
-		head.Background(tokens.SidebarSelect)
+		ink = t.TextMuted
 	}
 	head.Children(func() {
-		ui.Icon(c, iconTerminal).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
-		weight := WeightMedium
-		if active {
-			weight = WeightSemibold
-		}
+		ui.Icon(c, iconTerminal).Size(12, 12).TextColor(ink).Shrink(0)
 		name := p.name(s.shellBase())
-		ui.Text(c, name).FontSize(Typography().Caption).FontWeight(weight).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		ui.Text(c, s.paneProcess(p, x, name)).FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(2)
+		ui.Text(c, name).FontSize(Typography().Caption).FontWeight(WeightSemibold).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).MaxWidth(160).Shrink(0)
+		ui.Text(c, s.paneProcess(p, x, name)).FontSize(Typography().Caption).TextColor(ink).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 		ui.Spacer(c)
 		if p.busy {
-			ui.Box(c).Size(6, 6).Radius(Radius().Pill).Background(tokens.StatusColor(ToneWorking, t.Dark)).Shrink(0)
+			ui.Box(c).Size(6, 6).Radius(Radius().Pill).Background(tokens.StatusColor(ToneWarning, t.Dark)).Shrink(0)
 		}
 		zoomLabel := T(c, "Zoom pane")
 		if alone {

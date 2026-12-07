@@ -27,6 +27,7 @@ type herdrTab struct {
 	active int    // index of the pane that has the keyboard
 	zoomed string // id of the pane shown alone (our own zoom; Herdr's is untouched)
 	tree   *herdr.Node
+	byUs   bool // the tab was made by Solco Git (the menu says so), not found in the workspace
 }
 
 // herdrPane is one pane of a Herdr tab and the client attached to it.
@@ -42,6 +43,7 @@ type herdrPane struct {
 	cwd        string // where Herdr last saw the foreground process
 	proc       string // the command running in the foreground, "" at the prompt
 	busy       bool
+	agent      string // the agent Herdr knows runs here, "" for a plain shell
 }
 
 // ap is the pane that has the keyboard (nil for a tab with none yet).
@@ -50,6 +52,20 @@ func (h *herdrTab) ap() *herdrPane {
 		return nil
 	}
 	return h.panes[h.active]
+}
+
+// agent is the agent running in the tab ("claude"), or "": a tab with one is
+// the design's agent tab (sparkles, accent light), not a running command.
+func (h *herdrTab) agent() string {
+	if h == nil {
+		return ""
+	}
+	for _, p := range h.panes {
+		if p.agent != "" {
+			return p.agent
+		}
+	}
+	return ""
 }
 
 // anyExited is whether a pane's client has ended without the pane being gone.
@@ -81,14 +97,12 @@ func (p *herdrPane) stop() {
 	p.exited = false
 }
 
-// name is the pane header's title: the name given in Herdr, else what the
-// program says, else the shell.
+// name is the pane header's title: the name given in Herdr, else the shell. (Not
+// what the program says: an idle shell titles itself with its folder, which the
+// header's second part already gives, and a running command is that part too.)
 func (p *herdrPane) name(fallback string) string {
-	switch {
-	case p.label != "":
+	if p.label != "" {
 		return p.label
-	case p.title != "":
-		return p.title
 	}
 	return fallback
 }
@@ -254,6 +268,7 @@ func (s *Shell) newHerdrTerminal(dir string) {
 			return
 		}
 		x.hx = herdrTabOf(tab, []herdr.Pane{pane})
+		x.hx.byUs = true
 		x.base = tab.Label
 		s.attachHerdr(x)
 	})
@@ -301,6 +316,7 @@ func (s *Shell) herdrOpenedApply(root string, res herdrOpened) {
 			x := &termSession{id: d.nextID + 1, dir: root, base: t.Label}
 			d.nextID = x.id
 			x.hx = herdrTabOf(t, res.panes)
+			x.hx.byUs = res.created
 			d.sessions = append(d.sessions, x)
 		}
 		for i, x := range d.sessions {
@@ -346,7 +362,7 @@ func herdrTabOf(t herdr.Tab, panes []herdr.Pane) *herdrTab {
 }
 
 func newHerdrPane(p herdr.Pane) *herdrPane {
-	return &herdrPane{id: p.ID, terminalID: p.TerminalID, label: p.Label, title: p.Title, cwd: p.ForegroundCWD}
+	return &herdrPane{id: p.ID, terminalID: p.TerminalID, label: p.Label, title: p.Title, cwd: p.ForegroundCWD, agent: p.Agent}
 }
 
 // herdrEnv is what a new Herdr tab's shell is told: the shell chosen in
@@ -793,7 +809,7 @@ func (s *Shell) syncHerdrPanes(x *termSession, all []herdr.Pane) {
 	for _, p := range now {
 		live[p.ID] = p
 		if q := hx.pane(p.ID); q != nil {
-			q.label, q.cwd = p.Label, p.ForegroundCWD
+			q.label, q.cwd, q.agent = p.Label, p.ForegroundCWD, p.Agent
 			if q.title == "" {
 				q.title = p.Title
 			}

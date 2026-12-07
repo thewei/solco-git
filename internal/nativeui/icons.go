@@ -53,6 +53,7 @@ var (
 	iconRefresh      = icon(`<path d="M20 11a8 8 0 0 0-14.8-4L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.8 4L21 14"/><path d="M21 20v-6h-6"/>`)
 	iconSplit        = icon(iconSplitShapes)
 	iconSplitDown    = icon(`<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/>`)
+	iconLayoutBoard  = icon(`<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 9h8"/><path d="M12 15h8"/><path d="M12 4v16"/>`)
 	iconZoom         = icon(`<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>`)
 	iconArrowLeft    = icon(`<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>`)
 	iconArrowRight   = icon(`<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`)
