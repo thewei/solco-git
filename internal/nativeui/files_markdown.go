@@ -243,10 +243,10 @@ func (mp *markdownPreview) follow(dest string) {
 // opens, then the text's own Copy and Select All.
 func (mp *markdownPreview) linkMenu(m *ui.Menu, dest string) {
 	if kind, target := classifyMarkdownLink(mp.root, mp.file, dest); kind == linkExternal {
-		if m.Item("Open Link").Chosen() {
+		if m.Item(tNow("Open Link")).Chosen() {
 			mp.openExternal(target)
 		}
-		if m.Item("Copy Link").Chosen() {
+		if m.Item(tNow("Copy Link")).Chosen() {
 			mygo.Clipboard.WriteText(target)
 		}
 		m.Separator()

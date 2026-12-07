@@ -157,7 +157,7 @@ func (mp *markdownPreview) findFrame(c *ui.Context) {
 	if f.open && f.hitsFor != "" {
 		n = len(f.hits)
 	}
-	bar := ui.FindBar(c, &f.open, &f.query, n, &f.current).Label("Find in document")
+	bar := ui.FindBar(c, &f.open, &f.query, n, &f.current).Label(T(c, "Find in document"))
 	if bar.Changed() {
 		f.scroll = true
 	}

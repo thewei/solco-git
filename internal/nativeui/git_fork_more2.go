@@ -132,17 +132,17 @@ func (s *Shell) tagDialog(c *ui.Context) {
 		modalTitle(c, title)
 		submit := false
 		ui.Column(c).Gap(Spacing().M).Children(func() {
-			captionedField(c, "Tag name", "", func() {
-				submit = textField(c.Key("tag-name"), &d.name).Label("Tag name").AutoFocus().Width(380).Submitted()
+			captionedField(c, T(c, "Tag name"), "", func() {
+				submit = textField(c.Key("tag-name"), &d.name).Label(T(c, "Tag name")).AutoFocus().Width(380).Submitted()
 			})
-			captionedField(c, "Message", "Optional. A message makes it an annotated tag.", func() {
-				textArea(c.Key("tag-message"), &d.message).Label("Tag message").Width(380).Height(76)
+			captionedField(c, T(c, "Message"), T(c, "Optional. A message makes it an annotated tag."), func() {
+				textArea(c.Key("tag-message"), &d.message).Label(T(c, "Tag message")).Width(380).Height(76)
 			})
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
-				if regularPrimaryButton(c, "Create").Disabled(strings.TrimSpace(d.name) == "").Clicked() {
+				if regularPrimaryButton(c, T(c, "Create")).Disabled(strings.TrimSpace(d.name) == "").Clicked() {
 					submit = true
 				}
 			})
@@ -204,18 +204,18 @@ func (s *Shell) confirmDeleteRemoteTag(name string) {
 }
 
 func (s *Shell) worktreeMenu(m *ui.Menu, wt gitworkbench.Worktree, main bool) {
-	if !wt.Bare && s.w != nil && m.Item("Open as Repository").Disabled(s.git.opBusy).Chosen() {
+	if !wt.Bare && s.w != nil && m.Item(tNow("Open as Repository")).Disabled(s.git.opBusy).Chosen() {
 		s.w.openRepository(wt.Path, viewChanges, "")
 	}
-	if m.Item("Copy Path").Chosen() {
+	if m.Item(tNow("Copy Path")).Chosen() {
 		s.copyToClipboard(wt.Path)
 	}
-	if !wt.Bare && m.Item("Reveal in Finder").Chosen() {
+	if !wt.Bare && m.Item(tNow("Reveal in Finder")).Chosen() {
 		s.openExternalPath(wt.Path)
 	}
 	if !main {
 		m.Separator()
-		if m.Item("Remove Worktree…").Disabled(s.git.opBusy).Chosen() {
+		if m.Item(tNow("Remove Worktree…")).Disabled(s.git.opBusy).Chosen() {
 			s.openWorktreeRemove(wt.Path)
 		}
 	}
@@ -224,17 +224,17 @@ func (s *Shell) worktreeMenu(m *ui.Menu, wt gitworkbench.Worktree, main bool) {
 // gdConflictItems resolves one conflicted file: keep either side, or accept
 // the file as edited by hand.
 func (s *Shell) gdConflictItems(m *ui.Menu, cf *gitworkbench.ChangeFile) {
-	if m.Item("Resolve Conflicts…").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Resolve Conflicts…")).Disabled(s.git.opBusy).Chosen() {
 		s.openConflictEditor(cf.Path)
 	}
 	m.Separator()
-	if m.Item("Keep Current Branch's Version").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Keep Current Branch's Version")).Disabled(s.git.opBusy).Chosen() {
 		s.resolveConflictSide(cf.Path, gitworkbench.ConflictOurs, "Kept the current branch's version of ")
 	}
-	if m.Item("Take Incoming Version").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Take Incoming Version")).Disabled(s.git.opBusy).Chosen() {
 		s.resolveConflictSide(cf.Path, gitworkbench.ConflictTheirs, "Took the incoming version of ")
 	}
-	if m.Item("Mark as Resolved").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Mark as Resolved")).Disabled(s.git.opBusy).Chosen() {
 		s.resolveConflictSide(cf.Path, gitworkbench.ConflictMarked, "Marked resolved: ")
 	}
 	m.Separator()
@@ -304,16 +304,16 @@ func (s *Shell) reflogSheet(c *ui.Context) {
 	ui.Modal(c, &r.open, func() {
 		w, h := modalBounds(c, 760, 520, 340, 240)
 		ui.Column(c).Width(w).MaxWidth(900).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Reflog")
-			ui.Text(c, "Where HEAD has been, newest first. Right-click an entry to go back to it.").
+			modalTitle(c, T(c, "Reflog"))
+			ui.Text(c, T(c, "Where HEAD has been, newest first. Right-click an entry to go back to it.")).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			switch {
 			case r.loading:
-				busyNote(c, "Reading…")
+				busyNote(c, T(c, "Reading…"))
 			case r.err != "":
 				ui.Text(c, r.err).FontSize(Typography().Body).TextColor(t.Warning)
 			case len(r.entries) == 0:
-				ui.Text(c, "HEAD has not moved yet.").FontSize(Typography().Body).TextColor(t.TextMuted)
+				ui.Text(c, T(c, "HEAD has not moved yet.")).FontSize(Typography().Body).TextColor(t.TextMuted)
 			default:
 				ui.List(c, &r.list, len(r.entries), func(i int) {
 					if i < 0 || i >= len(r.entries) {
@@ -323,7 +323,7 @@ func (s *Shell) reflogSheet(c *ui.Context) {
 				}).Grow(1).MinHeight(0)
 			}
 			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				if regularPrimaryButton(c, "Close").Clicked() {
+				if regularPrimaryButton(c, T(c, "Close")).Clicked() {
 					r.open = false
 				}
 			})
@@ -344,15 +344,15 @@ func (s *Shell) reflogRow(c *ui.Context, e gitworkbench.ReflogEntry) {
 	}
 	tipped(c, row, e.Action+"\n"+e.Subject+" · "+gdCommitTime(e.Time)+"\n"+e.Selector+" · "+e.Hash)
 	row.ContextMenu(func(m *ui.Menu) {
-		if m.Item("Check Out This Commit…").Disabled(s.git.opBusy).Chosen() {
+		if m.Item(T(c, "Check Out This Commit…")).Disabled(s.git.opBusy).Chosen() {
 			s.gitMore.reflog.open = false
 			s.confirmCheckoutCommit(e.Hash, e.Subject)
 		}
-		if m.Item("New Branch Here…").Disabled(s.git.opBusy).Chosen() {
+		if m.Item(T(c, "New Branch Here…")).Disabled(s.git.opBusy).Chosen() {
 			s.gitMore.reflog.open = false
 			s.openCreateAt("git-create-branch-at", e.Hash)
 		}
-		m.Submenu("Reset Current Branch to Here", func(sub *ui.Menu) {
+		m.Submenu(T(c, "Reset Current Branch to Here"), func(sub *ui.Menu) {
 			for _, mode := range []gitworkbench.ResetMode{gitworkbench.ResetSoft, gitworkbench.ResetMixed, gitworkbench.ResetHard} {
 				if sub.Item(resetModeText[mode][0] + "…").Disabled(s.git.opBusy).Chosen() {
 					s.gitMore.reflog.open = false
@@ -361,7 +361,7 @@ func (s *Shell) reflogRow(c *ui.Context, e gitworkbench.ReflogEntry) {
 			}
 		})
 		m.Separator()
-		if m.Item("Copy Commit Hash").Chosen() {
+		if m.Item(T(c, "Copy Commit Hash")).Chosen() {
 			s.copyToClipboard(e.Hash)
 		}
 	})
@@ -428,14 +428,14 @@ func (s *Shell) submoduleDialog(c *ui.Context) {
 		return
 	}
 	ui.Modal(c, &d.open, func() {
-		modalTitle(c, "Add Submodule")
+		modalTitle(c, T(c, "Add Submodule"))
 		submit := false
 		ui.Column(c).Gap(Spacing().M).Children(func() {
-			captionedField(c, "Repository address", "", func() {
-				submit = textField(c.Key("sub-url"), &d.url).Label("Repository address").Placeholder("https://github.com/you/lib.git").AutoFocus().Width(380).Submitted()
+			captionedField(c, T(c, "Repository address"), "", func() {
+				submit = textField(c.Key("sub-url"), &d.url).Label(T(c, "Repository address")).Placeholder("https://github.com/you/lib.git").AutoFocus().Width(380).Submitted()
 			})
-			captionedField(c, "Folder", "Optional. Defaults to the repository name.", func() {
-				submit = textField(c.Key("sub-path"), &d.path).Label("Submodule folder").Placeholder(fallbackText(submoduleFolder(d.url), "lib")).Width(380).Submitted() || submit
+			captionedField(c, T(c, "Folder"), T(c, "Optional. Defaults to the repository name."), func() {
+				submit = textField(c.Key("sub-path"), &d.path).Label(T(c, "Submodule folder")).Placeholder(fallbackText(submoduleFolder(d.url), "lib")).Width(380).Submitted() || submit
 			})
 			address := strings.TrimSpace(d.url)
 			folder := strings.TrimSpace(d.path)
@@ -444,10 +444,10 @@ func (s *Shell) submoduleDialog(c *ui.Context) {
 			}
 			valid := address != "" && folder != ""
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
-				if regularPrimaryButton(c, "Add").Disabled(!valid).Clicked() {
+				if regularPrimaryButton(c, T(c, "Add")).Disabled(!valid).Clicked() {
 					submit = true
 				}
 			})
@@ -504,7 +504,7 @@ func (s *Shell) commitLinkItems(m *ui.Menu, hash string) {
 		return
 	}
 	link := web.CommitURL(hash)
-	if m.Item("Copy Commit Link").Chosen() {
+	if m.Item(tNow("Copy Commit Link")).Chosen() {
 		s.copyToClipboard(link)
 	}
 	if m.Item("Open on " + web.Name()).Chosen() {

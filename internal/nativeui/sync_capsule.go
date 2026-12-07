@@ -45,7 +45,7 @@ func syncCapsule(c *ui.Context, k *gorexColors, compact bool, segs []syncSegment
 	line := designRoles(t.Dark).LineStrong
 	h := Controls().RegularHeight
 	ui.Row(c.Key("sync-capsule")).Height(h).Padding(2).AlignItems(ui.Center).Shrink(0).
-		Radius(Radius().Row).Border(1, line).Label("Sync").Children(func() {
+		Radius(Radius().Row).Border(1, line).Label(T(c, "Sync")).Children(func() {
 		for i, seg := range segs {
 			if i > 0 {
 				ui.Box(c).Width(1).Height(14).Background(line).Shrink(0).Margin(0, 1)

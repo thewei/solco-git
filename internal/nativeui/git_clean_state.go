@@ -40,7 +40,7 @@ func (s *Shell) cleanStateAction(c *ui.Context) func() {
 					s.openMergeDialog(st.Remote + "/" + st.Branch)
 				}
 			case !st.OK:
-				if compactPrimaryButton(c, "Publish Branch").Disabled(busy).Clicked() {
+				if compactPrimaryButton(c, T(c, "Publish Branch")).Disabled(busy).Clicked() {
 					s.pushRepo()
 				}
 			case st.Ahead > 0:
@@ -52,12 +52,12 @@ func (s *Shell) cleanStateAction(c *ui.Context) func() {
 					s.pullRepo()
 				}
 			default:
-				if compactButton(c, "Fetch").Disabled(busy).Clicked() {
+				if compactButton(c, T(c, "Fetch")).Disabled(busy).Clicked() {
 					s.fetchRepo()
 				}
 			}
 			if s.git.snapshot != nil && !s.git.snapshot.NoHead && len(s.git.commits) > 0 {
-				if compactButton(c, "Amend Last Commit…").Disabled(busy).Clicked() {
+				if compactButton(c, T(c, "Amend Last Commit…")).Disabled(busy).Clicked() {
 					s.openReword(s.git.commits[0])
 				}
 			}

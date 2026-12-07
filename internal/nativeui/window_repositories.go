@@ -174,7 +174,7 @@ func (w *Window) repositoryPanel(c *ui.Context, k *gorexColors) {
 	reveal := p.reveal
 	p.reveal = false
 	ui.Column(c).Width(repositoryPanelWidth).Padding(sp.S).Gap(sp.XS).Children(func() {
-		field := searchField(c, &p.query).FillWidth().AutoFocus().Label("Search repositories")
+		field := searchField(c, &p.query).FillWidth().AutoFocus().Label(T(c, "Search repositories"))
 		if field.Changed() {
 			p.sel, p.scroll.Y = 0, 0
 		}
@@ -205,7 +205,7 @@ func (w *Window) repositoryPanel(c *ui.Context, k *gorexColors) {
 					row.ContextMenu(func(m *ui.Menu) { w.repositoryMenu(m, item.RepositoryID) })
 				}
 				if len(items) == 0 {
-					ui.Text(c, "No matching repositories").FontSize(Typography().Caption).
+					ui.Text(c, T(c, "No matching repositories")).FontSize(Typography().Caption).
 						TextColor(t.TextMuted).Padding(sp.S)
 				}
 			})
@@ -249,14 +249,14 @@ func (w *Window) repositoryMenu(m *ui.Menu, id int) {
 		return
 	}
 	sh := w.repositories[i].sh
-	if m.Item("Show in Finder").Chosen() {
+	if m.Item(tNow("Show in Finder")).Chosen() {
 		sh.openExternalPathParent(sh.dir)
 	}
-	if m.Item("Copy Path").Chosen() {
+	if m.Item(tNow("Copy Path")).Chosen() {
 		sh.copyToClipboard(sh.dir)
 	}
 	m.Separator()
-	if m.Item("Remove from Repositories").Chosen() {
+	if m.Item(tNow("Remove from Repositories")).Chosen() {
 		w.picker.open = false
 		w.requestRemoveRepository(w.indexOfID(id))
 	}
@@ -313,7 +313,7 @@ func (w *Window) repositoriesGroup(c *ui.Context) {
 		})
 	}
 	ui.Column(c).FillWidth().Gap(sp.S).Children(func() {
-		groupLabel(c, "Repositories")
+		groupLabel(c, T(c, "Repositories"))
 		ui.Column(c).FillWidth().Radius(cardRadius()).Background(tokens.Panel).
 			Border(1, tokens.BorderSubtle).Clip().Children(func() {
 			if len(w.repositories) > 0 {
@@ -330,7 +330,7 @@ func (w *Window) repositoriesGroup(c *ui.Context) {
 				hairline()
 			}
 			formRowLead(c, nil, "Add repository", "Choose Git repositories, or folders inside them.", func() {
-				if regularButton(c, "Add Repository…").Clicked() {
+				if regularButton(c, T(c, "Add Repository…")).Clicked() {
 					w.chooseRepositoriesToAdd()
 				}
 			})

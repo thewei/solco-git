@@ -260,7 +260,7 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 	form.Children(func() {
 		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 			subject := textField(c.Key("git-quick-subject"), &s.gitQuickSubject).Grow(1).MinWidth(0).Height(Controls().RegularHeight).
-				Placeholder("Commit subject").Label("Commit subject draft")
+				Placeholder("Commit subject").Label(T(c, "Commit subject draft"))
 			if s.keyFocusSubject {
 				s.keyFocusSubject = false
 				subject.Focus()
@@ -276,7 +276,7 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 			return
 		}
 		textArea(c.Key("git-quick-body"), &s.gitQuickBody).FillWidth().Height(54).
-			Placeholder("Description (optional)").Label("Commit description draft")
+			Placeholder("Description (optional)").Label(T(c, "Commit description draft"))
 		ui.Row(c).FillWidth().Height(Controls().RegularHeight).AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Checkbox(c, &s.gitQuickAmend, "Amend")
 			ui.Spacer(c)
@@ -315,7 +315,7 @@ func (s *Shell) gitQuickCommitActions(c *ui.Context, blocked bool, staged int) {
 	dropdown := gorexIconButton(c, gorexColorsOf(t.Dark), iconChevronDown, "Commit options", "Commit options",
 		false, gorexPaneBtn, gorexPaneGlyph).KeepFocus()
 	dropdown.Menu(func(m *ui.Menu) {
-		if m.Item("Commit and Push…").Disabled(blocked).Chosen() {
+		if m.Item(T(c, "Commit and Push…")).Disabled(blocked).Chosen() {
 			s.openQuickCommit(true)
 		}
 	})
@@ -370,11 +370,11 @@ func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 					}
 				}
 			}
-			if s.commitFilterOn() && sectionTextAction(c, "Clear Filters", "Show every commit again").Clicked() {
+			if s.commitFilterOn() && sectionTextAction(c, T(c, "Clear Filters"), T(c, "Show every commit again")).Clicked() {
 				s.clearCommitFilter()
 			}
 			if n := s.graphHiddenCount(); n > 0 {
-				if sectionTextAction(c, itoa(n)+" hidden · Show All", "Show every branch in the graph").Clicked() {
+				if sectionTextAction(c, itoa(n)+" hidden · Show All", T(c, "Show every branch in the graph")).Clicked() {
 					s.showAllInGraph()
 				}
 			}
@@ -456,7 +456,7 @@ func (s *Shell) gitCommitFiles(c *ui.Context) {
 			})
 		list.Children(func() {
 			if len(rows) == 0 {
-				quietNote(c, "No matching files")
+				quietNote(c, T(c, "No matching files"))
 			}
 		})
 	})
@@ -488,7 +488,7 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 	ui.Column(c).FillWidth().Shrink(0).Padding(8, 12).Gap(6).
 		BorderWidth(0, 0, 1, 0).BorderColor(s.tokens(t.Dark).BorderSubtle).Children(func() {
 		if cm == nil {
-			busyNote(c, "Reading commit…")
+			busyNote(c, T(c, "Reading commit…"))
 			return
 		}
 		if s.git.compare && s.git.pairBase != "" {
@@ -497,7 +497,7 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 				ui.Text(c, "Compared "+shortHash(base)+" → "+cm.Short).FontSize(Typography().Body).FontWeight(WeightSemibold).Shrink(0).SingleLine()
 				tipped(c, ui.Text(c, "What changes from "+s.commitLabel(base)+" to "+s.commitLabel(cm.Hash)+".").
 					FontSize(Typography().BodySmall).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine(), cm.Subject)
-				if compactButton(c, "Back to Commit").Clicked() {
+				if compactButton(c, T(c, "Back to Commit")).Clicked() {
 					s.reviewCommitAs(cm.Hash, false)
 				}
 			})
@@ -506,9 +506,9 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 		if s.git.compare {
 			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "Working tree compared with "+cm.Short).FontSize(Typography().Body).FontWeight(WeightSemibold).Shrink(0).SingleLine()
-				tipped(c, ui.Text(c, "What changed between that commit and the files on disk now — staged and unstaged, untracked files not included.").
+				tipped(c, ui.Text(c, T(c, "What changed between that commit and the files on disk now — staged and unstaged, untracked files not included.")).
 					FontSize(Typography().BodySmall).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine(), cm.Subject)
-				if compactButton(c, "Back to Commit").Clicked() {
+				if compactButton(c, T(c, "Back to Commit")).Clicked() {
 					s.reviewCommitAs(cm.Hash, false)
 				}
 			})
@@ -532,18 +532,18 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 			ui.Text(c, subject).FontSize(Typography().Body).FontWeight(WeightSemibold).Grow(1).MinWidth(0).SingleLine().Selectable()
 			menu := gorexIconButton(c, gorexColorsOf(t.Dark), iconActions, "Commit actions", "Commit actions", false, gorexRowBtn, gorexRowGlyph)
 			menu.Menu(func(m *ui.Menu) {
-				if m.Item("Copy Commit Hash").Chosen() {
+				if m.Item(T(c, "Copy Commit Hash")).Chosen() {
 					s.copyToClipboard(cm.Hash)
 				}
-				if m.Item("Copy Message").Chosen() {
+				if m.Item(T(c, "Copy Message")).Chosen() {
 					s.copyToClipboard(message)
 					s.pendingToast = "Copied commit message"
 				}
 				m.Separator()
-				if m.Item("Cherry-pick…").Chosen() {
+				if m.Item(T(c, "Cherry-pick…")).Chosen() {
 					s.confirmCherryPickCommit(cm.Hash, cm.Subject)
 				}
-				if m.Item("Revert…").Chosen() {
+				if m.Item(T(c, "Revert…")).Chosen() {
 					s.confirmRevertCommit(cm.Hash, cm.Subject)
 				}
 			})

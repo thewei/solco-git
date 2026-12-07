@@ -82,9 +82,9 @@ func (s *Shell) dialogs(c *ui.Context) {
 		ui.Modal(c, &s.mergeDialogOpen, func() {
 			w, _ := modalBounds(c, 430, 0, 320, 0)
 			ui.Column(c).Width(w).MaxWidth(480).Gap(Spacing().L).Children(func() {
-				modalTitle(c, "Merge Branch")
+				modalTitle(c, T(c, "Merge Branch"))
 				tipped(c, ui.Text(c, s.mergeTarget).FontSize(Typography().Body).FontWeight(WeightSemibold).SingleLine(), s.mergeTarget)
-				segmentedControl(c, &s.mergeStrategy, "Fast-forward only", "Create merge commit", "Squash").FillWidth()
+				segmentedControl(c, &s.mergeStrategy, T(c, "Fast-forward only"), T(c, "Create merge commit"), T(c, "Squash")).FillWidth()
 				hint := "Moves the branch forward if it has not diverged. No merge commit."
 				verb := "Fast-Forward"
 				switch s.mergeStrategy {
@@ -97,7 +97,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 				}
 				ui.Text(c, hint).FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
 				ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).Children(func() {
-					if regularButton(c, "Cancel Merge").Clicked() {
+					if regularButton(c, T(c, "Cancel Merge")).Clicked() {
 						s.mergeDialogOpen = false
 					}
 					if regularPrimaryButton(c, verb).Clicked() {
@@ -134,7 +134,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 				}
 				ui.Column(c).Width(w).MaxWidth(760).Height(min(height-100, 600)).
 					MinHeight(240).MinWidth(0).Gap(Spacing().L).Children(func() {
-					modalTitle(c, "Commit Changes")
+					modalTitle(c, T(c, "Commit Changes"))
 					s.commitSurface(c)
 				})
 			})
@@ -148,7 +148,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 				if s.dialogKind == "git-add-worktree" {
 					ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 						submit = textField(c, &s.dialogValue).Label(s.dialogLabel).AutoFocus().Width(300).Submitted()
-						if regularButton(c, "Browse…").Disabled(s.win == nil).Clicked() && s.win != nil {
+						if regularButton(c, T(c, "Browse…")).Disabled(s.win == nil).Clicked() && s.win != nil {
 							win := s.win
 							go func() {
 								paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
@@ -172,7 +172,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 				submit = textField(c, &s.dialogValue).Label(s.dialogLabel).AutoFocus().Width(360).Submitted()
 			})
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					s.dialogOpen = false
 				}
 				action := s.dialogAction

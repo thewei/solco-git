@@ -303,7 +303,7 @@ func (mp *markdownPreview) mermaidBlock(c *ui.Context, cb *markdown.CodeBlockVie
 	switch {
 	case !d.done:
 		ui.Row(c).AlignSelf(ui.Stretch).Height(th.FontSize * 6).AlignItems(ui.Center).Justify(ui.Center).Radius(th.CodeBlockRadius).Background(th.CodeBlockBackground).Children(func() {
-			ui.Text(c, "Drawing diagram…").TextColor(th.Muted).FontSize(th.FontSize * 0.875)
+			ui.Text(c, T(c, "Drawing diagram…")).TextColor(th.Muted).FontSize(th.FontSize * 0.875)
 		})
 	case d.err != "":
 		ui.Column(c).AlignSelf(ui.Stretch).Gap(th.FontSize * 0.35).Children(func() {
@@ -312,7 +312,7 @@ func (mp *markdownPreview) mermaidBlock(c *ui.Context, cb *markdown.CodeBlockVie
 		})
 	default:
 		ui.Row(c).AlignSelf(ui.Stretch).Justify(ui.Center).Children(func() {
-			ui.Image(c, d.bmp).Width(d.w).MaxWidthPercent(100).AspectRatio(d.w / d.h).Label("Mermaid diagram")
+			ui.Image(c, d.bmp).Width(d.w).MaxWidthPercent(100).AspectRatio(d.w / d.h).Label(T(c, "Mermaid diagram"))
 		})
 	}
 }

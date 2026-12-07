@@ -128,7 +128,7 @@ func (s *Shell) commitBatchMenu(m *ui.Menu, chosen []string) {
 	busy := s.git.opBusy
 	if len(chosen) == 2 {
 		// chosen is newest first: the older commit is the base of the diff.
-		if m.Item("Compare the Two Commits").Chosen() {
+		if m.Item(tNow("Compare the Two Commits")).Chosen() {
 			s.compareTwoCommits(chosen[1], chosen[0])
 		}
 		m.Separator()
@@ -154,7 +154,7 @@ func (s *Shell) commitBatchMenu(m *ui.Menu, chosen []string) {
 		s.openCherryPickMany(chosen)
 	}
 	m.Separator()
-	if m.Item("Clear Selection").Chosen() {
+	if m.Item(tNow("Clear Selection")).Chosen() {
 		s.clearCommitChoice()
 	}
 }
@@ -163,35 +163,35 @@ func (s *Shell) commitBatchMenu(m *ui.Menu, chosen []string) {
 func (s *Shell) commitRewriteMenu(m *ui.Menu, cm gitworkbench.CommitInfo) {
 	busy := s.git.opBusy
 	one := []string{cm.Hash}
-	m.Submenu("Rewrite History", func(sub *ui.Menu) {
-		if sub.Item("Reword…").Disabled(busy).Chosen() {
+	m.Submenu(tNow("Rewrite History"), func(sub *ui.Menu) {
+		if sub.Item(tNow("Reword…")).Disabled(busy).Chosen() {
 			s.openReword(cm)
 		}
-		if sub.Item("Squash into the Commit Below…").Disabled(busy).Chosen() {
+		if sub.Item(tNow("Squash into the Commit Below…")).Disabled(busy).Chosen() {
 			s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistorySquash, Hashes: one})
 		}
-		if sub.Item("Fixup into the Commit Below…").Disabled(busy).Chosen() {
+		if sub.Item(tNow("Fixup into the Commit Below…")).Disabled(busy).Chosen() {
 			s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryFixup, Hashes: one})
 		}
-		if sub.Item("Drop…").Disabled(busy).Chosen() {
+		if sub.Item(tNow("Drop…")).Disabled(busy).Chosen() {
 			s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryDrop, Hashes: one})
 		}
 		sub.Separator()
-		if sub.Item("Move Up").Disabled(busy).Chosen() {
+		if sub.Item(tNow("Move Up")).Disabled(busy).Chosen() {
 			s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryMove, Hashes: one, Offset: -1})
 		}
-		if sub.Item("Move Down").Disabled(busy).Chosen() {
+		if sub.Item(tNow("Move Down")).Disabled(busy).Chosen() {
 			s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryMove, Hashes: one, Offset: 1})
 		}
 		sub.Separator()
-		if sub.Item("Amend Staged Changes Into This Commit…").Disabled(busy || !s.onlyStagedChanges()).Chosen() {
+		if sub.Item(tNow("Amend Staged Changes Into This Commit…")).Disabled(busy || !s.onlyStagedChanges()).Chosen() {
 			s.openAmendInto(cm)
 		}
-		if sub.Item("Create Fixup Commit…").Disabled(busy || !s.hasStagedChanges()).Chosen() {
+		if sub.Item(tNow("Create Fixup Commit…")).Disabled(busy || !s.hasStagedChanges()).Chosen() {
 			s.openConfirm("git-fixup", cm.Hash, "Create a Fixup Commit?",
 				"Commits the staged changes as “fixup! "+cm.Subject+"”. Squash Fixups From Here… folds it into that commit later.")
 		}
-		if sub.Item("Squash Fixups From Here…").Disabled(busy).Chosen() {
+		if sub.Item(tNow("Squash Fixups From Here…")).Disabled(busy).Chosen() {
 			s.openConfirm("git-squash-fixups", cm.Hash, "Squash Fixup Commits?",
 				"Folds every “fixup!” commit from “"+cm.Subject+"” up into the commit it names and rewrites those commits. If anything conflicts, the rebase is cancelled and nothing changes. Undo (⌥⌘Z) takes it back. Requires a clean working tree.")
 		}
@@ -497,7 +497,7 @@ func (s *Shell) historySheet(c *ui.Context) {
 			}
 			ok := !h.needsMsg || strings.TrimSpace(h.msg) != ""
 			ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					h.open = false
 				}
 				if regularPrimaryButton(c, h.confirm).Disabled(!ok || s.git.opBusy).Clicked() {

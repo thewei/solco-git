@@ -139,9 +139,9 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 		w, _ := modalBounds(c, 460, 0, 320, 0)
 		ui.Column(c).Width(w).Gap(Spacing().M).Children(func() {
 			if len(d.remotes) > 1 {
-				captionedField(c, "Remote", "", func() {
+				captionedField(c, T(c, "Remote"), "", func() {
 					remote := d.remote
-					if selectField(c, &remote, d.remotes).Label("Remote").Changed() && remote != d.remote {
+					if selectField(c, &remote, d.remotes).Label(T(c, "Remote")).Changed() && remote != d.remote {
 						d.remote = remote
 						s.loadMultiPush()
 					}
@@ -161,7 +161,7 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 			})
 			summary := plural(nb, "branch", "branches") + " · " + plural(nt, "tag", "tags") + " · no force push"
 			sheetFooter(c, false, []string{summary}, func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
 				label := "Push"
@@ -183,7 +183,7 @@ func (s *Shell) multiPushLists(c *ui.Context) {
 	t := c.Theme()
 	typ := Typography()
 	if len(d.branches) == 0 && len(d.tags) == 0 {
-		quietNote(c, "Everything is up to date: no branch has commits to send, and there are no tags.")
+		quietNote(c, T(c, "Everything is up to date: no branch has commits to send, and there are no tags."))
 		return
 	}
 	rows := len(d.branches) + len(d.tags)
@@ -267,7 +267,7 @@ func (s *Shell) multiPushSection(c *ui.Context, title string, refs []gitworkbenc
 				name.TextColor(t.TextMuted)
 			}
 			if ref.Current {
-				statusPill(c, "current", ToneNeutral)
+				statusPill(c, T(c, "current"), ToneNeutral)
 			}
 			ui.Spacer(c)
 			if meta != nil {

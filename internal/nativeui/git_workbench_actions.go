@@ -27,13 +27,13 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 	canStage := !s.git.opBusy && len(stage) > 0 && (!busySequencer || s.git.sequencer.Unmerged == 0)
 	canUnstage := !s.git.opBusy && len(unstage) > 0 && !busySequencer
 	if !s.commitsMode {
-		if m.Item("Stage All").Disabled(!canStage).Chosen() {
+		if m.Item(tNow("Stage All")).Disabled(!canStage).Chosen() {
 			s.stageFiles(stage)
 		}
-		if m.Item("Unstage All").Disabled(!canUnstage).Chosen() {
+		if m.Item(tNow("Unstage All")).Disabled(!canUnstage).Chosen() {
 			s.unstageFiles(unstage)
 		}
-		if m.Item("Hide Untracked Files").Checked(s.changes.hideUntracked).Chosen() {
+		if m.Item(tNow("Hide Untracked Files")).Checked(s.changes.hideUntracked).Chosen() {
 			s.changes.hideUntracked = !s.changes.hideUntracked
 			s.changesTree = nil
 			s.git.gdRowsDirty = true
@@ -48,10 +48,10 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 			}
 		}
 		idle := s.git.opBusy || busySequencer
-		if m.Item("Discard All Unstaged Changes…").Disabled(idle || len(unstaged) == 0).Chosen() {
+		if m.Item(tNow("Discard All Unstaged Changes…")).Disabled(idle || len(unstaged) == 0).Chosen() {
 			s.discardChanges(unstaged)
 		}
-		if m.Item("Delete All Untracked Files…").Disabled(idle || len(untracked) == 0).Chosen() {
+		if m.Item(tNow("Delete All Untracked Files…")).Disabled(idle || len(untracked) == 0).Chosen() {
 			s.discardChanges(untracked)
 		}
 		m.Separator()
@@ -59,63 +59,63 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 	canSync := !s.git.opBusy && !busySequencer && snap.Branch != ""
 	// The four rarer remote variants share one submenu; plain Fetch / Pull /
 	// Push are the toolbar icons.
-	m.Submenu("Fetch & Pull Options", func(sub *ui.Menu) {
-		if sub.Item("Fetch All Remotes").Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
+	m.Submenu(tNow("Fetch & Pull Options"), func(sub *ui.Menu) {
+		if sub.Item(tNow("Fetch All Remotes")).Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
 			s.fetchAll(false)
 		}
-		if sub.Item("Fetch All and Prune").Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
+		if sub.Item(tNow("Fetch All and Prune")).Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
 			s.fetchAll(true)
 		}
 		sub.Separator()
-		if sub.Item("Pull and Merge").Disabled(!canSync || len(s.git.remotes) == 0).Chosen() {
+		if sub.Item(tNow("Pull and Merge")).Disabled(!canSync || len(s.git.remotes) == 0).Chosen() {
 			s.pullWith(gitworkbench.PullMerge, "Pull and Merge")
 		}
-		if sub.Item("Pull and Rebase").Disabled(!canSync || len(s.git.remotes) == 0).Chosen() {
+		if sub.Item(tNow("Pull and Rebase")).Disabled(!canSync || len(s.git.remotes) == 0).Chosen() {
 			s.pullWith(gitworkbench.PullRebase, "Pull and Rebase")
 		}
 		sub.Separator()
-		if sub.Item("Push Multiple…").Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
+		if sub.Item(tNow("Push Multiple…")).Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
 			s.openMultiPush()
 		}
 	})
 	m.Separator()
-	if m.Item("Stash All Changes").Disabled(s.git.opBusy || busySequencer || len(snap.Files) == 0).Chosen() {
+	if m.Item(tNow("Stash All Changes")).Disabled(s.git.opBusy || busySequencer || len(snap.Files) == 0).Chosen() {
 		s.stashChanges()
 	}
-	if m.Item("Stash Staged Changes").Disabled(s.git.opBusy || busySequencer || !s.hasStagedChanges()).Chosen() {
+	if m.Item(tNow("Stash Staged Changes")).Disabled(s.git.opBusy || busySequencer || !s.hasStagedChanges()).Chosen() {
 		s.stashMode(gitworkbench.StashStaged)
 	}
-	if m.Item("Stash Changes, Keep Staged").Disabled(s.git.opBusy || busySequencer || !s.hasStagedChanges() || len(snap.Files) == 0).Chosen() {
+	if m.Item(tNow("Stash Changes, Keep Staged")).Disabled(s.git.opBusy || busySequencer || !s.hasStagedChanges() || len(snap.Files) == 0).Chosen() {
 		s.stashMode(gitworkbench.StashKeepIndex)
 	}
-	if m.Item("Save Stash…").Disabled(s.git.opBusy || busySequencer || len(snap.Files) == 0).Chosen() {
+	if m.Item(tNow("Save Stash…")).Disabled(s.git.opBusy || busySequencer || len(snap.Files) == 0).Chosen() {
 		s.openSaveStashDialog()
 	}
 	if len(s.git.stashes) > 0 {
-		m.Submenu("Recent Stashes", func(sub *ui.Menu) {
+		m.Submenu(tNow("Recent Stashes"), func(sub *ui.Menu) {
 			s.recentStashItems(sub)
 		})
 	}
-	if m.Item("Save Changes as Patch…").Disabled(s.git.opBusy || len(snap.Files) == 0).Chosen() {
+	if m.Item(tNow("Save Changes as Patch…")).Disabled(s.git.opBusy || len(snap.Files) == 0).Chosen() {
 		s.saveWorkingPatch()
 	}
-	if m.Item("Apply Patch…").Disabled(s.git.opBusy || busySequencer).Chosen() {
+	if m.Item(tNow("Apply Patch…")).Disabled(s.git.opBusy || busySequencer).Chosen() {
 		s.applyPatchFile()
 	}
-	if m.Item("Undo Last Commit…").Disabled(s.git.opBusy || busySequencer || snap.NoHead || snap.Branch == "").Chosen() {
+	if m.Item(tNow("Undo Last Commit…")).Disabled(s.git.opBusy || busySequencer || snap.NoHead || snap.Branch == "").Chosen() {
 		s.undoLastCommit()
 	}
 	m.Separator()
 	if s.commitsMode {
-		if m.Item("View Changes").Chosen() {
+		if m.Item(tNow("View Changes")).Chosen() {
 			s.showView(viewChanges)
 		}
 	} else {
-		if m.Item("View Commits").Chosen() {
+		if m.Item(tNow("View Commits")).Chosen() {
 			s.showGitCommits()
 		}
 	}
-	if m.Item("Hide Stashes in Commit List").Checked(s.settings.Workbench.HideStashes).Chosen() {
+	if m.Item(tNow("Hide Stashes in Commit List")).Checked(s.settings.Workbench.HideStashes).Chosen() {
 		hide := !s.settings.Workbench.HideStashes
 		s.applySettings(func(st *settings.Settings) error {
 			st.Workbench.HideStashes = hide
@@ -123,20 +123,20 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 		})
 		s.loadBranches()
 	}
-	if m.Item("Reflog…").Chosen() {
+	if m.Item(tNow("Reflog…")).Chosen() {
 		s.openReflogSheet()
 	}
-	if m.Item("Recovery…").Chosen() {
+	if m.Item(tNow("Recovery…")).Chosen() {
 		s.openRecoverySheet()
 	}
-	if m.Item("Command Log…").Chosen() {
+	if m.Item(tNow("Command Log…")).Chosen() {
 		s.openCommandLog()
 	}
-	if m.Item("Add Submodule…").Disabled(s.git.opBusy || busySequencer).Chosen() {
+	if m.Item(tNow("Add Submodule…")).Disabled(s.git.opBusy || busySequencer).Chosen() {
 		s.openAddSubmoduleDialog()
 	}
 	m.Separator()
-	if m.Item("Git Settings…").Chosen() && s.w != nil {
+	if m.Item(tNow("Git Settings…")).Chosen() && s.w != nil {
 		s.w.openSettings()
 	}
 }

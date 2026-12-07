@@ -158,7 +158,7 @@ func (s *Shell) sidebarFoot(c *ui.Context) {
 			ui.Spacer(c)
 		}
 		settings := gorexIconButton(c, k, iconSettings, "Settings", "", false, gorexIconBtn, gorexIconGlyph)
-		tipped(c, settings, "Settings", tipKeys(acceleratorKeycaps(accelSettings)))
+		tipped(c, settings, T(c, "Settings"), tipKeys(acceleratorKeycaps(accelSettings)))
 		if settings.Clicked() && s.w != nil {
 			s.w.openSettings()
 		}
@@ -269,7 +269,7 @@ func (s *Shell) branchChip(c *ui.Context) ui.Element {
 		ahead, behind = up.Ahead, up.Behind
 	}
 	chip := tipped(c, ui.ButtonBase(c.Key("band-branch")).Height(Controls().RegularHeight).Padding(0, 10).Gap(7).
-		Radius(Radius().Row).AlignItems(ui.Center).Shrink(1).MinWidth(0).Label("Switch branch"), tip)
+		Radius(Radius().Row).AlignItems(ui.Center).Shrink(1).MinWidth(0).Label(T(c, "Switch branch")), tip)
 	gorexToggleFace(chip, k, s.branchMenuOpen)
 	chip.Children(func() {
 		ui.Icon(c, iconBranch).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0).PassThrough()
@@ -322,7 +322,7 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 				if s.git.branchesLoading && len(matches) == 0 {
 					ui.Row(c).FillWidth().Padding(sp.XS, sp.S).Gap(sp.XS).AlignItems(ui.Center).Children(func() {
 						ui.Spinner(c).Size(12, 12)
-						ui.Text(c, "Loading branches…").FontSize(Typography().Caption).TextColor(t.TextMuted)
+						ui.Text(c, T(c, "Loading branches…")).FontSize(Typography().Caption).TextColor(t.TextMuted)
 					})
 					return
 				}
@@ -342,11 +342,11 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 					}
 					if !b.Current {
 						row.ContextMenu(func(m *ui.Menu) {
-							if m.Item("Merge into Current…").Chosen() {
+							if m.Item(T(c, "Merge into Current…")).Chosen() {
 								s.branchMenuOpen = false
 								s.openMergeDialog(b.Name)
 							}
-							if m.Item("Delete Branch…").Chosen() {
+							if m.Item(T(c, "Delete Branch…")).Chosen() {
 								s.branchMenuOpen = false
 								s.deleteBranch(b.Name)
 							}
@@ -442,18 +442,18 @@ func (s *Shell) filesActionItems(m *ui.Menu) {
 		s.filesPathItems(m, path, true)
 		m.Separator()
 	}
-	if m.Item("New File…").Chosen() {
+	if m.Item(tNow("New File…")).Chosen() {
 		s.filesNewFile(s.rightPanel.currentRoot)
 	}
-	if m.Item("New Folder…").Chosen() {
+	if m.Item(tNow("New Folder…")).Chosen() {
 		s.filesNewFolder(s.rightPanel.currentRoot)
 	}
 	m.Separator()
-	if m.Item("Show Ignored Files").Checked(s.rightPanel.showIgnored).Chosen() {
+	if m.Item(tNow("Show Ignored Files")).Checked(s.rightPanel.showIgnored).Chosen() {
 		s.rightPanel.showIgnored = !s.rightPanel.showIgnored
 		s.filesSearchChanged()
 	}
-	if m.Item("Refresh Files").Chosen() {
+	if m.Item(tNow("Refresh Files")).Chosen() {
 		s.refreshFiles()
 	}
 }

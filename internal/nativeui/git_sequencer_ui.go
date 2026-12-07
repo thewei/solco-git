@@ -29,16 +29,16 @@ func (s *Shell) gitSequencerActions(c *ui.Context) {
 		return
 	}
 	if state.Kind == gitworkbench.SequencerUnsupported {
-		ui.Text(c, "This Git operation (such as a rebase) must be continued, skipped, or aborted in Terminal.").
+		ui.Text(c, T(c, "This Git operation (such as a rebase) must be continued, skipped, or aborted in Terminal.")).
 			FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
-		if compactButton(c, "Open Terminal").Clicked() {
+		if compactButton(c, T(c, "Open Terminal")).Clicked() {
 			s.openTerminal()
 		}
 	} else {
 		continueButton := compactButton(c, "Continue "+gitOperationLabel(state.Kind))
 		continueButton.Disabled(s.git.opBusy || state.Unmerged > 0)
 		if state.Unmerged > 0 {
-			tipped(c, continueButton, "Resolve and stage every conflicted file first")
+			tipped(c, continueButton, T(c, "Resolve and stage every conflicted file first"))
 		}
 		if continueButton.Clicked() {
 			s.continueSequencer()
@@ -49,8 +49,8 @@ func (s *Shell) gitSequencerActions(c *ui.Context) {
 			s.confirmAbortSequencer()
 		}
 		if state.Kind == gitworkbench.SequencerCherryPick || state.Kind == gitworkbench.SequencerRevert {
-			termBtn := compactButton(c, "Terminal…")
-			tipped(c, termBtn, "Open Terminal (e.g. to --skip an empty commit)")
+			termBtn := compactButton(c, T(c, "Terminal…"))
+			tipped(c, termBtn, T(c, "Open Terminal (e.g. to --skip an empty commit)"))
 			if termBtn.Clicked() {
 				s.openTerminal()
 			}
@@ -74,7 +74,7 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 			ui.Text(c, pluralFiles(state.Unmerged)+" with conflicts. Resolve and stage each file, then continue.").
 				FontSize(Typography().Caption)
 		} else {
-			ui.Text(c, "No conflicts left. Review the staged result, then continue.").
+			ui.Text(c, T(c, "No conflicts left. Review the staged result, then continue.")).
 				FontSize(Typography().Caption)
 		}
 		expanded := s.gitConflictFilesExpanded || len(state.UnmergedPaths) <= 5
@@ -92,7 +92,7 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 		})
 		if expanded && len(state.UnmergedPaths) > 0 {
 			ui.Column(c).FillWidth().Gap(Spacing().XXS).Children(func() {
-				ui.Text(c, "Files needing resolution").FontSize(Typography().Caption).FontWeight(WeightSemibold)
+				ui.Text(c, T(c, "Files needing resolution")).FontSize(Typography().Caption).FontWeight(WeightSemibold)
 				ui.Scroll(c).FillWidth().MaxHeight(180).Children(func() {
 					ui.Column(c).FillWidth().Gap(Spacing().XXS).Children(func() {
 						for _, path := range state.UnmergedPaths {
@@ -112,7 +112,7 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 								if link.Clicked() && index >= 0 {
 									s.revealDiffFile(path)
 								}
-								if compactPrimaryButton(c.Key("resolve-"+path), "Resolve…").Disabled(s.git.opBusy).Clicked() {
+								if compactPrimaryButton(c.Key("resolve-"+path), T(c, "Resolve…")).Disabled(s.git.opBusy).Clicked() {
 									s.openConflictEditor(path)
 								}
 							})

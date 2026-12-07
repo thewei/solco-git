@@ -45,7 +45,7 @@ func (s *Shell) gdDiffSurface(c *ui.Context) {
 		s.patchBar(c)
 	}
 
-	find := ui.FindBar(c, &s.git.gdFinding, &s.git.gdQuery, len(s.git.gdMatches), &s.git.gdMatch).Label("Find in diffs")
+	find := ui.FindBar(c, &s.git.gdFinding, &s.git.gdQuery, len(s.git.gdMatches), &s.git.gdMatch).Label(T(c, "Find in diffs"))
 	if find.Changed() {
 		s.gdShowMatch()
 	}
@@ -89,19 +89,19 @@ func (s *Shell) gdDiffSurface(c *ui.Context) {
 		}
 		s.gdEmptyPanel(c, pal, title, detail, func() {
 			if s.gdSearching() {
-				if compactButton(c, "Clear Diff Search").Clicked() {
+				if compactButton(c, T(c, "Clear Diff Search")).Clicked() {
 					s.git.gdFinding = false
 					s.git.gdQuery = ""
 					s.git.gdRowsDirty = true
 				}
 			} else if strings.TrimSpace(s.changes.filter) != "" {
-				if compactButton(c, "Clear File Filter").Clicked() {
+				if compactButton(c, T(c, "Clear File Filter")).Clicked() {
 					s.changes.filter = ""
 					s.changesTree = nil
 					s.git.gdRowsDirty = true
 				}
 			} else if s.changes.hideUntracked {
-				if compactButton(c, "Show Untracked Files").Clicked() {
+				if compactButton(c, T(c, "Show Untracked Files")).Clicked() {
 					s.changes.hideUntracked = false
 					s.changesTree = nil
 					s.git.gdRowsDirty = true
@@ -139,7 +139,7 @@ func (s *Shell) gdDiffList(c *ui.Context, pal *gdPalette) {
 	})
 	host.Children(func() {
 		ui.List(c, &s.git.gdList, len(s.git.gdRows), func(i int) { s.gdDiffRow(c, pal, i) }).
-			Grow(1).MinHeight(0).Padding(0, gdListMargin, 24).Label("Changes")
+			Grow(1).MinHeight(0).Padding(0, gdListMargin, 24).Label(T(c, "Changes"))
 	})
 	s.takeDiffFocus(host)
 	if host.Shortcut(0, ui.KeyJ) {
@@ -337,47 +337,47 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 		// Working-tree actions first, as Fork's file menu does; a commit
 		// review is read-only and offers none of them.
 		if !s.gdReviewingCommit() && cf.Untracked {
-			if m.Item("Stage").Chosen() {
+			if m.Item(T(c, "Stage")).Chosen() {
 				s.stageFiles([]string{cf.Path})
 			}
-			if m.Item("Delete…").Chosen() {
+			if m.Item(T(c, "Delete…")).Chosen() {
 				s.discardChanges([]string{cf.Path})
 			}
 		} else if !s.gdReviewingCommit() {
 			if cf.Unstaged {
-				if m.Item("Stage").Chosen() {
+				if m.Item(T(c, "Stage")).Chosen() {
 					s.stageFiles([]string{cf.Path})
 				}
 			}
 			if cf.Staged {
-				if m.Item("Unstage").Chosen() {
+				if m.Item(T(c, "Unstage")).Chosen() {
 					s.unstageFiles([]string{cf.Path})
 				}
 			}
-			if m.Item("Discard Changes…").Chosen() {
+			if m.Item(T(c, "Discard Changes…")).Chosen() {
 				s.discardChanges([]string{cf.Path})
 			}
 		}
 		s.ignoreItems(m, cf)
 		m.Separator()
-		if m.Item("Open in Files").Disabled(cf.Status == gitworkbench.StatusDeleted).Chosen() {
+		if m.Item(T(c, "Open in Files")).Disabled(cf.Status == gitworkbench.StatusDeleted).Chosen() {
 			s.revealFile(cf.Path)
 		}
-		if m.Item("Open in Editor").Disabled(cf.Status == gitworkbench.StatusDeleted).Chosen() {
+		if m.Item(T(c, "Open in Editor")).Disabled(cf.Status == gitworkbench.StatusDeleted).Chosen() {
 			s.openFileInEditor(cf.Path)
 		}
 		s.gdFileLogItems(m, cf)
-		if m.Item("Copy Path").Chosen() {
+		if m.Item(T(c, "Copy Path")).Chosen() {
 			s.copyToClipboard(cf.Path)
 		}
-		if m.Item("Viewed").Checked(viewed).Chosen() {
+		if m.Item(T(c, "Viewed")).Checked(viewed).Chosen() {
 			s.gdSetViewed(f, !viewed)
 		}
 		m.Separator()
-		if m.Item("Collapse All").Chosen() {
+		if m.Item(T(c, "Collapse All")).Chosen() {
 			s.gdSetAllCollapsed(true)
 		}
-		if m.Item("Expand All").Chosen() {
+		if m.Item(T(c, "Expand All")).Chosen() {
 			s.gdSetAllCollapsed(false)
 		}
 	})
@@ -449,7 +449,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 			}
 			open := gdIconButton(c, iconOpen, "Open in Editor").Disabled(cf.Status == gitworkbench.StatusDeleted)
 			if cf.Status == gitworkbench.StatusDeleted {
-				tipped(c, open, "Deleted files cannot be opened")
+				tipped(c, open, T(c, "Deleted files cannot be opened"))
 			}
 			if open.Clicked() {
 				s.openFileInEditor(cf.Path)
@@ -470,7 +470,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 				Background(t.Accent.Alpha(0.15)).TextColor(t.Accent).Shrink(0)
 		}
 		if cf.Generated {
-			ui.Text(c, "Generated").FontSize(Typography().BodySmall).FontWeight(WeightSemibold).Padding(4, 9).Radius(Radius().Pill).
+			ui.Text(c, T(c, "Generated")).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).Padding(4, 9).Radius(Radius().Pill).
 				Background(pal.ref.Alpha(0.15)).TextColor(pal.ref).Shrink(0)
 		}
 		if roomy {
@@ -489,7 +489,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 func (s *Shell) gdViewedButton(c *ui.Context, pal *gdPalette, f *gdFile, viewed bool) {
 	t := c.Theme()
 	on := viewed
-	b := ui.CheckboxBase(c, &on).Gap(7).Height(Controls().RegularHeight).Padding(0, 10).Radius(Radius().Row).Shrink(0).Label("Viewed")
+	b := ui.CheckboxBase(c, &on).Gap(7).Height(Controls().RegularHeight).Padding(0, 10).Radius(Radius().Row).Shrink(0).Label(T(c, "Viewed"))
 	if b.Changed() {
 		s.gdSetViewed(f, on)
 	}
@@ -508,7 +508,7 @@ func (s *Shell) gdViewedButton(c *ui.Context, pal *gdPalette, f *gdFile, viewed 
 		} else {
 			box.Border(1.5, ui.RGBA(127, 127, 127, 0.45))
 		}
-		ui.Text(c, "Viewed").FontSize(Typography().Body).FontWeight(WeightSemibold).TextColor(map[bool]ui.Color{true: pal.viewed, false: t.Text}[viewed])
+		ui.Text(c, T(c, "Viewed")).FontSize(Typography().Body).FontWeight(WeightSemibold).TextColor(map[bool]ui.Color{true: pal.viewed, false: t.Text}[viewed])
 	})
 }
 
@@ -591,7 +591,7 @@ func (s *Shell) gdGapRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow) {
 		}
 		if n > gdExpandStep {
 			b := ui.ButtonBase(c).Padding(3, 8).Radius(Radius().Control).Disabled(!can).Children(func() {
-				ui.Text(c, "Expand all").FontSize(Typography().Body).FontWeight(WeightSemibold).TextColor(pal.gapText)
+				ui.Text(c, T(c, "Expand all")).FontSize(Typography().Body).FontWeight(WeightSemibold).TextColor(pal.gapText)
 			})
 			if b.Hovered() {
 				b.Background(pal.hover)
@@ -727,21 +727,21 @@ func (s *Shell) gdLineCell(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow, l
 		// Copy / Select All of the text under the pointer come first.
 		m.EditItems()
 		m.Separator()
-		if m.Item("Copy Line").Chosen() {
+		if m.Item(T(c, "Copy Line")).Chosen() {
 			s.copyToClipboard(ls.text)
 		}
-		if m.Item("Copy Hunk").Disabled(ls.hunk < 0).Chosen() {
+		if m.Item(T(c, "Copy Hunk")).Disabled(ls.hunk < 0).Chosen() {
 			s.copyToClipboard(gdHunkPatch(f.hunks()[ls.hunk]))
 		}
-		if patch := gdFilePatch(f); m.Item("Copy File Patch").Disabled(patch == "").Chosen() {
+		if patch := gdFilePatch(f); m.Item(T(c, "Copy File Patch")).Disabled(patch == "").Chosen() {
 			s.copyToClipboard(patch)
 		}
 		m.Separator()
-		if m.Item("Open in Editor").Disabled(f.cf.Status == gitworkbench.StatusDeleted).Chosen() {
+		if m.Item(T(c, "Open in Editor")).Disabled(f.cf.Status == gitworkbench.StatusDeleted).Chosen() {
 			s.openFileInEditor(f.cf.Path)
 		}
 		s.gdFileLogItems(m, f.cf)
-		if m.Item("Copy Path").Chosen() {
+		if m.Item(T(c, "Copy Path")).Chosen() {
 			s.copyToClipboard(f.cf.Path)
 		}
 	})
@@ -895,7 +895,7 @@ func (s *Shell) gdThinking(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).Center().Gap(8).Children(func() {
 		ui.Spinner(c).Size(18, 18)
-		ui.Text(c, "Loading changes…").FontSize(Typography().Body).TextColor(t.TextMuted)
+		ui.Text(c, T(c, "Loading changes…")).FontSize(Typography().Body).TextColor(t.TextMuted)
 	})
 }
 

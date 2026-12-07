@@ -290,7 +290,7 @@ func (s *Shell) applyFilesReveal() {
 func (s *Shell) filesSearchOptions(c *ui.Context) {
 	st := &s.filesSearch
 	ui.Column(c).FillWidth().Padding(0, sidebarGutter, 6).Gap(6).Children(func() {
-		if segmentTabs(c, "Search in", &st.mode, []segmentTab{{"Files", iconFile}, {"Content", iconFileText}}, nil) {
+		if segmentTabs(c, T(c, "Search in"), &st.mode, []segmentTab{{"Files", iconFile}, {"Content", iconFileText}}, nil) {
 			s.filesSearchChanged()
 		}
 		if st.mode != filesSearchText {

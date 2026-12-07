@@ -39,7 +39,7 @@ func (w *Window) titleSearch(c *ui.Context, k *gorexColors) {
 	box := tipped(c, ui.ButtonBase(c.Key("title-search")).Height(Controls().RegularHeight).Padding(0, 10).Gap(7).
 		Radius(Radius().Row).AlignItems(ui.Center).Grow(1).MinWidth(titleSearchMinWidth).MaxWidth(titleSearchMaxWidth).
 		Background(r.Hover).Border(1, r.LineOnMaterial).Cursor(ui.CursorPointer).
-		Label("Go to file"), "Go to file, commit or text", tipKeys(caps))
+		Label("Go to file"), T(c, "Go to file, commit or text"), tipKeys(caps))
 	if box.Hovered() || box.Pressed() {
 		box.Background(r.Select)
 	}

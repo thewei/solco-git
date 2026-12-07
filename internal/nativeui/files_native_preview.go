@@ -313,7 +313,7 @@ func (s *Shell) filesPreviewBar(c *ui.Context, selected string) {
 			if gorexIconButton(c, k, iconGlobe, "Open in Browser", "Open in the default browser", false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 				s.openStaticInBrowser(selected)
 			}
-			if tipped(c, regularButton(c, "Open Preview"), "Serve the project folder on localhost and preview the page").Clicked() {
+			if tipped(c, regularButton(c, T(c, "Open Preview")), T(c, "Serve the project folder on localhost and preview the page")).Clicked() {
 				s.openStaticPreview(selected)
 			}
 		}
@@ -330,7 +330,7 @@ func (s *Shell) filesPreviewBar(c *ui.Context, selected string) {
 				if st.previewSource {
 					choice = 1
 				}
-				if segmentedControl(c, &choice, rendered, "Source").Label(label).Changed() {
+				if segmentedControl(c, &choice, rendered, T(c, "Source")).Label(label).Changed() {
 					s.setPreviewSource(choice == 1)
 				}
 			}

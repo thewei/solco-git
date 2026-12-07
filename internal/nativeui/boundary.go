@@ -77,7 +77,7 @@ func (s *Shell) chooseFolderAction(c *ui.Context) func() {
 		return nil
 	}
 	return func() {
-		if compactPrimaryButton(c, "Choose Folder…").Clicked() {
+		if compactPrimaryButton(c, T(c, "Choose Folder…")).Clicked() {
 			s.w.pickRepositoryFolder()
 		}
 	}

@@ -91,12 +91,12 @@ func (s *Shell) keyHelpSheet(c *ui.Context) {
 			maxH = clampF(windowH-220, 160, 560)
 		}
 		ui.Column(c).Width(w).MaxWidth(580).MinWidth(0).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Keyboard Shortcuts")
+			modalTitle(c, T(c, "Keyboard Shortcuts"))
 			baseTitle := st.ctx.title()
 			if st.ctx == keysDiff || st.ctx == keysRefs {
 				baseTitle = keysChanges.title()
 			}
-			segmentedControl(c, &st.tab, baseTitle, "Diff", "References", "Global").FillWidth().Label("Shortcut category")
+			segmentedControl(c, &st.tab, baseTitle, T(c, "Diff"), T(c, "References"), T(c, "Global")).FillWidth().Label(T(c, "Shortcut category"))
 			ui.Scroll(c).FillWidth().MaxHeight(maxH).Children(func() {
 				ui.Column(c).FillWidth().Gap(Spacing().M).Children(func() {
 					switch st.tab {
@@ -122,11 +122,11 @@ func (s *Shell) keyHelpSheet(c *ui.Context) {
 					}
 				})
 			})
-			ui.Text(c, "Single-letter keys work while a list or diff holds keyboard focus, not while typing in a field.").
+			ui.Text(c, T(c, "Single-letter keys work while a list or diff holds keyboard focus, not while typing in a field.")).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			ui.Row(c).FillWidth().Children(func() {
 				ui.Spacer(c)
-				if regularPrimaryButton(c, "Close").Clicked() {
+				if regularPrimaryButton(c, T(c, "Close")).Clicked() {
 					st.open = false
 				}
 			})

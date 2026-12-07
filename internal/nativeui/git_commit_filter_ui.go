@@ -121,18 +121,18 @@ func (s *Shell) commitFilterPanel(c *ui.Context) {
 	f := &s.gitMore.cfilter
 	ui.Column(c).Width(320).Padding(sp.M).Gap(sp.S).Children(func() {
 		submit := false
-		captionedField(c, "Path", "A file or folder, relative to the repository", func() {
-			submit = textField(c, &f.path).Label("Filter path").Placeholder("internal/app").FillWidth().Submitted() || submit
+		captionedField(c, T(c, "Path"), T(c, "A file or folder, relative to the repository"), func() {
+			submit = textField(c, &f.path).Label(T(c, "Filter path")).Placeholder("internal/app").FillWidth().Submitted() || submit
 		})
 		ui.Row(c).FillWidth().Gap(sp.S).Children(func() {
 			ui.Column(c).Grow(1).Basis(0).Children(func() {
-				captionedField(c, "Since", "", func() {
-					submit = textField(c, &f.since).Label("Filter since").Placeholder("YYYY-MM-DD").FillWidth().Submitted() || submit
+				captionedField(c, T(c, "Since"), "", func() {
+					submit = textField(c, &f.since).Label(T(c, "Filter since")).Placeholder("YYYY-MM-DD").FillWidth().Submitted() || submit
 				})
 			})
 			ui.Column(c).Grow(1).Basis(0).Children(func() {
-				captionedField(c, "Until", "", func() {
-					submit = textField(c, &f.until).Label("Filter until").Placeholder("YYYY-MM-DD").FillWidth().Submitted() || submit
+				captionedField(c, T(c, "Until"), "", func() {
+					submit = textField(c, &f.until).Label(T(c, "Filter until")).Placeholder("YYYY-MM-DD").FillWidth().Submitted() || submit
 				})
 			})
 		})
@@ -141,11 +141,11 @@ func (s *Shell) commitFilterPanel(c *ui.Context) {
 			ui.Text(c, f.err).FontSize(Typography().Caption).TextColor(t.Danger)
 		}
 		ui.Row(c).FillWidth().Gap(sp.S).Justify(ui.End).Children(func() {
-			if compactButton(c, "Clear").Disabled(!s.commitFilterOn() && f.path == "" && f.since == "" && f.until == "" && !f.currentOnly).Clicked() {
+			if compactButton(c, T(c, "Clear")).Disabled(!s.commitFilterOn() && f.path == "" && f.since == "" && f.until == "" && !f.currentOnly).Clicked() {
 				s.clearCommitFilter()
 				f.open = false
 			}
-			if compactPrimaryButton(c, "Apply").Clicked() {
+			if compactPrimaryButton(c, T(c, "Apply")).Clicked() {
 				submit = true
 			}
 		})
@@ -229,7 +229,7 @@ func commitFilterChipView(c *ui.Context, chip commitFilterChip) ui.Element {
 	r := designRoles(t.Dark)
 	b := tipped(c, ui.ButtonBase(c.Key("cfchip:"+chip.kind)).Height(20).Padding(0, 4, 0, 8).Gap(3).Radius(Radius().Pill).
 		AlignItems(ui.Center).Shrink(1).MinWidth(0).MaxWidth(220).Background(r.AccentSoft).FocusRing(false).
-		Label("Remove filter "+chip.text), "Remove this filter")
+		Label("Remove filter "+chip.text), T(c, "Remove this filter"))
 	b.Children(func() {
 		ui.Text(c, chip.text).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(r.AccentText).
 			SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).PassThrough()

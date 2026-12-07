@@ -70,18 +70,18 @@ func (s *Shell) filesDelete(path string, isDir bool) {
 func (s *Shell) filesRowMenu(m *ui.Menu, e filesview.Entry) {
 	isDir := e.IsDir && !e.IsSymlink
 	if isDir {
-		if m.Item("New File…").Chosen() {
+		if m.Item(tNow("New File…")).Chosen() {
 			s.filesNewFile(e.Path)
 		}
-		if m.Item("New Folder…").Chosen() {
+		if m.Item(tNow("New Folder…")).Chosen() {
 			s.filesNewFolder(e.Path)
 		}
 		m.Separator()
 	}
-	if m.Item("Rename…").Chosen() {
+	if m.Item(tNow("Rename…")).Chosen() {
 		s.filesRename(e.Path, e.Name)
 	}
-	if m.Item("Delete…").Chosen() {
+	if m.Item(tNow("Delete…")).Chosen() {
 		s.filesDelete(e.Path, isDir)
 	}
 	if rel := s.untrackedRel(e.Path); rel != "" && !isDir {
@@ -118,13 +118,13 @@ func (s *Shell) untrackedRel(abs string) string {
 // the preview) and the right-click of the preview's body all show them from
 // here.
 func (s *Shell) filesPathItems(m *ui.Menu, path string, file bool) {
-	if file && m.Item("Quick Look").Chosen() {
+	if file && m.Item(tNow("Quick Look")).Chosen() {
 		filesQuickLook(path)
 	}
-	if m.Item("Copy Path").Chosen() {
+	if m.Item(tNow("Copy Path")).Chosen() {
 		s.copyToClipboard(path)
 	}
-	if m.Item("Reveal in Finder").Chosen() {
+	if m.Item(tNow("Reveal in Finder")).Chosen() {
 		s.openExternalPathParent(path)
 	}
 }

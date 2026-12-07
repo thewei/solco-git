@@ -211,7 +211,7 @@ func (w *Window) sidebarSlide(c *ui.Context, sh *Shell) {
 			// against the content column, never with sidebar material to its
 			// right.
 			handle := ui.Box(c).Width(sidebarResizeHit).Shrink(0).Cursor(ui.CursorResizeEW).
-				AlignItems(ui.End).Label("Resize sidebar")
+				AlignItems(ui.End).Label(T(c, "Resize sidebar"))
 			handle.Children(func() {
 				ui.Box(c).Width(1).FillHeight().Background(splitLineColor(c, tokens, handle))
 			})

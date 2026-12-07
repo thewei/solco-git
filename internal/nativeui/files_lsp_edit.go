@@ -85,10 +85,10 @@ func (s *Shell) lspMenuItems(m *ui.Menu) {
 		return
 	}
 	m.Separator()
-	if caps.Rename && m.Item("Rename Symbol…").Chosen() {
+	if caps.Rename && m.Item(tNow("Rename Symbol…")).Chosen() {
 		s.lspRenameStart()
 	}
-	if caps.Format && m.Item("Format Document").Chosen() {
+	if caps.Format && m.Item(tNow("Format Document")).Chosen() {
 		s.lspFormat()
 	}
 }

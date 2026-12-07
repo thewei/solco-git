@@ -101,7 +101,7 @@ func (s *Shell) commitScopeTabs(c *ui.Context) {
 		chosen = 1
 	}
 	ui.Row(c).FillWidth().Padding(8, 10, 2).Children(func() {
-		if segmentedControl(c, &chosen, "Changes", "Tree").Label("Commit files").Changed() {
+		if segmentedControl(c, &chosen, T(c, "Changes"), T(c, "Tree")).Label(T(c, "Commit files")).Changed() {
 			ts.on = chosen == 1
 		}
 	})
@@ -116,7 +116,7 @@ func (s *Shell) commitTreeList(c *ui.Context) {
 		case ts.err != "":
 			ui.Column(c).Grow(1).Center().Gap(Spacing().S).Children(func() {
 				emptyState(c, "Can't read this commit's tree", ts.err)
-				if compactButton(c, "Retry").Clicked() {
+				if compactButton(c, T(c, "Retry")).Clicked() {
 					ts.err = ""
 					s.loadTreeDir("")
 				}
@@ -171,10 +171,10 @@ func (s *Shell) renderCommitTree(c *ui.Context, dir string, level int) {
 				Glyph: iconFile, Nav: &s.nav.commitTree, Motion: true,
 				Current: ts.selected == e.Path, Selected: ts.selected == e.Path,
 				Menu: func(m *ui.Menu) {
-					if m.Item("Copy Path").Chosen() {
+					if m.Item(T(c, "Copy Path")).Chosen() {
 						s.copyToClipboard(e.Path)
 					}
-					if m.Item("File History").Chosen() {
+					if m.Item(T(c, "File History")).Chosen() {
 						s.openFileSheet("history", e.Path, "")
 					}
 				},

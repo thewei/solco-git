@@ -249,7 +249,7 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 		paths := gitDirectoryPaths(s.gitSnapshot(), node.Path, pane)
 		r.ContextMenu(func(m *ui.Menu) {
 			s.selectionItems(m, pane, choice, node.Path)
-			if choice != nil && m.Item("Select All Files in Folder").Disabled(len(paths) == 0).Chosen() {
+			if choice != nil && m.Item(T(c, "Select All Files in Folder")).Disabled(len(paths) == 0).Chosen() {
 				for _, path := range paths {
 					choice.Add(path)
 				}
@@ -328,24 +328,24 @@ func (s *Shell) gdRowContextMenu(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 	commit := s.gdReviewingCommit()
 	if !commit {
 		if cf.Untracked {
-			if m.Item("Stage").Chosen() {
+			if m.Item(tNow("Stage")).Chosen() {
 				s.stageFiles([]string{cf.Path})
 			}
-			if m.Item("Delete…").Chosen() {
+			if m.Item(tNow("Delete…")).Chosen() {
 				s.discardChanges([]string{cf.Path})
 			}
 		} else {
 			if cf.Unstaged {
-				if m.Item("Stage").Chosen() {
+				if m.Item(tNow("Stage")).Chosen() {
 					s.stageFiles([]string{cf.Path})
 				}
 			}
 			if cf.Staged {
-				if m.Item("Unstage").Chosen() {
+				if m.Item(tNow("Unstage")).Chosen() {
 					s.unstageFiles([]string{cf.Path})
 				}
 			}
-			if m.Item("Discard Changes…").Chosen() {
+			if m.Item(tNow("Discard Changes…")).Chosen() {
 				s.discardChanges([]string{cf.Path})
 			}
 			m.Separator()
@@ -353,12 +353,12 @@ func (s *Shell) gdRowContextMenu(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 	}
 	s.ignoreItems(m, cf)
 	if !commit && cf.Status != gitworkbench.StatusDeleted {
-		if m.Item("Open in Editor").Chosen() {
+		if m.Item(tNow("Open in Editor")).Chosen() {
 			s.openFileInEditor(cf.Path)
 		}
 	}
 	s.gdFileLogItems(m, cf)
-	if m.Item("Copy Path").Chosen() {
+	if m.Item(tNow("Copy Path")).Chosen() {
 		s.copyToClipboard(cf.Path)
 	}
 }

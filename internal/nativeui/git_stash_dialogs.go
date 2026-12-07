@@ -89,17 +89,17 @@ func (s *Shell) saveStashDialog(c *ui.Context, d *stashDialogState) {
 	}
 	submit := false
 	ui.Modal(c, &d.open, func() {
-		modalTitle(c, "Save Stash")
+		modalTitle(c, T(c, "Save Stash"))
 		w, _ := modalBounds(c, 420, 0, 320, 0)
 		ui.Column(c).Width(w).MaxWidth(480).Gap(Spacing().M).Children(func() {
-			ui.Text(c, "Save your local changes to a new stash. Staged and unstaged changes are stashed, new files included.").
+			ui.Text(c, T(c, "Save your local changes to a new stash. Staged and unstaged changes are stashed, new files included.")).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
-			captionedField(c, "Stash message", "Optional.", func() {
-				submit = textField(c.Key("stash-message"), &d.message).Label("Stash message").AutoFocus().FillWidth().Submitted()
+			captionedField(c, T(c, "Stash message"), "Optional.", func() {
+				submit = textField(c.Key("stash-message"), &d.message).Label(T(c, "Stash message")).AutoFocus().FillWidth().Submitted()
 			})
 			if len(d.files) > 1 {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "Files").FontSize(Typography().BodySmall).FontWeight(WeightMedium)
+					ui.Text(c, T(c, "Files")).FontSize(Typography().BodySmall).FontWeight(WeightMedium)
 					ui.Spacer(c)
 					all := ticked == len(d.files)
 					label := "Select all"
@@ -125,10 +125,10 @@ func (s *Shell) saveStashDialog(c *ui.Context, d *stashDialogState) {
 				}).Height(listH).MinHeight(0)
 			}
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
-				if regularPrimaryButton(c, "Stash").Disabled(ticked == 0).Clicked() {
+				if regularPrimaryButton(c, T(c, "Stash")).Disabled(ticked == 0).Clicked() {
 					submit = true
 				}
 			})
@@ -172,23 +172,23 @@ func (s *Shell) applyStashDialog(c *ui.Context, d *stashDialogState) {
 	t := c.Theme()
 	submit := false
 	ui.Modal(c, &d.open, func() {
-		modalTitle(c, "Apply Stash")
+		modalTitle(c, T(c, "Apply Stash"))
 		w, _ := modalBounds(c, 420, 0, 320, 0)
 		ui.Column(c).Width(w).MaxWidth(480).Gap(Spacing().M).Children(func() {
-			ui.Text(c, "Apply changes of the stash to your working directory.").FontSize(Typography().BodySmall).TextColor(t.TextMuted)
+			ui.Text(c, T(c, "Apply changes of the stash to your working directory.")).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "Stash:").FontSize(Typography().BodySmall).FontWeight(WeightMedium)
+				ui.Text(c, T(c, "Stash:")).FontSize(Typography().BodySmall).FontWeight(WeightMedium)
 				ui.Text(c, d.title).FontSize(Typography().Body).SingleLine()
 			})
 			ui.Column(c).Gap(Spacing().XS).Children(func() {
 				ui.Checkbox(c.Key("stash-delete-after"), &d.deleteAfter, "Delete stash after applying")
-				ui.Text(c, "Stash will not be deleted if a conflict occurs.").FontSize(Typography().Caption).TextColor(t.TextMuted)
+				ui.Text(c, T(c, "Stash will not be deleted if a conflict occurs.")).FontSize(Typography().Caption).TextColor(t.TextMuted)
 			})
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
-				if regularPrimaryButton(c, "Apply").AutoFocus().Clicked() {
+				if regularPrimaryButton(c, T(c, "Apply")).AutoFocus().Clicked() {
 					submit = true
 				}
 			})

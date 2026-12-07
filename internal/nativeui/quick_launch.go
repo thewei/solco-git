@@ -170,7 +170,7 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 		ui.Column(c).Width(width).MaxWidth(width + 60).Gap(Spacing().S).Children(func() {
 			if hasRepo {
 				tab := q.tab
-				segmentedControl(c, &q.tab, "Files", "Text", "Repos").Label("Quick open")
+				segmentedControl(c, &q.tab, T(c, "Files"), T(c, "Text"), T(c, "Repos")).Label(T(c, "Quick open"))
 				if q.tab != tab { // the query stays: the same words, another place to look
 					q.sel = 0
 					return
@@ -200,7 +200,7 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	open, recent := w.quickRows()
 	items := quickItems(open, recent, q.query)
 	q.sel = clamp(q.sel, 0, max(len(items)-1, 0))
-	field := searchField(c, &q.query).FillWidth().AutoFocus().Label("Quick Launch").
+	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick Launch")).
 		Placeholder("Open a repository, or type a folder path")
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
@@ -246,13 +246,13 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 				}
 			}
 			if len(items) == 0 {
-				ui.Text(c, "No matching repositories").FontSize(Typography().Caption).
+				ui.Text(c, T(c, "No matching repositories")).FontSize(Typography().Caption).
 					TextColor(t.TextMuted).Padding(Spacing().S)
 			}
 		})
 	})
 	sheetFooter(c, true, []string{"↵ switch or open", "esc close"}, func() {
-		if compactButton(c, "Open Repository…").Clicked() {
+		if compactButton(c, T(c, "Open Repository…")).Clicked() {
 			q.open = false
 			w.pickRepositoryFolder()
 		}

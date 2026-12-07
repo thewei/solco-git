@@ -50,11 +50,11 @@ func (s *Shell) commandLogSheet(c *ui.Context) {
 	ui.Modal(c, &st.open, func() {
 		w, h := modalBounds(c, 820, 520, 340, 240)
 		ui.Column(c).Width(w).MaxWidth(1000).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Command Log")
-			ui.Text(c, "The Git commands Solco Git ran in this repository since it started, newest first. Click one to copy it. Nothing is saved to disk.").
+			modalTitle(c, T(c, "Command Log"))
+			ui.Text(c, T(c, "The Git commands Solco Git ran in this repository since it started, newest first. Click one to copy it. Nothing is saved to disk.")).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			if len(entries) == 0 {
-				ui.Text(c, "Nothing yet.").FontSize(Typography().Body).TextColor(t.TextMuted)
+				ui.Text(c, T(c, "Nothing yet.")).FontSize(Typography().Body).TextColor(t.TextMuted)
 			} else {
 				ui.List(c, &st.list, len(entries), func(i int) {
 					if i < 0 || i >= len(entries) {
@@ -66,14 +66,14 @@ func (s *Shell) commandLogSheet(c *ui.Context) {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Checkbox(c, &st.reads, "Show reads")
 				ui.Spacer(c)
-				if regularButton(c, "Copy All").Disabled(len(entries) == 0).Clicked() {
+				if regularButton(c, T(c, "Copy All")).Disabled(len(entries) == 0).Clicked() {
 					s.copyTextToClipboard(commandLogText(entries))
 					s.pendingToast = "Copied " + plural(len(entries), "command", "commands")
 				}
-				if regularButton(c, "Clear").Disabled(len(entries) == 0).Clicked() {
+				if regularButton(c, T(c, "Clear")).Disabled(len(entries) == 0).Clicked() {
 					sharedCommandLog().Clear(root)
 				}
-				if regularPrimaryButton(c, "Close").Clicked() {
+				if regularPrimaryButton(c, T(c, "Close")).Clicked() {
 					st.open = false
 				}
 			})

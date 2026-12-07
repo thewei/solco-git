@@ -97,7 +97,7 @@ func (s *Shell) trackingMenu(m *ui.Menu, branch string) {
 			current = b.Upstream
 		}
 	}
-	m.Submenu("Tracking", func(sub *ui.Menu) {
+	m.Submenu(tNow("Tracking"), func(sub *ui.Menu) {
 		shown := 0
 		for _, rb := range s.git.remoteBranches {
 			if shown == 40 {
@@ -112,7 +112,7 @@ func (s *Shell) trackingMenu(m *ui.Menu, branch string) {
 		if shown > 0 {
 			sub.Separator()
 		}
-		if sub.Item("Stop Tracking").Disabled(current == "" || s.git.opBusy).Chosen() {
+		if sub.Item(tNow("Stop Tracking")).Disabled(current == "" || s.git.opBusy).Chosen() {
 			s.runGitOp("Unset Upstream", func(ctx context.Context, root string) (string, error) {
 				if err := s.git.runner.UnsetUpstream(ctx, root, branch); err != nil {
 					return "", err
@@ -255,29 +255,29 @@ func (s *Shell) fetchRemote(remote string) {
 }
 
 func (s *Shell) remoteMenu(m *ui.Menu, remote string) {
-	if m.Item("Fetch").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Fetch")).Disabled(s.git.opBusy).Chosen() {
 		s.fetchRemote(remote)
 	}
 	rawURL := s.remoteURL(remote)
 	if webURL := remoteWebURL(rawURL); webURL != "" {
-		if m.Item("Open in Browser").Chosen() {
+		if m.Item(tNow("Open in Browser")).Chosen() {
 			s.openExternalURL(webURL)
 		}
 	}
 	if rawURL != "" {
-		if m.Item("Copy Remote URL").Chosen() {
+		if m.Item(tNow("Copy Remote URL")).Chosen() {
 			s.copyToClipboard(rawURL)
 			s.pendingToast = "Copied remote URL"
 		}
 	}
 	m.Separator()
-	if m.Item("Edit Remote URL…").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Edit Remote URL…")).Disabled(s.git.opBusy).Chosen() {
 		s.openRemoteDialog("url", remote)
 	}
-	if m.Item("Rename Remote…").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Rename Remote…")).Disabled(s.git.opBusy).Chosen() {
 		s.openRemoteDialog("rename", remote)
 	}
-	if m.Item("Remove Remote…").Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNow("Remove Remote…")).Disabled(s.git.opBusy).Chosen() {
 		s.openConfirm("git-remove-remote", remote, "Remove Remote “"+remote+"”?",
 			"Forgets the remote and its remote-tracking branches. Nothing changes on the server.")
 	}
@@ -361,18 +361,18 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 		ui.Column(c).Gap(Spacing().M).Children(func() {
 			switch d.mode {
 			case "add":
-				captionedField(c, "Remote name", "", func() {
-					f := textField(c.Key("remote-name"), &d.name).Label("Remote name").Placeholder("origin").AutoFocus().Width(380)
+				captionedField(c, T(c, "Remote name"), "", func() {
+					f := textField(c.Key("remote-name"), &d.name).Label(T(c, "Remote name")).Placeholder("origin").AutoFocus().Width(380)
 					submit = submit || f.Submitted()
 				})
-				captionedField(c, "Address", "", func() {
-					u := textField(c.Key("remote-url"), &d.url).Label("Address").Placeholder("https://github.com/you/repo.git or git@host:you/repo.git").Width(380)
+				captionedField(c, T(c, "Address"), "", func() {
+					u := textField(c.Key("remote-url"), &d.url).Label(T(c, "Address")).Placeholder("https://github.com/you/repo.git or git@host:you/repo.git").Width(380)
 					submit = submit || u.Submitted()
 				})
 			case "url":
 				ui.Text(c, d.original).FontSize(Typography().Body).FontWeight(WeightSemibold)
-				captionedField(c, "Address", "", func() {
-					u := textField(c.Key("remote-url"), &d.url).Label("Address").AutoFocus().Width(380)
+				captionedField(c, T(c, "Address"), "", func() {
+					u := textField(c.Key("remote-url"), &d.url).Label(T(c, "Address")).AutoFocus().Width(380)
 					submit = u.Submitted()
 				})
 			case "rename":
@@ -392,7 +392,7 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 				valid = newName != "" && newName != d.original
 			}
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
 				if regularPrimaryButton(c, action).Disabled(!valid).Clicked() {
@@ -483,14 +483,14 @@ func (s *Shell) submodulesSection(c *ui.Context) {
 							return sub.Path + " is at the commit this repository records", nil
 						})
 					}
-					if m.Item("Show in Finder").Disabled(sub.State == gitworkbench.SubmoduleUninitialized).Chosen() {
+					if m.Item(T(c, "Show in Finder")).Disabled(sub.State == gitworkbench.SubmoduleUninitialized).Chosen() {
 						s.openExternalPathParent(filepath.Join(s.git.root, sub.Path))
 					}
 					m.Separator()
-					if m.Item("Copy Path").Chosen() {
+					if m.Item(T(c, "Copy Path")).Chosen() {
 						s.copyToClipboard(sub.Path)
 					}
-					if m.Item("Remove Submodule…").Disabled(s.git.opBusy).Chosen() {
+					if m.Item(T(c, "Remove Submodule…")).Disabled(s.git.opBusy).Chosen() {
 						s.confirmRemoveSubmodule(sub.Path)
 					}
 				})
@@ -566,7 +566,7 @@ func (s *Shell) fileSheet(c *ui.Context) {
 			ui.Text(c, f.path).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
 			switch {
 			case f.loading:
-				busyNote(c, "Reading…")
+				busyNote(c, T(c, "Reading…"))
 			case f.err != "":
 				ui.Text(c, f.err).FontSize(Typography().Body).TextColor(t.Warning)
 			case f.mode == "history":
@@ -575,7 +575,7 @@ func (s *Shell) fileSheet(c *ui.Context) {
 				s.blameList(c)
 			}
 			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				if regularPrimaryButton(c, "Close").Clicked() {
+				if regularPrimaryButton(c, T(c, "Close")).Clicked() {
 					f.open = false
 				}
 			})
@@ -592,7 +592,7 @@ func (s *Shell) fileHistoryList(c *ui.Context) {
 	t := c.Theme()
 	f := &s.gitMore.file
 	if len(f.commits) == 0 {
-		quietNote(c, "No commits touch this file yet.")
+		quietNote(c, T(c, "No commits touch this file yet."))
 		return
 	}
 	ui.List(c, &f.list, len(f.commits), func(i int) {
@@ -620,7 +620,7 @@ func (s *Shell) blameList(c *ui.Context) {
 	t := c.Theme()
 	f := &s.gitMore.file
 	if len(f.blame) == 0 {
-		quietNote(c, "Nothing to annotate.")
+		quietNote(c, T(c, "Nothing to annotate."))
 		return
 	}
 	ui.List(c, &f.list, len(f.blame), func(i int) {
@@ -721,12 +721,12 @@ func (s *Shell) rebaseSheet(c *ui.Context) {
 	ui.Modal(c, &r.open, func() {
 		w, h := modalBounds(c, 720, 560, 340, 260)
 		ui.Column(c).Width(w).MaxWidth(820).Height(h).MinHeight(260).MinWidth(0).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Interactive Rebase")
+			modalTitle(c, T(c, "Interactive Rebase"))
 			if r.loading {
-				busyNote(c, "Reading commits…")
+				busyNote(c, T(c, "Reading commits…"))
 				ui.Spacer(c)
 				ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-					if regularButton(c, "Cancel").Clicked() {
+					if regularButton(c, T(c, "Cancel")).Clicked() {
 						r.open = false
 					}
 				})
@@ -752,10 +752,10 @@ func (s *Shell) rebaseSheet(c *ui.Context) {
 			}).Grow(1).MinHeight(0)
 			ok := s.rebaseValid()
 			ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					r.open = false
 				}
-				if regularPrimaryButton(c, "Rebase").Disabled(!ok || s.git.opBusy).Clicked() {
+				if regularPrimaryButton(c, T(c, "Rebase")).Disabled(!ok || s.git.opBusy).Clicked() {
 					base, steps := r.base, r.steps()
 					r.open = false
 					s.runGitOp("Interactive Rebase", func(ctx context.Context, root string) (string, error) {
@@ -851,13 +851,13 @@ func (s *Shell) gdFileLogItems(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 	if !commit && cf.Status == gitworkbench.StatusConflicted {
 		s.gdConflictItems(m, cf)
 	}
-	if !commit && m.Item("Show in Finder").Disabled(deleted).Chosen() {
+	if !commit && m.Item(tNow("Show in Finder")).Disabled(deleted).Chosen() {
 		s.openExternalPathParent(filepath.Join(s.git.root, cf.Path))
 	}
-	if m.Item("File History…").Disabled(!tracked).Chosen() {
+	if m.Item(tNow("File History…")).Disabled(!tracked).Chosen() {
 		s.openFileSheet("history", cf.Path, "")
 	}
-	if m.Item("Blame…").Disabled(!tracked || (deleted && !commit)).Chosen() {
+	if m.Item(tNow("Blame…")).Disabled(!tracked || (deleted && !commit)).Chosen() {
 		rev := ""
 		if commit {
 			rev = s.git.commitHash
@@ -866,11 +866,11 @@ func (s *Shell) gdFileLogItems(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 	}
 	if commit {
 		s.patchItems(m, cf)
-		if m.Item("Restore File from This Commit…").Disabled(s.git.opBusy || (deleted && (!s.git.compare || s.git.pairBase != ""))).Chosen() {
+		if m.Item(tNow("Restore File from This Commit…")).Disabled(s.git.opBusy || (deleted && (!s.git.compare || s.git.pairBase != ""))).Chosen() {
 			s.confirmRestoreFile(s.git.commitHash, cf.Path)
 		}
 	} else if cf.Status != gitworkbench.StatusConflicted {
-		if m.Item("Stash File").Disabled(s.git.opBusy).Chosen() {
+		if m.Item(tNow("Stash File")).Disabled(s.git.opBusy).Chosen() {
 			s.stashFile(cf.Path)
 		}
 		s.courierItem(m, cf)

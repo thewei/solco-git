@@ -210,7 +210,7 @@ func (s *Shell) gitRenderRefTree(c *ui.Context, scope string, roots []*gitRefNod
 			if eye != nil && m.Item(eye.label()).Chosen() {
 				eye.toggle()
 			}
-			if folder && m.Item("Collapse Folder").Chosen() {
+			if folder && m.Item(T(c, "Collapse Folder")).Chosen() {
 				s.setGitFolded(key, true)
 			}
 		})

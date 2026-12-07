@@ -278,7 +278,7 @@ func (s *Shell) terminalDrawer(c *ui.Context, pageH float32) {
 	ui.Column(c).FillWidth().Height(height).Shrink(0).MinHeight(0).Children(func() {
 		ui.Row(c).FillWidth().Height(sectionHeadHeight).Shrink(0).Padding(0, 10).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, iconTerminal).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0)
-			ui.Text(c, "Terminal").FontSize(Typography().BodySmall).FontWeight(WeightMedium).SingleLine().Shrink(0)
+			ui.Text(c, T(c, "Terminal")).FontSize(Typography().BodySmall).FontWeight(WeightMedium).SingleLine().Shrink(0)
 			status := d.title
 			if d.exited {
 				status = "exited " + strconv.Itoa(d.exitCode)

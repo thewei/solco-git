@@ -176,12 +176,12 @@ func (s *Shell) conflictWorkspace(c *ui.Context) {
 	col := ui.Column(c.Key("conflict-workspace")).Grow(1).MinWidth(0).MinHeight(0).Padding(sp.L, sp.XL).Gap(sp.M)
 	col.Children(func() {
 		ui.Row(c).FillWidth().Gap(sp.M).AlignItems(ui.Center).Children(func() {
-			modalTitle(c, "Resolve Conflicts")
+			modalTitle(c, T(c, "Resolve Conflicts"))
 			ui.Text(c, cs.path).FontSize(Typography().Body).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
 		})
 		switch {
 		case cs.loading:
-			busyNote(c, "Reading the three versions…")
+			busyNote(c, T(c, "Reading the three versions…"))
 		case cs.err != "" && !cs.sides.Editable:
 			ui.Text(c, cs.err).FontSize(Typography().Body).TextColor(t.Warning)
 		case !cs.sides.Editable:
@@ -194,11 +194,11 @@ func (s *Shell) conflictWorkspace(c *ui.Context) {
 		}
 		if cs.discardAsk {
 			ui.Row(c).FillWidth().Gap(sp.M).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "Discard manual edits to the conflict result?").FontSize(Typography().BodySmall).FontWeight(WeightMedium).Grow(1).MinWidth(0)
-				if compactButton(c, "Keep Editing").Clicked() {
+				ui.Text(c, T(c, "Discard manual edits to the conflict result?")).FontSize(Typography().BodySmall).FontWeight(WeightMedium).Grow(1).MinWidth(0)
+				if compactButton(c, T(c, "Keep Editing")).Clicked() {
 					cs.discardAsk = false
 				}
-				if compactButton(c, "Discard Edits").Clicked() {
+				if compactButton(c, T(c, "Discard Edits")).Clicked() {
 					cs.discardAsk = false
 					cs.open = false
 				}
@@ -210,15 +210,15 @@ func (s *Shell) conflictWorkspace(c *ui.Context) {
 				s.conflictStatus(c)
 				ui.Spacer(c)
 			}
-			if regularButton(c, "Cancel").Disabled(cs.applying).Clicked() {
+			if regularButton(c, T(c, "Cancel")).Disabled(cs.applying).Clicked() {
 				s.leaveConflictWorkspace()
 			}
 			if cs.sides.Editable && !cs.loading {
 				content := cs.result.Buffer.String()
 				blocked := gitworkbench.HasConflictMarkers(content)
-				apply := regularPrimaryButton(c, "Apply & Stage").Disabled(blocked || cs.applying || s.git.opBusy)
+				apply := regularPrimaryButton(c, T(c, "Apply & Stage")).Disabled(blocked || cs.applying || s.git.opBusy)
 				if blocked {
-					tipped(c, apply, "Decide every conflict first, or edit the markers out of the Result.")
+					tipped(c, apply, T(c, "Decide every conflict first, or edit the markers out of the Result."))
 				}
 				if apply.Clicked() && !blocked {
 					s.applyConflictResult(content)
@@ -266,11 +266,11 @@ func (s *Shell) conflictWholeFile(c *ui.Context) {
 	ui.Column(c).Grow(1).MinHeight(0).Gap(Spacing().M).Children(func() {
 		ui.Text(c, cs.sides.Reason).FontSize(Typography().Body).TextColor(t.TextMuted)
 		ui.Row(c).Gap(Spacing().M).Children(func() {
-			if regularButton(c, "Keep Current Branch's Version").Disabled(s.git.opBusy).Clicked() {
+			if regularButton(c, T(c, "Keep Current Branch's Version")).Disabled(s.git.opBusy).Clicked() {
 				cs.open = false
 				s.resolveConflictSide(cs.path, gitworkbench.ConflictOurs, "Kept the current branch's version of ")
 			}
-			if regularButton(c, "Take Incoming Version").Disabled(s.git.opBusy).Clicked() {
+			if regularButton(c, T(c, "Take Incoming Version")).Disabled(s.git.opBusy).Clicked() {
 				cs.open = false
 				s.resolveConflictSide(cs.path, gitworkbench.ConflictTheirs, "Took the incoming version of ")
 			}
@@ -282,7 +282,7 @@ func (s *Shell) conflictEditor(c *ui.Context) {
 	cs := &s.gitMore.conflict
 	t := c.Theme()
 	ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "Choose what each conflict becomes; the Result below follows.").
+		ui.Text(c, T(c, "Choose what each conflict becomes; the Result below follows.")).
 			FontSize(Typography().BodySmall).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 		ui.Checkbox(c.Key("conflict-base"), &cs.showBase, "Show base")
 	})
@@ -293,9 +293,9 @@ func (s *Shell) conflictEditor(c *ui.Context) {
 		s.conflictRowView(c, cs.rows[i])
 	}).Grow(3).MinHeight(0)
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(Spacing().M).Children(func() {
-		ui.Text(c, "Result").FontSize(Typography().BodySmall).FontWeight(WeightMedium)
+		ui.Text(c, T(c, "Result")).FontSize(Typography().BodySmall).FontWeight(WeightMedium)
 		ui.Spacer(c)
-		if cs.edited() && compactButton(c.Key("conflict-reset"), "Reset Result").Clicked() {
+		if cs.edited() && compactButton(c.Key("conflict-reset"), T(c, "Reset Result")).Clicked() {
 			cs.resetResult()
 		}
 	})
@@ -336,13 +336,13 @@ func conflictCodeCap(c *ui.Context, text string, color, bg ui.Color, limit int, 
 	ui.Column(c).FillWidth().Background(bg).Padding(2, Spacing().S).Children(func() {
 		ui.Text(c, strings.TrimSuffix(shown, "\n")).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(color)
 		if more > 0 && onToggle != nil {
-			if sectionTextAction(c, "Show "+itoa(more)+" more lines", "Expand full conflict hunk").Clicked() {
+			if sectionTextAction(c, "Show "+itoa(more)+" more lines", T(c, "Expand full conflict hunk")).Clicked() {
 				onToggle()
 			}
 		} else if more > 0 {
 			ui.Text(c, "… "+itoa(more)+" more lines").FontSize(Typography().Caption).TextColor(color)
 		} else if limit == 0 && onToggle != nil {
-			if sectionTextAction(c, "Show fewer lines", "Collapse conflict hunk").Clicked() {
+			if sectionTextAction(c, T(c, "Show fewer lines"), T(c, "Collapse conflict hunk")).Clicked() {
 				onToggle()
 			}
 		}
@@ -423,7 +423,7 @@ func conflictSide(c *ui.Context, title, text string, bg, bar, color ui.Color, li
 	ui.Column(c).Grow(1).Basis(0).MinWidth(0).Background(bg).BorderWidth(0, 0, 0, 3).BorderColor(bar).Children(func() {
 		ui.Text(c, title).FontSize(typ.Caption).FontWeight(WeightMedium).TextColor(color).Padding(Spacing().XS, Spacing().S, 0)
 		if text == "" {
-			ui.Text(c, "(no lines)").FontSize(typ.Caption).TextColor(color).Padding(2, Spacing().S, Spacing().XS)
+			ui.Text(c, T(c, "(no lines)")).FontSize(typ.Caption).TextColor(color).Padding(2, Spacing().S, Spacing().XS)
 			return
 		}
 		conflictCodeCap(c, text, color, ui.Transparent, limit, onToggle)

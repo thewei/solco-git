@@ -120,22 +120,22 @@ func (w *Window) settingsSheet(c *ui.Context) {
 							w.terminalGroup(c, cfg)
 
 						case settingsPageGit:
-							settingsGroup(c, "Window",
-								row("Restore window and repositories", "Reopens your repositories, on the one you left, at the same place on screen.", func() {
-									if on, changed := settingSwitch(c, "Restore window and repositories", cfg.General.RestoreWindow); changed {
+							settingsGroup(c, T(c, "Window"),
+								row(T(c, "Restore window and repositories"), T(c, "Reopens your repositories, on the one you left, at the same place on screen."), func() {
+									if on, changed := settingSwitch(c, T(c, "Restore window and repositories"), cfg.General.RestoreWindow); changed {
 										w.change(func(v *settings.Settings) { v.General.RestoreWindow = on })
 									}
 								}),
 							)
-							settingsGroup(c, "Git",
-								row("Fetch when you return", "When you come back to the window and the last fetch is more than ten minutes old, fetches the remote once, quietly. It never merges or pushes.", func() {
-									if on, changed := settingSwitch(c, "Fetch when you return", !cfg.Workbench.NoFetchOnFocus); changed {
+							settingsGroup(c, T(c, "Git"),
+								row(T(c, "Fetch when you return"), T(c, "When you come back to the window and the last fetch is more than ten minutes old, fetches the remote once, quietly. It never merges or pushes."), func() {
+									if on, changed := settingSwitch(c, T(c, "Fetch when you return"), !cfg.Workbench.NoFetchOnFocus); changed {
 										w.change(func(v *settings.Settings) { v.Workbench.NoFetchOnFocus = !on })
 									}
 								}),
-								row("Auto-fetch", "Fetches the remote of each repository you have opened this session, quietly, in the background. It never merges or pushes.", func() {
+								row(T(c, "Auto-fetch"), T(c, "Fetches the remote of each repository you have opened this session, quietly, in the background. It never merges or pushes."), func() {
 									label := autoFetchLabel(cfg.Workbench.AutoFetchMinutes)
-									if selectField(c, &label, autoFetchLabels()).Label("Auto-fetch").Changed() {
+									if selectField(c, &label, autoFetchLabels()).Label(T(c, "Auto-fetch")).Changed() {
 										w.change(func(v *settings.Settings) { v.Workbench.AutoFetchMinutes = autoFetchMinutes(label) })
 										for _, ws := range w.repositories {
 											// Only a repository that was read keeps a timer; the
@@ -156,7 +156,7 @@ func (w *Window) settingsSheet(c *ui.Context) {
 				})
 			})
 			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				if regularPrimaryButton(c, "Done").Clicked() {
+				if regularPrimaryButton(c, T(c, "Done")).Clicked() {
 					w.settingsOpen = false
 				}
 			})
@@ -230,13 +230,13 @@ func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 			note = "Solco isn't installed, so Open Terminal does nothing until you install it or choose In Solco Git."
 		}
 	}
-	settingsGroup(c, "Terminal",
-		row("Where Open Terminal goes", note, func() {
+	settingsGroup(c, T(c, "Terminal"),
+		row(T(c, "Where Open Terminal goes"), note, func() {
 			chosen := 0
 			if inSolco {
 				chosen = 1
 			}
-			if segmentedControl(c, &chosen, "In Solco Git", "In Solco").Label("Where Open Terminal goes").Changed() {
+			if segmentedControl(c, &chosen, T(c, "In Solco Git"), T(c, "In Solco")).Label(T(c, "Where Open Terminal goes")).Changed() {
 				w.change(func(v *settings.Settings) { v.Workbench.TerminalInSolco = chosen == 1 })
 			}
 		}),
@@ -245,14 +245,14 @@ func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 
 // editorGroup is Settings → Editor: when an edited file is written.
 func (w *Window) editorGroup(c *ui.Context, cfg settings.Settings) {
-	settingsGroup(c, "Editor",
-		row("Auto-save", "Writes the open file one second after you stop typing. Never while a Git operation is running; off, ⌘S is the only way.", func() {
-			if on, changed := settingSwitch(c, "Auto-save", cfg.Workbench.AutoSave); changed {
+	settingsGroup(c, T(c, "Editor"),
+		row(T(c, "Auto-save"), T(c, "Writes the open file one second after you stop typing. Never while a Git operation is running; off, ⌘S is the only way."), func() {
+			if on, changed := settingSwitch(c, T(c, "Auto-save"), cfg.Workbench.AutoSave); changed {
 				w.change(func(v *settings.Settings) { v.Workbench.AutoSave = on })
 			}
 		}),
-		row("Format on save", "Formats the file through its language server before ⌘S and Save write it. A server that is slow or fails never stops the save.", func() {
-			if on, changed := settingSwitch(c, "Format on save", cfg.Workbench.FormatOnSave); changed {
+		row(T(c, "Format on save"), T(c, "Formats the file through its language server before ⌘S and Save write it. A server that is slow or fails never stops the save."), func() {
+			if on, changed := settingSwitch(c, T(c, "Format on save"), cfg.Workbench.FormatOnSave); changed {
 				w.change(func(v *settings.Settings) { v.Workbench.FormatOnSave = on })
 			}
 		}),
@@ -267,13 +267,13 @@ func (w *Window) languageServersGroup(c *ui.Context) {
 	for _, d := range w.servers.list() {
 		rows = append(rows, row(d.Spec.Name, languageServerNote(d), func() {
 			if d.Command != nil {
-				statusPill(c, "Found", ToneSuccess)
+				statusPill(c, T(c, "Found"), ToneSuccess)
 			} else {
-				statusPill(c, "Not installed", ToneMuted)
+				statusPill(c, T(c, "Not installed"), ToneMuted)
 			}
 		}))
 	}
-	settingsGroup(c, "Language servers", rows...)
+	settingsGroup(c, T(c, "Language servers"), rows...)
 }
 
 // change writes one preference.

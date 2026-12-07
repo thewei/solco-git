@@ -280,10 +280,10 @@ func (s *Shell) gdHunkRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow) {
 		ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).Padding(0, 8, 0, 0).Children(func() {
 			busy := s.git.opBusy
 			if len(picked) > 0 {
-				if compactButton(c, "Clear").Clicked() {
+				if compactButton(c, T(c, "Clear")).Clicked() {
 					s.git.gdPick = gdLinePick{}
 				}
-				if tipped(c, compactButton(c, "Send…").Disabled(busy), "Send these lines to another worktree").Clicked() {
+				if tipped(c, compactButton(c, T(c, "Send…")).Disabled(busy), T(c, "Send these lines to another worktree")).Clicked() {
 					s.openCourierLines(f, int(r.hunk), picked)
 				}
 				if !unstage {

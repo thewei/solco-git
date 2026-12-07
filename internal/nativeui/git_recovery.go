@@ -67,16 +67,16 @@ func (s *Shell) recoverySheet(c *ui.Context) {
 	ui.Modal(c, &r.open, func() {
 		w, h := modalBounds(c, 640, 480, 340, 240)
 		ui.Column(c).Width(w).MaxWidth(900).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Recovery")
-			ui.Text(c, "Edits you discarded, files, branches and stashes you deleted here, newest first. Recover puts them back unless they changed since.").
+			modalTitle(c, T(c, "Recovery"))
+			ui.Text(c, T(c, "Edits you discarded, files, branches and stashes you deleted here, newest first. Recover puts them back unless they changed since.")).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			switch {
 			case r.loading:
-				busyNote(c, "Reading…")
+				busyNote(c, T(c, "Reading…"))
 			case r.err != "":
 				ui.Text(c, r.err).FontSize(Typography().Body).TextColor(t.Warning)
 			case len(r.ops) == 0:
-				ui.Text(c, "Nothing to recover.").FontSize(Typography().Body).TextColor(t.TextMuted)
+				ui.Text(c, T(c, "Nothing to recover.")).FontSize(Typography().Body).TextColor(t.TextMuted)
 			default:
 				ui.List(c, &r.list, len(r.ops), func(i int) {
 					if i < 0 || i >= len(r.ops) {
@@ -86,7 +86,7 @@ func (s *Shell) recoverySheet(c *ui.Context) {
 				}).Grow(1).MinHeight(0)
 			}
 			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				if regularPrimaryButton(c, "Close").Clicked() {
+				if regularPrimaryButton(c, T(c, "Close")).Clicked() {
 					r.open = false
 				}
 			})

@@ -436,15 +436,15 @@ func (s *Shell) editControls(c *ui.Context, selected string) {
 	dirty := s.fileDirty()
 	switch {
 	case !e.editing:
-		statusPill(c, "Read-only", ToneMuted)
+		statusPill(c, T(c, "Read-only"), ToneMuted)
 	case dirty:
-		statusPill(c, "Edited", ToneInfo)
+		statusPill(c, T(c, "Edited"), ToneInfo)
 	}
 	if e.editing && dirty {
-		if tipped(c, regularButton(c, "Revert"), "Throw the edits away and show the file on disk").Clicked() {
+		if tipped(c, regularButton(c, T(c, "Revert")), T(c, "Throw the edits away and show the file on disk")).Clicked() {
 			s.reloadFromDisk()
 		}
-		if tipped(c, regularPrimaryButton(c, "Save ⌘S"), "Write the file").Clicked() {
+		if tipped(c, regularPrimaryButton(c, T(c, "Save ⌘S")), T(c, "Write the file")).Clicked() {
 			s.saveRequested()
 		}
 	}
@@ -478,21 +478,21 @@ func (s *Shell) editBanner(c *ui.Context) {
 		Background(tokens.StatusBackground(ToneAttention, t.Dark)).Children(func() {
 		ui.Text(c, text).FontSize(typ.Body).Grow(1).MinWidth(0)
 		if e.gone {
-			if regularButton(c, "Save As…").Clicked() {
+			if regularButton(c, T(c, "Save As…")).Clicked() {
 				s.saveAs()
 			}
 		} else {
-			if regularButton(c, "Reload from disk").Clicked() {
+			if regularButton(c, T(c, "Reload from disk")).Clicked() {
 				s.reloadFromDisk()
 			}
-			if regularButton(c, "Keep mine").Clicked() {
+			if regularButton(c, T(c, "Keep mine")).Clicked() {
 				s.keepMine()
 			}
 			if e.comparing {
-				if regularButton(c, "Done").Clicked() {
+				if regularButton(c, T(c, "Done")).Clicked() {
 					s.endCompare()
 				}
-			} else if regularButton(c, "Compare…").Clicked() {
+			} else if regularButton(c, T(c, "Compare…")).Clicked() {
 				s.compareWithDisk()
 			}
 		}

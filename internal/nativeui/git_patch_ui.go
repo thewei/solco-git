@@ -304,26 +304,26 @@ func (s *Shell) patchBar(c *ui.Context) {
 		text += ", " + gdCountOf(lines, "line")
 	}
 	ui.Row(c).FillWidth().Padding(6, 12).Gap(8).AlignItems(ui.Center).Background(t.Accent.Alpha(0.10)).Children(func() {
-		ui.Text(c, "Custom Patch").FontSize(Typography().BodySmall).FontWeight(WeightSemibold).SingleLine().Shrink(0)
+		ui.Text(c, T(c, "Custom Patch")).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).SingleLine().Shrink(0)
 		ui.Text(c, text).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 		ui.Spacer(c)
 		tip := func(b ui.Element, text string) ui.Element { return tipped(c, b, text) }
-		if tip(compactButton(c, "Remove…").Disabled(busy), "Remove from Commit: delete these changes from the commit").Clicked() {
+		if tip(compactButton(c, T(c, "Remove…")).Disabled(busy), "Remove from Commit: delete these changes from the commit").Clicked() {
 			s.openPatchSheet(gitworkbench.PatchRemove, "")
 		}
-		if tip(compactButton(c, "Split…").Disabled(busy), "Split into New Commit: make them a commit of their own, right after this one").Clicked() {
+		if tip(compactButton(c, T(c, "Split…")).Disabled(busy), "Split into New Commit: make them a commit of their own, right after this one").Clicked() {
 			s.openPatchSheet(gitworkbench.PatchSplit, "")
 		}
-		if tip(compactButton(c, "Move…").Disabled(busy), "Move to Commit: move them into another commit of the branch").Clicked() {
+		if tip(compactButton(c, T(c, "Move…")).Disabled(busy), "Move to Commit: move them into another commit of the branch").Clicked() {
 			s.openPatchDest()
 		}
-		if tip(compactButton(c, "Undo…").Disabled(busy), "Undo to Working Tree: take them out of the commit and put them back, staged").Clicked() {
+		if tip(compactButton(c, T(c, "Undo…")).Disabled(busy), "Undo to Working Tree: take them out of the commit and put them back, staged").Clicked() {
 			s.openPatchSheet(gitworkbench.PatchUndo, "")
 		}
-		if tip(compactButton(c, "Send…").Disabled(busy), "Send to Worktree: copy these changes into another worktree's files").Clicked() {
+		if tip(compactButton(c, T(c, "Send…")).Disabled(busy), "Send to Worktree: copy these changes into another worktree's files").Clicked() {
 			s.openCourierPatch()
 		}
-		if compactButton(c, "Clear").Clicked() {
+		if compactButton(c, T(c, "Clear")).Clicked() {
 			s.clearPatchSelection()
 		}
 	})
@@ -347,13 +347,13 @@ func (s *Shell) patchHunkRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow)
 		}
 		ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).Padding(0, 8, 0, 0).Children(func() {
 			if len(picked) > 0 {
-				if compactButton(c, "Clear").Clicked() {
+				if compactButton(c, T(c, "Clear")).Clicked() {
 					s.patchSetHunk(f, int(r.hunk), false)
 				}
 				return
 			}
 			tip := "Add every change in this hunk to the Custom Patch. Click line numbers to pick lines (⇧ for a range, ⌘ to add)"
-			if tipped(c, compactButton(c, "Add Hunk to Patch").Disabled(s.git.opBusy), tip).Clicked() {
+			if tipped(c, compactButton(c, T(c, "Add Hunk to Patch")).Disabled(s.git.opBusy), tip).Clicked() {
 				s.patchSetHunk(f, int(r.hunk), true)
 			}
 		})
@@ -510,8 +510,8 @@ func (s *Shell) patchDestSheet(c *ui.Context) {
 	ui.Modal(c, &d.open, func() {
 		w, h := modalBounds(c, 620, 460, 340, 240)
 		ui.Column(c).Width(w).MaxWidth(780).Height(h).MinHeight(240).MinWidth(0).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Move to Which Commit?")
-			ui.Text(c, "The chosen changes join the commit you click. A commit older than this one takes them as an addition, a newer one only if they still apply there.").
+			modalTitle(c, T(c, "Move to Which Commit?"))
+			ui.Text(c, T(c, "The chosen changes join the commit you click. A commit older than this one takes them as an addition, a newer one only if they still apply there.")).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(580)
 			ui.List(c, &d.list, len(d.commits), func(i int) {
 				if i < 0 || i >= len(d.commits) {
@@ -532,7 +532,7 @@ func (s *Shell) patchDestSheet(c *ui.Context) {
 				})
 			}).Grow(1).MinHeight(0)
 			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
 			})

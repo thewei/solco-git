@@ -243,7 +243,7 @@ func (s *Shell) renderDirectoryLevel(c *ui.Context, dir string, level int) {
 			t := c.Theme()
 			ui.Row(c).FillWidth().Padding(2, 0, 2, treeGlyphX(level)).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, msg).FontSize(Typography().Micro).TextColor(t.Warning).SingleLine()
-				if sectionTextAction(c, "Retry", "Try reading this folder again").Clicked() {
+				if sectionTextAction(c, T(c, "Retry"), T(c, "Try reading this folder again")).Clicked() {
 					delete(s.rightPanel.dirErrors, dir)
 					s.requestDirectory(dir)
 				}

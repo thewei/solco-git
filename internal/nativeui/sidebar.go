@@ -31,7 +31,7 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 
 		if s.git.root == "" {
 			ui.Column(c).Grow(1).Center().Padding(16).Children(func() {
-				ui.Text(c, "No Git repository").FontSize(Typography().Body).TextColor(t.TextMuted)
+				ui.Text(c, T(c, "No Git repository")).FontSize(Typography().Body).TextColor(t.TextMuted)
 			})
 			return
 		}
@@ -40,7 +40,7 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 				if s.git.refreshing {
 					ui.Spinner(c).Size(16, 16)
 				}
-				ui.Text(c, "Reading changes…").FontSize(Typography().Body).TextColor(t.TextMuted)
+				ui.Text(c, T(c, "Reading changes…")).FontSize(Typography().Body).TextColor(t.TextMuted)
 			})
 			return
 		}
@@ -231,19 +231,19 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 				s.commitBatchMenu(m, chosen)
 				return
 			}
-			if m.Item("Cherry-pick Commit…").Chosen() {
+			if m.Item(T(c, "Cherry-pick Commit…")).Chosen() {
 				s.confirmCherryPickCommit(cm.Hash, cm.Subject)
 			}
-			if m.Item("Revert Commit…").Chosen() {
+			if m.Item(T(c, "Revert Commit…")).Chosen() {
 				s.confirmRevertCommit(cm.Hash, cm.Subject)
 			}
 			m.Separator()
-			if m.Item("Interactive Rebase Onto Here…").Disabled(s.git.opBusy).Chosen() {
+			if m.Item(T(c, "Interactive Rebase Onto Here…")).Disabled(s.git.opBusy).Chosen() {
 				s.openRebaseSheet(cm.Hash, cm.Short)
 			}
 			s.rebaseFromMenu(m, cm)
 			s.commitRewriteMenu(m, cm)
-			m.Submenu("Reset Current Branch to Here", func(sub *ui.Menu) {
+			m.Submenu(T(c, "Reset Current Branch to Here"), func(sub *ui.Menu) {
 				for _, mode := range []gitworkbench.ResetMode{gitworkbench.ResetSoft, gitworkbench.ResetMixed, gitworkbench.ResetHard} {
 					if sub.Item(resetModeText[mode][0] + "…").Disabled(s.git.opBusy).Chosen() {
 						s.confirmResetTo(cm.Hash, cm.Subject, mode)
@@ -251,28 +251,28 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 				}
 			})
 			m.Separator()
-			if m.Item("Compare to Local Changes").Chosen() {
+			if m.Item(T(c, "Compare to Local Changes")).Chosen() {
 				s.compareToWorktree(cm.Hash)
 			}
-			if m.Item("Save as Patch…").Chosen() {
+			if m.Item(T(c, "Save as Patch…")).Chosen() {
 				s.savePatch(cm.Hash, cm.Subject)
 			}
 			m.Separator()
-			if m.Item("New Branch Here…").Disabled(s.git.opBusy).Chosen() {
+			if m.Item(T(c, "New Branch Here…")).Disabled(s.git.opBusy).Chosen() {
 				s.openCreateAt("git-create-branch-at", cm.Hash)
 			}
-			if m.Item("New Tag Here…").Disabled(s.git.opBusy).Chosen() {
+			if m.Item(T(c, "New Tag Here…")).Disabled(s.git.opBusy).Chosen() {
 				s.openTagDialog(cm.Hash)
 			}
-			if m.Item("Check Out This Commit…").Disabled(s.git.opBusy).Chosen() {
+			if m.Item(T(c, "Check Out This Commit…")).Disabled(s.git.opBusy).Chosen() {
 				s.confirmCheckoutCommit(cm.Hash, cm.Subject)
 			}
 			m.Separator()
 			s.commitLinkItems(m, cm.Hash)
-			if m.Item("Copy Commit Hash").Chosen() {
+			if m.Item(T(c, "Copy Commit Hash")).Chosen() {
 				s.copyToClipboard(cm.Hash)
 			}
-			if m.Item("Copy Subject").Chosen() {
+			if m.Item(T(c, "Copy Subject")).Chosen() {
 				s.copyToClipboard(cm.Subject)
 			}
 		})
@@ -324,7 +324,7 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 		Focusable().FocusRing(false)
 	list.Children(func() {
 		if len(entries) == 0 {
-			quietNote(c, "No matching commits")
+			quietNote(c, T(c, "No matching commits"))
 		}
 	})
 	s.commitKeys(list, entries)
@@ -552,7 +552,7 @@ func (s *Shell) changesSummary(c *ui.Context, snap *gitworkbench.ChangesSnapshot
 	t := c.Theme()
 	pal := gdPaletteFor(t)
 	if len(snap.Files) == 0 {
-		ui.Text(c, "No changes").FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine()
+		ui.Text(c, T(c, "No changes")).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine()
 		return
 	}
 	ui.Text(c, pluralFiles(len(snap.Files))).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine()
@@ -565,7 +565,7 @@ func (s *Shell) changesSummary(c *ui.Context, snap *gitworkbench.ChangesSnapshot
 		}
 	})
 	if snap.Truncated {
-		ui.Text(c, "partial").FontSize(Typography().Micro).TextColor(t.TextMuted)
+		ui.Text(c, T(c, "partial")).FontSize(Typography().Micro).TextColor(t.TextMuted)
 	}
 }
 

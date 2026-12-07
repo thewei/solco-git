@@ -61,7 +61,7 @@ func (s *Shell) filesPreviewBody(c *ui.Context, selected string) {
 				ui.Text(c, kind).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
 				ui.Spacer(c)
 				if s.canEdit() {
-					ui.Text(c, "Switch to Source or click Edit to modify").FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, T(c, "Switch to Source or click Edit to modify")).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
 				}
 			})
 		}

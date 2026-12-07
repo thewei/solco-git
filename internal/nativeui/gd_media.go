@@ -210,7 +210,7 @@ func (s *Shell) gdMediaRow(c *ui.Context, pal *gdPalette, f *gdFile) {
 	if m.state != gdMediaReady && !m.before.present && !m.after.present {
 		s.gdCard(c, pal).Padding(10, 16).Background(pal.gapBg).AlignItems(ui.Center).Gap(10).Children(func() {
 			ui.Spinner(c).Size(14, 14).Shrink(0)
-			ui.Text(c, "Loading preview…").FontSize(typ.Body).TextColor(pal.gapText)
+			ui.Text(c, T(c, "Loading preview…")).FontSize(typ.Body).TextColor(pal.gapText)
 		})
 		return
 	}

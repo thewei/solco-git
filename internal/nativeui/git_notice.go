@@ -184,7 +184,7 @@ func (s *Shell) gitNoticeDialog(c *ui.Context) {
 					n.open = false
 					retry()
 				}
-				if regularPrimaryButton(c, "OK").AutoFocus().Clicked() {
+				if regularPrimaryButton(c, T(c, "OK")).AutoFocus().Clicked() {
 					n.open = false
 				}
 			})

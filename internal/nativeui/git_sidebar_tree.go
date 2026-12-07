@@ -65,12 +65,12 @@ func (s *Shell) gitRefsFilterChanged() {
 func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 	ui.Column(c).Grow(1).MinHeight(0).Padding(4, sidebarGutter, 0).Gap(6).Children(func() {
 		if s.git.root == "" {
-			quietNote(c, "No Git repository")
+			quietNote(c, T(c, "No Git repository"))
 			return
 		}
 		if !s.git.refsRead {
 			// Every section would read "0" until the first read lands.
-			busyNote(c, "Reading references…")
+			busyNote(c, T(c, "Reading references…"))
 			return
 		}
 		if s.refRows == nil {
@@ -143,35 +143,35 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 							}
 						}
 						if !current {
-							if m.Item("Switch to Branch").Chosen() {
+							if m.Item(T(c, "Switch to Branch")).Chosen() {
 								s.confirmSwitchBranch(full)
 							}
-							if m.Item("Merge into Current…").Chosen() {
+							if m.Item(T(c, "Merge into Current…")).Chosen() {
 								s.openMergeDialog(full)
 							}
-							if m.Item("Rebase Current Onto This…").Disabled(s.git.opBusy).Chosen() {
+							if m.Item(T(c, "Rebase Current Onto This…")).Disabled(s.git.opBusy).Chosen() {
 								s.confirmRebaseOnto(full)
 							}
 							m.Separator()
 						} else if s.git.upstream.OK {
 							// What Fork's current-branch menu offers beside the toolbar.
-							if m.Item("Pull (Fast-Forward Only)").Disabled(s.git.opBusy).Chosen() {
+							if m.Item(T(c, "Pull (Fast-Forward Only)")).Disabled(s.git.opBusy).Chosen() {
 								s.pullRepo()
 							}
-							if m.Item("Push").Disabled(s.git.opBusy || s.git.upstream.Diverged()).Chosen() {
+							if m.Item(T(c, "Push")).Disabled(s.git.opBusy || s.git.upstream.Diverged()).Chosen() {
 								s.pushRepo()
 							}
 							m.Separator()
 						}
-						if m.Item("Rename Branch…").Disabled(s.git.opBusy).Chosen() {
+						if m.Item(T(c, "Rename Branch…")).Disabled(s.git.opBusy).Chosen() {
 							s.openRenameBranch(full)
 						}
 						s.trackingMenu(m, full)
-						if !current && m.Item("Delete Branch…").Chosen() {
+						if !current && m.Item(T(c, "Delete Branch…")).Chosen() {
 							s.deleteBranch(full)
 						}
 						m.Separator()
-						if m.Item("Copy Branch Name").Chosen() {
+						if m.Item(T(c, "Copy Branch Name")).Chosen() {
 							s.copyToClipboard(full)
 						}
 					})
@@ -202,22 +202,22 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					s.gitRenderRefTree(c, "remote", gitRefTree(refs, s.gitRefsFilter), 0, func(full string) {
 						s.checkoutRemoteBranch(full)
 					}, func(full string, m *ui.Menu) {
-						if m.Item("Check Out…").Disabled(s.git.opBusy).Chosen() {
+						if m.Item(T(c, "Check Out…")).Disabled(s.git.opBusy).Chosen() {
 							s.checkoutRemoteBranch(full)
 						}
 						if s.currentBranchName() != "" {
-							if m.Item("Merge into Current…").Disabled(s.git.opBusy).Chosen() {
+							if m.Item(T(c, "Merge into Current…")).Disabled(s.git.opBusy).Chosen() {
 								s.openMergeDialog(full)
 							}
-							if m.Item("Rebase Current Onto This…").Disabled(s.git.opBusy).Chosen() {
+							if m.Item(T(c, "Rebase Current Onto This…")).Disabled(s.git.opBusy).Chosen() {
 								s.confirmRebaseOnto(full)
 							}
 						}
 						m.Separator()
-						if m.Item("Delete Remote Branch…").Disabled(s.git.opBusy).Chosen() {
+						if m.Item(T(c, "Delete Remote Branch…")).Disabled(s.git.opBusy).Chosen() {
 							s.confirmDeleteRemoteBranch(full)
 						}
-						if m.Item("Copy Remote-Tracking Ref").Chosen() {
+						if m.Item(T(c, "Copy Remote-Tracking Ref")).Chosen() {
 							s.copyToClipboard(full)
 						}
 					})
@@ -233,17 +233,17 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					s.gitRenderRefTree(c, "tag", gitRefTree(refs, s.gitRefsFilter), 0, func(full string) {
 						s.locateRef(gitworkbench.RefTagsPrefix + full)
 					}, func(full string, m *ui.Menu) {
-						if m.Item("Push Tag").Disabled(s.git.opBusy).Chosen() {
+						if m.Item(T(c, "Push Tag")).Disabled(s.git.opBusy).Chosen() {
 							s.pushTag(full)
 						}
 						m.Separator()
-						if m.Item("Copy Tag Name").Chosen() {
+						if m.Item(T(c, "Copy Tag Name")).Chosen() {
 							s.copyToClipboard(full)
 						}
-						if m.Item("Delete Tag…").Chosen() {
+						if m.Item(T(c, "Delete Tag…")).Chosen() {
 							s.deleteTagConfirm(full)
 						}
-						if m.Item("Delete Tag from Remote…").Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
+						if m.Item(T(c, "Delete Tag from Remote…")).Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
 							s.confirmDeleteRemoteTag(full)
 						}
 					})
@@ -252,11 +252,11 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					label: "Stash changes", menuItem: "Stash All Changes", disabled: s.git.opBusy || !s.dirtyWorktree(),
 					run: s.stashChanges,
 					more: func(m *ui.Menu) {
-						if m.Item("Save Stash…").Disabled(s.git.opBusy || !s.dirtyWorktree()).Chosen() {
+						if m.Item(T(c, "Save Stash…")).Disabled(s.git.opBusy || !s.dirtyWorktree()).Chosen() {
 							s.openSaveStashDialog()
 						}
 						m.Separator()
-						if m.Item("Drop All Stashes…").Disabled(s.git.opBusy || len(s.git.stashes) == 0).Chosen() {
+						if m.Item(T(c, "Drop All Stashes…")).Disabled(s.git.opBusy || len(s.git.stashes) == 0).Chosen() {
 							s.confirmDropAllStashes()
 						}
 					},
@@ -271,23 +271,23 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						s.gitTreeRow(c, gitTreeItem{title: stashTitle(st.Subject), tooltip: st.Ref + "  " + st.Subject, kind: "Stash", glyph: iconStash, commit: st.Base, review: st.Hash, name: st.Ref}, func() {
 							s.openApplyStashDialog(st)
 						}, func(m *ui.Menu) {
-							if m.Item("Pop Stash").Disabled(s.git.opBusy).Chosen() {
+							if m.Item(T(c, "Pop Stash")).Disabled(s.git.opBusy).Chosen() {
 								s.popStash(st.Ref)
 							}
-							if m.Item("Apply Stash…").Disabled(s.git.opBusy).Chosen() {
+							if m.Item(T(c, "Apply Stash…")).Disabled(s.git.opBusy).Chosen() {
 								s.openApplyStashDialog(st)
 							}
-							if m.Item("Rename Stash…").Disabled(s.git.opBusy).Chosen() {
+							if m.Item(T(c, "Rename Stash…")).Disabled(s.git.opBusy).Chosen() {
 								s.openRenameStash(st)
 							}
-							if m.Item("Delete Stash…").Chosen() {
+							if m.Item(T(c, "Delete Stash…")).Chosen() {
 								s.dropStash(st.Ref)
 							}
 							m.Separator()
-							if m.Item("Save as Patch…").Chosen() {
+							if m.Item(T(c, "Save as Patch…")).Chosen() {
 								s.saveStashPatch(st.Ref, st.Subject)
 							}
-							if m.Item("Copy Stash Ref").Chosen() {
+							if m.Item(T(c, "Copy Stash Ref")).Chosen() {
 								s.copyToClipboard(st.Ref)
 							}
 						})

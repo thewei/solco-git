@@ -40,15 +40,15 @@ func (w *Window) welcome(c *ui.Context) {
 					ui.Box(c).Height(4).Shrink(0).PassThrough()
 					// Two sentences, one line each: as one paragraph the second
 					// wrapped to a single orphan word under the centered title.
-					ui.Text(c, "Review changes, browse history, read source.").
+					ui.Text(c, T(c, "Review changes, browse history, read source.")).
 						FontSize(Typography().Body).TextColor(t.TextMuted)
-					ui.Text(c, "Each repository you open stays in your list.").
+					ui.Text(c, T(c, "Each repository you open stays in your list.")).
 						FontSize(Typography().Body).TextColor(t.TextMuted)
 					ui.Box(c).Height(18).Shrink(0).PassThrough()
-					open := regularPrimaryButton(c, "").Label("Open Repository…").Gap(Spacing().S)
+					open := regularPrimaryButton(c, "").Label(T(c, "Open Repository…")).Gap(Spacing().S)
 					open.Children(func() {
 						ui.Icon(c, iconFolderOpen).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.AccentText).Shrink(0).PassThrough()
-						ui.Text(c, "Open Repository…").Shrink(0).PassThrough()
+						ui.Text(c, T(c, "Open Repository…")).Shrink(0).PassThrough()
 						tipKeycaps(c, acceleratorKeycaps(accelOpen), t.Dark, t.AccentText)
 					})
 					if open.Clicked() {
@@ -56,7 +56,7 @@ func (w *Window) welcome(c *ui.Context) {
 					}
 					w.recentCard(c)
 					ui.Box(c).Height(12).Shrink(0).PassThrough()
-					ui.Text(c, "or drop a folder here").FontSize(Typography().BodySmall).TextColor(t.TextMuted)
+					ui.Text(c, T(c, "or drop a folder here")).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 				})
 			})
 		})
@@ -74,7 +74,7 @@ func (w *Window) recentCard(c *ui.Context) {
 	tokens := designTokens(t.Dark)
 	ui.Box(c).Height(22).Shrink(0).PassThrough()
 	ui.Column(c).FillWidth().Radius(cardRadius()).Background(tokens.Panel).Border(1, tokens.BorderSubtle).Clip().Children(func() {
-		ui.Text(c, "Recent").FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(t.TextMuted).
+		ui.Text(c, T(c, "Recent")).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(t.TextMuted).
 			Padding(8, 14).FillWidth()
 		for _, root := range recent {
 			ui.Box(c).FillWidth().Height(1).Shrink(0).Background(tokens.BorderSubtle)
@@ -98,7 +98,7 @@ func (w *Window) recentCard(c *ui.Context) {
 				w.OpenRepository(root, "", "")
 			}
 			row.ContextMenu(func(m *ui.Menu) {
-				if m.Item("Remove from Recent").Chosen() {
+				if m.Item(T(c, "Remove from Recent")).Chosen() {
 					w.forgetRecent(root)
 				}
 			})

@@ -277,13 +277,13 @@ func (s *Shell) courierSheet(c *ui.Context) {
 	ui.Modal(c, &st.open, func() {
 		w, _ := modalBounds(c, 620, 0, 340, 0)
 		ui.Column(c).Width(w).MaxWidth(780).Gap(Spacing().M).Children(func() {
-			modalTitle(c, "Send to Another Worktree")
+			modalTitle(c, T(c, "Send to Another Worktree"))
 			ui.Text(c, st.title).Font(gdCodeFont()).FontSize(Typography().Body).SingleLine().Ellipsis("…").MaxWidth(580)
-			ui.Text(c, "The changes arrive in that worktree's files, unstaged. Nothing is committed or staged there, and Undo Git Action (⌥⌘Z) in it takes them back.").
+			ui.Text(c, T(c, "The changes arrive in that worktree's files, unstaged. Nothing is committed or staged there, and Undo Git Action (⌥⌘Z) in it takes them back.")).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(580)
 			switch {
 			case st.building:
-				busyNote(c, "Reading the changes…")
+				busyNote(c, T(c, "Reading the changes…"))
 			case st.problem != "":
 				ui.Text(c, st.problem).FontSize(Typography().BodySmall).TextColor(t.Danger).MaxWidth(580)
 			default:
@@ -296,7 +296,7 @@ func (s *Shell) courierSheet(c *ui.Context) {
 				}
 			}
 			ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).Children(func() {
-				if regularButton(c, "Cancel").Clicked() {
+				if regularButton(c, T(c, "Cancel")).Clicked() {
 					st.open = false
 				}
 				ready := st.preview != nil && st.preview.Clean && !s.git.opBusy
@@ -314,7 +314,7 @@ func (s *Shell) courierSheet(c *ui.Context) {
 
 func (s *Shell) courierDestinationList(c *ui.Context, st *courierState) {
 	t := c.Theme()
-	ui.Text(c, "Send to").FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.TextMuted)
+	ui.Text(c, T(c, "Send to")).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.TextMuted)
 	ui.List(c, &st.list, len(st.dests), func(i int) {
 		if i < 0 || i >= len(st.dests) {
 			return
@@ -345,12 +345,12 @@ func (s *Shell) courierPreviewPane(c *ui.Context, st *courierState) {
 	previewMax := min(max(winH-340, float32(80)), float32(200))
 	switch {
 	case st.checking:
-		busyNote(c, "Checking that it fits…")
+		busyNote(c, T(c, "Checking that it fits…"))
 	case st.err != "":
 		ui.Text(c, st.err).FontSize(Typography().BodySmall).TextColor(t.Danger).MaxWidth(580)
 	case st.preview == nil:
 	case !st.preview.Clean:
-		ui.Text(c, "It does not fit there, so nothing can be sent:").FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.Warning)
+		ui.Text(c, T(c, "It does not fit there, so nothing can be sent:")).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.Warning)
 		ui.Scroll(c).FillWidth().MaxHeight(previewMax).MinHeight(0).Children(func() {
 			ui.Text(c, st.preview.Problem).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(580)
 		})
@@ -372,7 +372,7 @@ func (s *Shell) courierPreviewPane(c *ui.Context, st *courierState) {
 // courierItem is the file menu's entry for the working tree.
 func (s *Shell) courierItem(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 	ok, _ := s.canCourier()
-	if m.Item("Send to Worktree…").Disabled(!ok || cf.Status == gitworkbench.StatusConflicted).Chosen() {
+	if m.Item(tNow("Send to Worktree…")).Disabled(!ok || cf.Status == gitworkbench.StatusConflicted).Chosen() {
 		s.openCourierFile(cf)
 	}
 }

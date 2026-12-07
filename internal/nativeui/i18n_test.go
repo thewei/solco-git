@@ -282,3 +282,144 @@ func TestRelativeTimeFollowsTheLanguage(t *testing.T) {
 		}
 	}
 }
+
+// ---- English-as-msgid text: T(c, "Fetch") ----
+
+func readMsgids(t *testing.T, tag string) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("msgids", tag+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := map[string]string{}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("%s.json: %v", tag, err)
+	}
+	return m
+}
+
+var msgidCallRE = regexp.MustCompile(`\b(?:T\(c|tNow)(?:, |\()"((?:[^"\\\n])+)"`)
+
+// sourceMsgids is every English literal the source hands to T / tNow.
+func sourceMsgids(t *testing.T) map[string]string {
+	t.Helper()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") || f == "i18n.go" {
+			continue
+		}
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range msgidCallRE.FindAllStringSubmatch(string(data), -1) {
+			out[m[1]] = f
+		}
+	}
+	return out
+}
+
+func TestMsgidsCoverTheSourceBothWays(t *testing.T) {
+	src := sourceMsgids(t)
+	if len(src) < 300 {
+		t.Fatalf("found only %d T(...) literals: the pattern or the migration broke", len(src))
+	}
+	for _, tag := range []string{"zh-Hans", "zh-Hant"} {
+		got := readMsgids(t, tag)
+		for text, file := range src {
+			if v, ok := got[text]; !ok || strings.TrimSpace(v) == "" {
+				t.Errorf("%s: %q (%s) has no translation", tag, text, file)
+			}
+		}
+		for text := range got {
+			if _, ok := src[text]; !ok {
+				t.Errorf("%s: %q is translated but no source says it", tag, text)
+			}
+		}
+	}
+}
+
+func TestMsgidLanguagesAgreeOnKeysAndKeepGitTermsApart(t *testing.T) {
+	hans, hant := readMsgids(t, "zh-Hans"), readMsgids(t, "zh-Hant")
+	for k := range hans {
+		if _, ok := hant[k]; !ok {
+			t.Errorf("zh-Hant lacks %q", k)
+		}
+	}
+	for k := range hant {
+		if _, ok := hans[k]; !ok {
+			t.Errorf("zh-Hans lacks %q", k)
+		}
+	}
+	// A Traditional line holds none of the Simplified Git terms.
+	for k, v := range hant {
+		for _, bad := range []string{"仓库", "储藏", "获取", "变基", "子模组", "远程", "补丁", "文件夹", "终端", "设置"} {
+			if strings.Contains(v, bad) {
+				t.Errorf("zh-Hant %q says %q (Simplified): %s", k, bad, v)
+			}
+		}
+	}
+	// The glossary, in this table too.
+	for _, w := range []struct{ key, hans, hant string }{
+		{"Fetch", "获取", "抓取"},
+		{"Stash", "储藏", "貯存"},
+		{"Rebase", "变基", "重定基底"},
+		{"Cherry-pick…", "拣选…", "揀選…"},
+		{"Remove Worktree…", "移除工作树…", "移除工作樹…"},
+		{"Remove Submodule…", "移除子模组…", "移除子模組…"},
+		{"Amend Last Commit…", "修订上一次提交…", "修補上一次提交…"},
+	} {
+		if hans[w.key] != w.hans || hant[w.key] != w.hant {
+			t.Errorf("%q: got %q / %q, want %q / %q", w.key, hans[w.key], hant[w.key], w.hans, w.hant)
+		}
+	}
+}
+
+func TestTranslateResolvesLocalesAndFallsBackToEnglish(t *testing.T) {
+	for _, c := range []struct{ locale, want string }{
+		{"en", "Stage"},
+		{"en-GB", "Stage"},
+		{"zh-Hans", "暂存"},
+		{"zh-Hans-CN", "暂存"},
+		{"zh-CN", "暂存"},
+		{"zh-Hant", "暫存"},
+		{"zh-TW", "暫存"},
+		{"fr", "Stage"},
+	} {
+		if got := translate(c.locale, "Stage"); got != c.want {
+			t.Errorf("translate(%q, Stage) = %q, want %q", c.locale, got, c.want)
+		}
+	}
+	if got := translate("zh-Hans", "A string nobody translated"); got != "A string nobody translated" {
+		t.Errorf("an untranslated string must read in English, got %q", got)
+	}
+}
+
+func TestSettingsTerminalPageSpeaksEveryLanguage(t *testing.T) {
+	root := gitFixture(t, "terminal-page-lang")
+	w, pump := newTestWindow(t)
+	openAndLoad(t, w, pump, root)
+	tt := newTester(w, 1280, 800, true)
+	w.settingsOpen, w.settingsPage = true, settingsPageTerminal
+	settle(tt, pump, 3)
+	if !tt.HasText("Where Open Terminal goes") {
+		t.Fatalf("English page lacks its row: %q", tt.Texts())
+	}
+	for _, c := range []struct{ locale, want string }{
+		{"zh-Hans", "「打开终端」去哪里"},
+		{"zh-Hant", "「開啟終端機」去哪裡"},
+	} {
+		tt.SetLocale(c.locale)
+		settle(tt, pump, 3)
+		if !tt.HasText(c.want) {
+			t.Errorf("%s: row %q missing: %q", c.locale, c.want, tt.Texts())
+		}
+		if tt.HasText("Where Open Terminal goes") {
+			t.Errorf("%s: the English row still shows", c.locale)
+		}
+	}
+}

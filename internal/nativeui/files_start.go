@@ -86,7 +86,7 @@ func (s *Shell) filesStart(c *ui.Context, root string) {
 		ui.Scroll(c).FillWidth().MinHeight(0).Children(func() {
 			contentColumn(c, 460, func() { // the list is as wide as its longest row (<=420): the status letter stays near the names
 				ui.Column(c).AlignSelf(ui.Center).MaxWidth(420).Padding(sp.XL, sp.L).Gap(sp.L).Children(func() {
-					ui.Text(c, "Select a file to preview").FontWeight(WeightSemibold)
+					ui.Text(c, T(c, "Select a file to preview")).FontWeight(WeightSemibold)
 					if len(data.recent) > 0 {
 						s.filesStartSection(c, "Pick up where you left off", func() {
 							for _, p := range data.recent {

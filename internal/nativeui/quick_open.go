@@ -270,14 +270,14 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	t := c.Theme()
 	sh := w.activeShell()
 	if sh == nil {
-		ui.Text(c, "Open a repository first").FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
+		ui.Text(c, T(c, "Open a repository first")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
 		return
 	}
 	placeholder := "Go to file"
 	if q.tab == quickTabText {
 		placeholder = "Find in files"
 	}
-	field := searchField(c, &q.query).FillWidth().AutoFocus().Label("Quick open").Placeholder(placeholder)
+	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick open")).Placeholder(placeholder)
 	w.quickOpenSync(sh, q)
 	qo := q.qo
 	if field.Changed() {

@@ -42,7 +42,7 @@ func gdStatBlocks(adds, dels int) (green, red int) {
 // counts it summarises.
 func gdStatBar(c *ui.Context, pal *gdPalette, adds, dels int) {
 	green, red := gdStatBlocks(adds, dels)
-	ui.Row(c).Gap(1).Shrink(0).AlignItems(ui.Center).Label("Change proportion").Children(func() {
+	ui.Row(c).Gap(1).Shrink(0).AlignItems(ui.Center).Label(T(c, "Change proportion")).Children(func() {
 		for i := 0; i < gdStatCells; i++ {
 			fill := pal.pill
 			switch {

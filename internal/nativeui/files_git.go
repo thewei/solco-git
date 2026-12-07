@@ -235,7 +235,7 @@ func filesMark(c *ui.Context, cf *gitworkbench.ChangeFile) {
 
 // filesUnsavedDot marks the open file whose buffer holds edits not yet written.
 func filesUnsavedDot(c *ui.Context) {
-	ui.Box(c).Size(6, 6).Shrink(0).Radius(Radius().Pill).Background(c.Theme().Text.Alpha(0.75)).Label("Unsaved changes").PassThrough()
+	ui.Box(c).Size(6, 6).Shrink(0).Radius(Radius().Pill).Background(c.Theme().Text.Alpha(0.75)).Label(T(c, "Unsaved changes")).PassThrough()
 	ui.Box(c).Width(4).Shrink(0).PassThrough()
 }
 
@@ -306,15 +306,15 @@ func (s *Shell) filesGitControls(c *ui.Context, selected string) {
 	if g.blame {
 		choice = 1
 	}
-	if segmentedControl(c, &choice, "Plain", "Blame").Label("Annotate").Changed() {
+	if segmentedControl(c, &choice, T(c, "Plain"), T(c, "Blame")).Label(T(c, "Annotate")).Changed() {
 		g.blame = choice == 1
 		if g.blame {
 			s.beginBlame(selected)
 		}
 	}
 	rel, _ := s.repoRel(selected)
-	history := regularButton(c, "History")
-	if tipped(c, history, "The commits that touched this file").Clicked() {
+	history := regularButton(c, T(c, "History"))
+	if tipped(c, history, T(c, "The commits that touched this file")).Clicked() {
 		s.openFileSheet("history", rel, "")
 	}
 }
@@ -410,7 +410,7 @@ func (s *Shell) filesBlameBody(c *ui.Context, selected string) {
 					ui.Box(c).Size(14, 14).Shrink(0).Radius(Radius().Pill).Background(t.TextMuted.Alpha(0.35)).Center().Children(func() {
 						ui.Icon(c, iconEdit).Size(9, 9).TextColor(t.Text).PassThrough()
 					})
-					ui.Text(c, "Not committed yet").FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
+					ui.Text(c, T(c, "Not committed yet")).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
 						Ellipsis("…").MinWidth(0)
 					return
 				}
@@ -458,7 +458,7 @@ func (s *Shell) codeFoot(c *ui.Context, code *editor.State) {
 					ui.Text(c, key.label).FontSize(typ.Caption).TextColor(muted)
 				})
 			}
-			ui.Text(c, "since HEAD").FontSize(typ.Caption).TextColor(muted)
+			ui.Text(c, T(c, "since HEAD")).FontSize(typ.Caption).TextColor(muted)
 		}
 		ui.Spacer(c)
 		if code == s.rightPanel.nativeCode {

@@ -217,10 +217,10 @@ func (s *Shell) ignoreItems(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 // ignoreMenuItems are the two entries for one repository-relative path.
 func (s *Shell) ignoreMenuItems(m *ui.Menu, rel string) {
 	m.Separator()
-	if m.Item("Add to .gitignore").Chosen() {
+	if m.Item(tNow("Add to .gitignore")).Chosen() {
 		s.ignorePaths([]string{rel}, gitworkbench.IgnoreInRepository)
 	}
-	if m.Item("Add to .git/info/exclude").Chosen() {
+	if m.Item(tNow("Add to .git/info/exclude")).Chosen() {
 		s.ignorePaths([]string{rel}, gitworkbench.IgnoreLocally)
 	}
 }
@@ -419,9 +419,9 @@ func (s *Shell) rebaseFromMenu(m *ui.Menu, cm gitworkbench.CommitInfo) {
 			targets = append(targets, b.Name)
 		}
 	}
-	m.Submenu("Move Commits After This Onto", func(sub *ui.Menu) {
+	m.Submenu(tNow("Move Commits After This Onto"), func(sub *ui.Menu) {
 		if len(targets) == 0 {
-			sub.Item("No other local branch").Disabled(true)
+			sub.Item(tNow("No other local branch")).Disabled(true)
 		}
 		for _, name := range targets {
 			if sub.Item(name + "…").Disabled(s.git.opBusy).Chosen() {

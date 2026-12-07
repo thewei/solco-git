@@ -38,18 +38,18 @@ func (s *Shell) commitSurface(c *ui.Context) {
 					}
 					ui.Text(c, identity).FontSize(Typography().Caption).TextColor(t.TextMuted)
 					if s.surface.commit.Captured {
-						statusPill(c, "review verified", ToneSuccess)
+						statusPill(c, T(c, "review verified"), ToneSuccess)
 					} else if s.surface.commit.ErrText != "" {
-						statusPill(c, "fence failed", ToneError)
+						statusPill(c, T(c, "fence failed"), ToneError)
 					} else {
-						statusPill(c, "capturing review state…", ToneWorking)
+						statusPill(c, T(c, "capturing review state…"), ToneWorking)
 					}
 				})
 
 				// Subject.
 				ui.Column(c).FillWidth().Gap(sp.XXS).Children(func() {
 					ui.Row(c).FillWidth().Gap(sp.S).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "Subject").FontSize(Typography().Caption).FontWeight(WeightSemibold).Grow(1)
+						ui.Text(c, T(c, "Subject")).FontSize(Typography().Caption).FontWeight(WeightSemibold).Grow(1)
 						amend := s.surface.commit.Amend
 						ui.Checkbox(c, &amend, "Amend last commit")
 						s.surface.commit.Amend = amend
@@ -64,13 +64,13 @@ func (s *Shell) commitSurface(c *ui.Context) {
 					// Height is explicit: Grow inside this intrinsic-height Column
 					// collapsed the subject input to 0px — invisible and
 					// unclickable (2026-10-06 F26).
-					textField(c, &s.surface.commit.Subject).Grow(0).Height(Controls().RegularHeight).Placeholder("Required commit summary").Label("Commit subject")
+					textField(c, &s.surface.commit.Subject).Grow(0).Height(Controls().RegularHeight).Placeholder(T(c, "Required commit summary")).Label(T(c, "Commit subject"))
 				})
 
 				// Body.
 				ui.Column(c).FillWidth().Gap(sp.XXS).Children(func() {
-					ui.Text(c, "Description (optional)").FontSize(Typography().Caption).FontWeight(WeightSemibold)
-					textArea(c, &s.surface.commit.Body).Grow(0).Height(72).Placeholder("Extra detail").Label("Commit description")
+					ui.Text(c, T(c, "Description (optional)")).FontSize(Typography().Caption).FontWeight(WeightSemibold)
+					textArea(c, &s.surface.commit.Body).Grow(0).Height(72).Placeholder(T(c, "Extra detail")).Label(T(c, "Commit description"))
 				})
 
 				// Per-commit options.
@@ -86,20 +86,20 @@ func (s *Shell) commitSurface(c *ui.Context) {
 					}
 				})
 				textField(c, &s.surface.commit.CoAuthors).Grow(0).Height(Controls().RegularHeight).
-					Placeholder("Co-authors: Name <email>; Name <email>").Label("Commit co-authors")
+					Placeholder("Co-authors: Name <email>; Name <email>").Label(T(c, "Commit co-authors"))
 
 				// Selected-file checklist (GWB-223 selection checklist).
 				ui.Column(c).FillWidth().Gap(sp.XXS).Children(func() {
 					ui.Row(c).FillWidth().Gap(sp.S).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "Files to include").FontSize(Typography().Caption).FontWeight(WeightSemibold).Grow(1)
+						ui.Text(c, T(c, "Files to include")).FontSize(Typography().Caption).FontWeight(WeightSemibold).Grow(1)
 						ui.Textf(c, "%d / %d", len(s.selectedCommitPaths()), len(snap.Files)).
 							FontSize(Typography().Micro).TextColor(t.TextMuted)
-						if compactButton(c, "Select All").Clicked() {
+						if compactButton(c, T(c, "Select All")).Clicked() {
 							for _, file := range snap.Files {
 								s.surface.commit.Selected[file.Path] = true
 							}
 						}
-						if compactButton(c, "Clear Selection").Clicked() {
+						if compactButton(c, T(c, "Clear Selection")).Clicked() {
 							for _, file := range snap.Files {
 								s.surface.commit.Selected[file.Path] = false
 							}
@@ -191,12 +191,12 @@ func (s *Shell) commitActionFooter(c *ui.Context) {
 	ui.Column(c).FillWidth().BorderWidth(1, 0, 0, 0).
 		BorderColor(designTokens(t.Dark).BorderSubtle).Padding(sp.M, sp.L).Gap(sp.S).Children(func() {
 		if s.commitDiscardPrompt {
-			ui.Text(c, "Discard this commit message draft?").FontSize(Typography().Caption).FontWeight(WeightSemibold)
+			ui.Text(c, T(c, "Discard this commit message draft?")).FontSize(Typography().Caption).FontWeight(WeightSemibold)
 			ui.Row(c).Gap(sp.S).Children(func() {
-				if compactButton(c, "Keep Editing").Clicked() {
+				if compactButton(c, T(c, "Keep Editing")).Clicked() {
 					s.commitDiscardPrompt = false
 				}
-				if compactButton(c, "Discard Draft").Clicked() {
+				if compactButton(c, T(c, "Discard Draft")).Clicked() {
 					s.cancelCommitSurface()
 				}
 			})
@@ -217,7 +217,7 @@ func (s *Shell) commitActionFooter(c *ui.Context) {
 				ui.Textf(c, "%d selected", len(selected)).FontSize(Typography().Caption).TextColor(t.TextMuted)
 			}
 			ui.Box(c).Grow(1)
-			if compactButton(c, "Cancel Commit").Clicked() {
+			if compactButton(c, T(c, "Cancel Commit")).Clicked() {
 				s.requestCancelCommit()
 			}
 			button := compactPrimaryButton(c, label)

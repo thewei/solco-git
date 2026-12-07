@@ -404,8 +404,8 @@ func (s *Shell) lspFoot(c *ui.Context) {
 			tipped(c, ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 				dot(ToneAttention)
 				ui.Text(c, st.Note).FontSize(typ.Caption).TextColor(muted).SingleLine()
-			}), "Click Restart to start the language server again.")
-			if compactButton(c.Key("lsp-restart"), "Restart").Clicked() {
+			}), T(c, "Click Restart to start the language server again."))
+			if compactButton(c.Key("lsp-restart"), T(c, "Restart")).Clicked() {
 				s.lspManager().Restart(path)
 				s.lspPush()
 			}
@@ -424,7 +424,7 @@ func (s *Shell) lspFoot(c *ui.Context) {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).PassThrough().Children(func() {
 				if problems == 0 && d.others == 0 {
 					dot(ToneSuccess)
-					ui.Text(c, "No problems").FontSize(typ.Caption).TextColor(muted).SingleLine()
+					ui.Text(c, T(c, "No problems")).FontSize(typ.Caption).TextColor(muted).SingleLine()
 					return
 				}
 				if d.errors > 0 {

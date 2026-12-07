@@ -101,7 +101,7 @@ func (s *Shell) imageCompareView(c *ui.Context, pal *gdPalette, m *gdMedia, room
 	typ := Typography()
 	ui.Column(c).FillWidth().Gap(12).AlignItems(ui.Start).Children(func() {
 		choice := int(st.mode)
-		if segmentedControl(c, &choice, "2-up", "Swipe", "Onion skin").Label("Compare pictures").Changed() {
+		if segmentedControl(c, &choice, T(c, "2-up"), T(c, "Swipe"), T(c, "Onion skin")).Label(T(c, "Compare pictures")).Changed() {
 			st.mode = compareMode(choice)
 		}
 		if st.mode == compareTwoUp {
@@ -116,13 +116,13 @@ func (s *Shell) imageCompareView(c *ui.Context, pal *gdPalette, m *gdMedia, room
 			drawImageCompare(p, r, mode, before, after, scale, split, onion, accent)
 		})
 		ui.Row(c).FillWidth().MaxWidth(max(cw, 220)).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "Before").FontSize(typ.BodySmall).FontWeight(WeightSemibold).TextColor(pal.delText).Shrink(0)
+			ui.Text(c, T(c, "Before")).FontSize(typ.BodySmall).FontWeight(WeightSemibold).TextColor(pal.delText).Shrink(0)
 			if st.mode == compareSwipe {
-				ui.Slider(c.Key("compare-split"), &st.split, 0, 1).Label("Swipe position").Grow(1).MinWidth(0)
+				ui.Slider(c.Key("compare-split"), &st.split, 0, 1).Label(T(c, "Swipe position")).Grow(1).MinWidth(0)
 			} else {
-				ui.Slider(c.Key("compare-onion"), &st.onion, 0, 1).Label("Onion skin opacity").Grow(1).MinWidth(0)
+				ui.Slider(c.Key("compare-onion"), &st.onion, 0, 1).Label(T(c, "Onion skin opacity")).Grow(1).MinWidth(0)
 			}
-			ui.Text(c, "After").FontSize(typ.BodySmall).FontWeight(WeightSemibold).TextColor(pal.addText).Shrink(0)
+			ui.Text(c, T(c, "After")).FontSize(typ.BodySmall).FontWeight(WeightSemibold).TextColor(pal.addText).Shrink(0)
 		})
 		ui.Row(c).FillWidth().Gap(16).Children(func() {
 			for _, side := range []struct {
