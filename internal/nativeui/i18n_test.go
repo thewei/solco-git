@@ -544,3 +544,26 @@ func TestMenuBarSpeaksTheAppLanguage(t *testing.T) {
 	}
 	i18n.SetLocaleFunc(func() string { return "en" })
 }
+
+// The language is only ever changed in Settings, and Settings never opens over a
+// dialog that took its text at open time: a protected one (confirm, notice,
+// commit, push …) refuses it, a transient one (keys, command log …) is closed
+// by it. So no dialog can outlive a language switch with the old words in it.
+func TestSettingsNeverOpensOverADialogThatKeepsItsWords(t *testing.T) {
+	w, pump := newTestWindow(t)
+	root := gitFixture(t, "i18n-modal")
+	sh := openAndLoad(t, w, pump, root)
+
+	sh.confirmOpen = true
+	w.openSettings()
+	if w.settingsOpen {
+		t.Error("a confirmation holds its text from when it opened: Settings must not open over it")
+	}
+	sh.confirmOpen = false
+
+	sh.gitMore.keys.open = true
+	w.openSettings()
+	if !w.settingsOpen || sh.gitMore.keys.open {
+		t.Errorf("a transient sheet is closed by Settings: settings=%v keys=%v", w.settingsOpen, sh.gitMore.keys.open)
+	}
+}

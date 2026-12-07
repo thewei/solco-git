@@ -155,6 +155,13 @@ func TestQuickRefsFindsBranchesAndTagsAndLocatesTheTip(t *testing.T) {
 	if got := refNames(qo); len(got) != 1 || got[0] != "v1.0" || qo.refs[0].scope != "tag" {
 		t.Fatalf("tags are found too: %q", got)
 	}
+	pump.until(t, "the tag's tip commit", func() bool {
+		settle(tt, pump, 1)
+		return qo.tip != nil && qo.tip.Subject == "Add main"
+	})
+	if !tt.HasText("Add main") {
+		t.Errorf("the preview names the commit the tag points at: %q", tt.Texts())
+	}
 	saveEvidence(t, "quick-refs", tt)
 	want := gitRun(t, root, "rev-parse", "v1.0^{commit}")
 	tt.Key(0, ui.KeyEnter)

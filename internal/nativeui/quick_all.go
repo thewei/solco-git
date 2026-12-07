@@ -170,6 +170,11 @@ func (w *Window) quickAllBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 			selectedFile = &kid.rows[cur.i]
 		}
 	}
+	var selectedRef *quickRefRow
+	if cur != nil && showPreview && quickKidTabs[cur.kid] == quickTabRefs {
+		selectedRef = &qo.kids[cur.kid].refs[cur.i]
+	}
+	w.quickLoadTip(sh, qo, selectedRef)
 	w.quickLoadMessage(sh, qo, selectedCommit)
 	w.quickOpenPreview(sh, qo, selectedFile)
 	reveal := q.reveal
@@ -222,7 +227,7 @@ func (w *Window) quickAllBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 					case selectedCommit != nil:
 						w.quickCommitPreview(c, qo, selectedCommit, q.query)
 					case cur != nil && quickKidTabs[cur.kid] == quickTabRefs:
-						quickRefPreview(c, &qo.kids[cur.kid].refs[cur.i])
+						quickRefPreview(c, qo, &qo.kids[cur.kid].refs[cur.i])
 					}
 				})
 			}

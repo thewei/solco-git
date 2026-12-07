@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/thewei/solco-gitkit/filesview"
+	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
 // The palette's tabs, in the order of its segmented control.
@@ -61,6 +62,11 @@ type quickOpenState struct {
 	msgAsk  string
 	msg     string
 	msgGen  atomic.Uint64
+
+	// The selected branch or tag's tip commit (quick_search.go).
+	tipAsk string
+	tip    *gitworkbench.CommitInfo
+	tipGen atomic.Uint64
 
 	gen    atomic.Uint64
 	cancel context.CancelFunc
