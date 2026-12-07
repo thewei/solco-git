@@ -62,7 +62,7 @@ func (s *Shell) openRenameStash(st gitworkbench.Stash) {
 		return
 	}
 	s.closeTransientModals()
-	s.openTextDialog("git-rename-stash", s.git.root+"\x00"+st.Hash, "Rename Stash", "Enter new stash message", stashTitle(st.Subject))
+	s.openTextDialog("git-rename-stash", s.git.root+"\x00"+st.Hash, tNow("Rename Stash"), tNow("Enter new stash message"), stashTitle(st.Subject))
 	s.dialogAction = "Rename"
 }
 
@@ -102,9 +102,9 @@ func (s *Shell) saveStashDialog(c *ui.Context, d *stashDialogState) {
 					ui.Text(c, T(c, "Files")).FontSize(Typography().BodySmall).FontWeight(WeightMedium)
 					ui.Spacer(c)
 					all := ticked == len(d.files)
-					label := "Select all"
+					label := tNow("Select all")
 					if all {
-						label = "Select none"
+						label = tNow("Select none")
 					}
 					if regularButton(c, label).Clicked() {
 						for i := range d.files {
@@ -181,7 +181,7 @@ func (s *Shell) applyStashDialog(c *ui.Context, d *stashDialogState) {
 				ui.Text(c, d.title).FontSize(Typography().Body).SingleLine()
 			})
 			ui.Column(c).Gap(Spacing().XS).Children(func() {
-				ui.Checkbox(c.Key("stash-delete-after"), &d.deleteAfter, "Delete stash after applying")
+				ui.Checkbox(c.Key("stash-delete-after"), &d.deleteAfter, T(c, "Delete stash after applying"))
 				ui.Text(c, T(c, "Stash will not be deleted if a conflict occurs.")).FontSize(Typography().Caption).TextColor(t.TextMuted)
 			})
 			ui.Row(c).Gap(Spacing().M).Justify(ui.End).Children(func() {

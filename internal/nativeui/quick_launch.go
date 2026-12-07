@@ -201,7 +201,7 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	items := quickItems(open, recent, q.query)
 	q.sel = clamp(q.sel, 0, max(len(items)-1, 0))
 	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick Launch")).
-		Placeholder("Open a repository, or type a folder path")
+		Placeholder(T(c, "Open a repository, or type a folder path"))
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
 	}
@@ -251,7 +251,7 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 			}
 		})
 	})
-	sheetFooter(c, true, []string{"↵ switch or open", "esc close"}, func() {
+	sheetFooter(c, true, []string{T(c, "↵ switch or open"), T(c, "esc close")}, func() {
 		if compactButton(c, T(c, "Open Repository…")).Clicked() {
 			q.open = false
 			w.pickRepositoryFolder()

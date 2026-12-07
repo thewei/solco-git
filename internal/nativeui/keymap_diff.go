@@ -53,7 +53,7 @@ func diffFileReady(s *Shell) bool {
 
 // diffKeyRows are the Diff context's writing keys; keymap appends them.
 var diffKeyRows = []keyAction{
-	{ctx: keysDiff, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: "Stage / unstage the hunk (or the picked lines)", when: diffHunkReady,
+	{ctx: keysDiff, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: N("Stage / unstage the hunk (or the picked lines)"), when: diffHunkReady,
 		run: func(s *Shell, _ keyContext) {
 			f, hunk, unstage, _ := s.diffKeyTarget()
 			lines := s.gdPickedIn(f, hunk)
@@ -62,15 +62,15 @@ var diffKeyRows = []keyAction{
 			}
 			s.gdMoveLines(f, hunk, lines, unstage)
 		}},
-	{ctx: keysDiff, mods: 0, key: ui.KeyA, caps: []string{"A"}, label: "Stage / unstage the whole file", when: diffFileReady,
+	{ctx: keysDiff, mods: 0, key: ui.KeyA, caps: []string{"A"}, label: N("Stage / unstage the whole file"), when: diffFileReady,
 		run: func(s *Shell, _ keyContext) {
 			f := s.git.gdFiles[s.git.gdSelFile]
 			if action, _, _ := s.gdRowAction(f.cf, f.view); action != nil {
 				action([]string{f.cf.Path})
 			}
 		}},
-	{ctx: keysDiff, mods: ui.Alt, key: ui.KeyDown, caps: []string{"⌥", "↓"}, label: "Next changed file",
+	{ctx: keysDiff, mods: ui.Alt, key: ui.KeyDown, caps: []string{"⌥", "↓"}, label: N("Next changed file"),
 		run: func(s *Shell, _ keyContext) { s.gdStepFile(1) }},
-	{ctx: keysDiff, mods: ui.Alt, key: ui.KeyUp, caps: []string{"⌥", "↑"}, label: "Previous changed file",
+	{ctx: keysDiff, mods: ui.Alt, key: ui.KeyUp, caps: []string{"⌥", "↑"}, label: N("Previous changed file"),
 		run: func(s *Shell, _ keyContext) { s.gdStepFile(-1) }},
 }

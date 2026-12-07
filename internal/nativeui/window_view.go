@@ -252,9 +252,9 @@ func sidebarToggleClearance(bar ui.TitleBar) float32 {
 func (w *Window) sidebarToggle(c *ui.Context) {
 	k := gorexColorsOf(c.Theme().Dark)
 	bar := c.TitleBar()
-	label := "Show Sidebar"
+	label := tNow("Show Sidebar")
 	if !w.sidebarCollapsed {
-		label = "Hide Sidebar"
+		label = tNow("Hide Sidebar")
 	}
 	y := (titlebarHeight(bar.Height) - gorexIconBtn) / 2
 	ui.Row(c).Absolute().Left(sidebarToggleX(bar)).Top(y).Gap(sidebarNavGap).AlignItems(ui.Center).Children(func() {
@@ -285,7 +285,7 @@ func (w *Window) sidebarSearchRefresh(c *ui.Context, k *gorexColors) {
 	search, refreshLabel, refresh := sh.sidebarTools()
 	label := search.Button
 	if *search.Open {
-		label = "Close " + strings.ToLower(label)
+		label = tNowf("Close {0}", strings.ToLower(label))
 	}
 	if gorexIconButton(c, k, iconSearch, label, label, *search.Open, gorexIconBtn, gorexIconGlyph).Clicked() {
 		switch {

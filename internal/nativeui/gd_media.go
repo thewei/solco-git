@@ -137,19 +137,19 @@ func gdReadMediaSide(runner *gitworkbench.Runner, root string, ref gdBlobRef, pi
 		return side, nil
 	}
 	if side.size > gdMediaMaxBytes {
-		side.note = "Too large to preview"
+		side.note = tNow("Too large to preview")
 		return side, nil
 	}
 	if readErr != nil {
-		side.note = "Can't read this file"
+		side.note = tNow("Can't read this file")
 		return side, nil
 	}
 	img, err := filesview.DecodeImageBytes(raw)
 	switch {
 	case errors.Is(err, filesview.ErrDimensionsTooLarge):
-		side.note = "Dimensions too large to preview"
+		side.note = tNow("Dimensions too large to preview")
 	case err != nil:
-		side.note = "Can't preview this image"
+		side.note = tNow("Can't preview this image")
 	default:
 		b := img.Bounds()
 		side.w, side.h = b.Dx(), b.Dy()
@@ -223,9 +223,9 @@ func (s *Shell) gdMediaRow(c *ui.Context, pal *gdPalette, f *gdFile) {
 	beforeLabel, afterLabel := "Before", "After"
 	switch f.cf.Status {
 	case gitworkbench.StatusAdded, gitworkbench.StatusUntracked:
-		afterLabel = "Added"
+		afterLabel = tNow("Added")
 	case gitworkbench.StatusDeleted:
-		beforeLabel = "Deleted"
+		beforeLabel = tNow("Deleted")
 	}
 	sides := 0
 	for _, side := range []gdMediaSide{m.before, m.after} {
@@ -286,11 +286,11 @@ func (s *Shell) gdMediaSideView(c *ui.Context, pal *gdPalette, label string, col
 func gdBinarySummary(cf *gitworkbench.ChangeFile, m *gdMedia) string {
 	switch {
 	case m.before.present && m.after.present:
-		return "Binary file · " + filesview.FormatFileSize(m.before.size) + " → " + filesview.FormatFileSize(m.after.size)
+		return tNowf("Binary file · {0} → {1}", filesview.FormatFileSize(m.before.size), filesview.FormatFileSize(m.after.size))
 	case m.after.present:
-		return "Binary file · added, " + filesview.FormatFileSize(m.after.size)
+		return tNowf("Binary file · added, {0}", filesview.FormatFileSize(m.after.size))
 	case m.before.present:
-		return "Binary file · deleted, " + filesview.FormatFileSize(m.before.size)
+		return tNowf("Binary file · deleted, {0}", filesview.FormatFileSize(m.before.size))
 	}
-	return "Binary file changed."
+	return tNow("Binary file changed.")
 }

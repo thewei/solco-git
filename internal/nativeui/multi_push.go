@@ -118,13 +118,6 @@ func (d *multiPushState) chosenRefs() (refs []gitworkbench.PushRef, branches, ta
 	return refs, branches, tags
 }
 
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return itoa(n) + " " + one
-	}
-	return itoa(n) + " " + many
-}
-
 func (s *Shell) multiPushDialog(c *ui.Context) {
 	d := &s.gitMore.push
 	if !d.open {
@@ -133,7 +126,7 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 	ui.Modal(c, &d.open, func() {
 		title := "Push"
 		if d.remote != "" {
-			title = "Push to " + d.remote
+			title = tNowf("Push to {0}", d.remote)
 		}
 		modalTitle(c, title)
 		w, _ := modalBounds(c, 460, 0, 320, 0)
@@ -151,22 +144,22 @@ func (s *Shell) multiPushDialog(c *ui.Context) {
 			case d.loading:
 				ui.Row(c).FillWidth().Height(120).Justify(ui.Center).AlignItems(ui.Center).Children(func() { ui.Spinner(c).Size(16, 16) })
 			case d.err != "":
-				emptyState(c, "Can't list what to push", d.err)
+				emptyState(c, T(c, "Can't list what to push"), d.err)
 			default:
 				s.multiPushLists(c)
 			}
 			refs, nb, nt := d.chosenRefs()
 			ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
-				ui.Checkbox(c.Key("push-upstream"), &d.setUpstream, "Set upstream for branches that have none")
+				ui.Checkbox(c.Key("push-upstream"), &d.setUpstream, T(c, "Set upstream for branches that have none"))
 			})
-			summary := plural(nb, "branch", "branches") + " · " + plural(nt, "tag", "tags") + " · no force push"
+			summary := tNowf("{0:branch|branches} · {1:tag|tags} · no force push", nb, nt)
 			sheetFooter(c, false, []string{summary}, func() {
 				if regularButton(c, T(c, "Cancel")).Clicked() {
 					d.open = false
 				}
 				label := "Push"
 				if n := nb + nt; n > 0 {
-					label = "Push " + plural(n, "ref", "refs")
+					label = tNowf("Push {0:ref|refs}", n)
 				}
 				if regularPrimaryButton(c, label).Disabled(len(refs) == 0 || s.git == nil || s.git.opBusy).Clicked() {
 					s.pushChosen()
@@ -192,15 +185,15 @@ func (s *Shell) multiPushLists(c *ui.Context) {
 	height := min(float32(rows)*28+72, maxH)
 	ui.Scroll(c).FillWidth().Height(height).Children(func() {
 		ui.Column(c).FillWidth().Gap(2).Children(func() {
-			s.multiPushSection(c, "Branches", d.branches, "Nothing to send: every branch is up to date with "+d.remote+".", func(ref gitworkbench.PushRef) {
+			s.multiPushSection(c, T(c, "Branches"), d.branches, "Nothing to send: every branch is up to date with "+d.remote+".", func(ref gitworkbench.PushRef) {
 				meta := ""
 				switch {
 				case ref.Blocked != "":
 					meta = ref.Blocked
 				case ref.New:
-					meta = "new on " + d.remote
+					meta = tNowf("new on {0}", d.remote)
 				default:
-					meta = plural(ref.Ahead, "commit", "commits") + " to send"
+					meta = tNowf("{0:commit|commits} to send", ref.Ahead)
 				}
 				ink := t.TextMuted
 				if ref.Blocked != "" {
@@ -208,7 +201,7 @@ func (s *Shell) multiPushLists(c *ui.Context) {
 				}
 				ui.Text(c, meta).FontSize(typ.Caption).TextColor(ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 			})
-			s.multiPushSection(c, "Tags", d.tags, "No local tags.", nil)
+			s.multiPushSection(c, T(c, "Tags"), d.tags, "No local tags.", nil)
 		})
 	})
 }
@@ -229,9 +222,9 @@ func (s *Shell) multiPushSection(c *ui.Context, title string, refs []gitworkbenc
 		if len(refs) == 0 {
 			return
 		}
-		label := "Select all"
+		label := tNow("Select all")
 		if all {
-			label = "None"
+			label = tNow("None")
 		}
 		if sectionTextAction(c, label, "").Clicked() {
 			for _, ref := range refs {
@@ -299,11 +292,11 @@ func (s *Shell) pushChosen() {
 		}
 		parts := []string{}
 		if nb > 0 {
-			parts = append(parts, plural(nb, "branch", "branches"))
+			parts = append(parts, tNowf("{0:branch|branches}", nb))
 		}
 		if nt > 0 {
-			parts = append(parts, plural(nt, "tag", "tags"))
+			parts = append(parts, tNowf("{0:tag|tags}", nt))
 		}
-		return tNowf("Pushed {0} to {1}", strings.Join(parts, " and "), remote), nil
+		return tNowf("Pushed {0} to {1}", strings.Join(parts, tNow(" and ")), remote), nil
 	})
 }

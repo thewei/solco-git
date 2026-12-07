@@ -107,9 +107,9 @@ func (s *Shell) recoveryRow(c *ui.Context, op gitworkbench.Operation) {
 		ui.Text(c, summary).FontSize(Typography().Body).Grow(1).MinWidth(0).SingleLine()
 		ui.Text(c, gdRelativeTime(c.Locale(), op.Created())).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
 			Width(72).TextAlign(ui.End).Shrink(0).SingleLine()
-		label := "Recover"
+		label := T(c, "Recover")
 		if op.UndoneAt != 0 {
-			label = "Recovered"
+			label = T(c, "Recovered")
 		}
 		if regularButton(c, label).Disabled(!op.CanUndo() || s.git.opBusy).Clicked() {
 			s.gitMore.recovery.open = false
@@ -143,13 +143,13 @@ func recoveryText(op gitworkbench.Operation) (kind, summary string) {
 	case 1:
 		summary = op.Paths[0]
 	default:
-		summary = op.Paths[0] + " and " + itoa(len(op.Paths)-1) + " more"
+		summary = tNowf("{0} and {1} more", op.Paths[0], itoa(len(op.Paths)-1))
 	}
 	if op.Kind == gitworkbench.OpKindApplyPatch {
-		summary = op.Name + " · " + pluralFiles(len(op.Paths))
+		summary = tNowf("{0} · {1:file|files}", op.Name, len(op.Paths))
 	}
 	if op.Status == gitworkbench.OpStatusFailed {
-		summary += " (stopped part-way)"
+		summary += tNow(" (stopped part-way)")
 	}
 	return kind, summary
 }

@@ -50,7 +50,7 @@ func (s *Shell) gitSplitReviewSurface(c *ui.Context) {
 			ui.Column(c).FillWidth().Height(upper).Shrink(0).MinHeight(0).Children(func() {
 				s.gitCommitHistoryPane(c)
 			})
-			drag := splitHandle(c, s.tokens(t.Dark), splitHorizontal, "Resize Git history and diff panes")
+			drag := splitHandle(c, s.tokens(t.Dark), splitHorizontal, T(c, "Resize Git history and diff panes"))
 			if drag.Reset {
 				s.gitUpperHeight, s.gitUpperSized = gitSplitDefaultTop, false
 			} else if drag.Held && drag.DY != 0 {
@@ -112,11 +112,11 @@ func (s *Shell) gitDiffHead(c *ui.Context) {
 // once some are marked Viewed, how far the review has got.
 func diffHeadSummary(files, viewed int) string {
 	if files == 0 {
-		return "No changes"
+		return tNow("No changes")
 	}
-	text := pluralFiles(files) + " changed"
+	text := tNowf("{0:file|files} changed", files)
 	if viewed > 0 {
-		text += " · " + itoa(min(viewed, files)) + " viewed"
+		text += tNowf(" · {0} viewed", itoa(min(viewed, files)))
 	}
 	return text
 }
@@ -168,9 +168,9 @@ func (s *Shell) toggleGitFilePane(windowW float32) {
 // gitFilePaneToggle is the toolbar button that shows or hides the navigator.
 func (s *Shell) gitFilePaneToggle(c *ui.Context) {
 	windowW, _ := c.Size()
-	label := "Show file list"
+	label := tNow("Show file list")
 	if s.gitFilePaneOpen(windowW) {
-		label = "Hide file list"
+		label = tNow("Hide file list")
 	}
 	if gdIconButton(c, iconPanel, label).Clicked() {
 		s.toggleGitFilePane(windowW)
@@ -188,7 +188,7 @@ func (s *Shell) gitFileNavigationColumn(c *ui.Context, body func()) {
 	}
 	width, maxWidth := s.gitFilePaneLimits(windowW)
 	ui.Column(c).Width(width).FillHeight().Shrink(0).MinHeight(0).Children(body)
-	drag := splitHandle(c, s.tokens(t.Dark), splitVertical, "Resize Git file navigator")
+	drag := splitHandle(c, s.tokens(t.Dark), splitVertical, T(c, "Resize Git file navigator"))
 	if drag.Reset {
 		s.gitFilePaneWidth = clampF(gitFilePaneDefaultWidth, gitFilePaneMinWidth, maxWidth)
 	} else if drag.Held {
@@ -260,7 +260,7 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 	form.Children(func() {
 		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 			subject := textField(c.Key("git-quick-subject"), &s.gitQuickSubject).Grow(1).MinWidth(0).Height(Controls().RegularHeight).
-				Placeholder("Commit subject").Label(T(c, "Commit subject draft"))
+				Placeholder(T(c, "Commit subject")).Label(T(c, "Commit subject draft"))
 			if s.keyFocusSubject {
 				s.keyFocusSubject = false
 				subject.Focus()
@@ -276,13 +276,13 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 			return
 		}
 		textArea(c.Key("git-quick-body"), &s.gitQuickBody).FillWidth().Height(54).
-			Placeholder("Description (optional)").Label(T(c, "Commit description draft"))
+			Placeholder(T(c, "Description (optional)")).Label(T(c, "Commit description draft"))
 		ui.Row(c).FillWidth().Height(Controls().RegularHeight).AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Checkbox(c, &s.gitQuickAmend, "Amend")
+			ui.Checkbox(c, &s.gitQuickAmend, T(c, "Amend"))
 			ui.Spacer(c)
-			countLabel := plural(stagedCount, "staged", "staged")
+			countLabel := tNowf("{0} staged", stagedCount)
 			if stagedCount == 0 {
-				countLabel = pluralFiles(len(snap.Files)) + " (0 staged)"
+				countLabel = tNowf("{0:file|files} (0 staged)", len(snap.Files))
 			}
 			ui.Text(c, countLabel).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			s.gitQuickCommitActions(c, blocked, stagedCount)
@@ -295,9 +295,9 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 // button then opens the dialog to choose.
 func quickCommitLabel(staged int) string {
 	if staged <= 0 {
-		return "Commit"
+		return tNow("Commit")
 	}
-	return "Commit " + pluralFiles(staged)
+	return tNowf("Commit {0:file|files}", staged)
 }
 
 // gitQuickCommitActions is the Commit button and its options pull-down.
@@ -312,7 +312,7 @@ func (s *Shell) gitQuickCommitActions(c *ui.Context, blocked bool, staged int) {
 	if button.Clicked() {
 		s.openQuickCommit(false)
 	}
-	dropdown := gorexIconButton(c, gorexColorsOf(t.Dark), iconChevronDown, "Commit options", "Commit options",
+	dropdown := gorexIconButton(c, gorexColorsOf(t.Dark), iconChevronDown, T(c, "Commit options"), T(c, "Commit options"),
 		false, gorexPaneBtn, gorexPaneGlyph).KeepFocus()
 	dropdown.Menu(func(m *ui.Menu) {
 		if m.Item(T(c, "Commit and Push…")).Disabled(blocked).Chosen() {
@@ -348,16 +348,16 @@ func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
 		s.gitListHead(c, &headerSearch{
-			Query: &s.gitCommitFilter, Open: &s.gitCommitSearchOpen, Label: "Search commits", Button: "Search commit list",
+			Query: &s.gitCommitFilter, Open: &s.gitCommitSearchOpen, Label: tNow("Search commits"), Button: tNow("Search commit list"),
 		}, 12, func() {
 			s.commitFilterButton(c)
 			summary := commitsSummary(c.Locale(), len(s.git.commits), s.git.commitTotal, -1)
 			switch {
 			case s.commitFilterOn():
 				// Git's own filter reads its own list: its size is all that is known.
-				summary = plural(len(s.filteredCommits()), "commit", "commits")
+				summary = tNowf("{0:commit|commits}", len(s.filteredCommits()))
 				if s.gitMore.cfilter.loading {
-					summary = "Filtering…"
+					summary = tNow("Filtering…")
 				}
 			case strings.TrimSpace(s.gitCommitFilter) != "":
 				summary = commitsSummary(c.Locale(), len(s.git.commits), s.git.commitTotal, len(s.filteredCommits()))
@@ -391,11 +391,11 @@ func (s *Shell) gitCommitReview(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 		if !s.gdReviewingCommit() {
-			msg := "Select a commit to review its changes"
+			msg := tNow("Select a commit to review its changes")
 			if !s.git.commitsLoading && len(s.git.commits) == 0 {
-				msg = "This repository has no commits yet"
+				msg = tNow("This repository has no commits yet")
 			}
-			s.gdEmptyPanel(c, gdPaletteFor(t), "No commit selected", msg, nil)
+			s.gdEmptyPanel(c, gdPaletteFor(t), T(c, "No commit selected"), msg, nil)
 			return
 		}
 		s.gitCommitStrip(c)
@@ -437,7 +437,7 @@ func (s *Shell) gitCommitFiles(c *ui.Context) {
 	snap := s.git.commitSnap
 	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 		s.gitListHead(c, &headerSearch{
-			Query: &s.gitCommitFilesFilter, Open: &s.gitCommitFilesSearchOpen, Label: "Filter commit files", Button: "Search commit files",
+			Query: &s.gitCommitFilesFilter, Open: &s.gitCommitFilesSearchOpen, Label: tNow("Filter commit files"), Button: tNow("Search commit files"),
 		}, 10, func() {
 			s.changesSummary(c, snap)
 		})
@@ -524,13 +524,13 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 			ui.Text(c, cm.Author).FontSize(Typography().Body).FontWeight(WeightSemibold).Shrink(0).SingleLine()
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
 				ui.Text(c, cm.Short).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Shrink(0).Selectable()
-				if s.copyAction(c, "commit-hash-"+cm.Hash, "Copy commit hash") {
+				if s.copyAction(c, "commit-hash-"+cm.Hash, T(c, "Copy commit hash")) {
 					s.copyToClipboard(cm.Hash)
 				}
 			})
 			ui.Text(c, gdCommitTime(cm.Time)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Shrink(0).SingleLine()
 			ui.Text(c, subject).FontSize(Typography().Body).FontWeight(WeightSemibold).Grow(1).MinWidth(0).SingleLine().Selectable()
-			menu := gorexIconButton(c, gorexColorsOf(t.Dark), iconActions, "Commit actions", "Commit actions", false, gorexRowBtn, gorexRowGlyph)
+			menu := gorexIconButton(c, gorexColorsOf(t.Dark), iconActions, T(c, "Commit actions"), T(c, "Commit actions"), false, gorexRowBtn, gorexRowGlyph)
 			menu.Menu(func(m *ui.Menu) {
 				if m.Item(T(c, "Copy Commit Hash")).Chosen() {
 					s.copyToClipboard(cm.Hash)
@@ -557,9 +557,9 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 				text.MaxLines(gitCommitBodyFold)
 			}
 			if strings.Count(body, "\n") >= gitCommitBodyFold || len(body) > 180 {
-				label := "Show more"
+				label := tNow("Show more")
 				if s.gitCommitBodyOpen {
-					label = "Show less"
+					label = tNow("Show less")
 				}
 				fold := ui.ButtonBase(c).Padding(0).FocusRing(false).Label(label).Children(func() {
 					ui.Text(c, label).FontSize(Typography().Caption).TextColor(t.Accent)

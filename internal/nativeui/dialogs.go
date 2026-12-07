@@ -27,7 +27,7 @@ func (s *Shell) openCreateDialog(kind, title, label string) {
 
 // openNewBranchDialog starts a new local branch from HEAD.
 func (s *Shell) openNewBranchDialog() {
-	s.openCreateDialog("git-create-branch", "New Branch", "Branch name")
+	s.openCreateDialog("git-create-branch", tNow("New Branch"), tNow("Branch name"))
 }
 
 func (s *Shell) openConfirm(kind, target, title, message string) {
@@ -85,14 +85,14 @@ func (s *Shell) dialogs(c *ui.Context) {
 				modalTitle(c, T(c, "Merge Branch"))
 				tipped(c, ui.Text(c, s.mergeTarget).FontSize(Typography().Body).FontWeight(WeightSemibold).SingleLine(), s.mergeTarget)
 				segmentedControl(c, &s.mergeStrategy, T(c, "Fast-forward only"), T(c, "Create merge commit"), T(c, "Squash")).FillWidth()
-				hint := "Moves the branch forward if it has not diverged. No merge commit."
+				hint := tNow("Moves the branch forward if it has not diverged. No merge commit.")
 				verb := "Fast-Forward"
 				switch s.mergeStrategy {
 				case 1:
-					hint = "Creates a merge commit. You may need to resolve conflicts."
+					hint = tNow("Creates a merge commit. You may need to resolve conflicts.")
 					verb = "Merge"
 				case 2:
-					hint = "Brings every change in as staged changes without a merge commit; you commit them yourself."
+					hint = tNow("Brings every change in as staged changes without a merge commit; you commit them yourself.")
 					verb = "Squash Merge"
 				}
 				ui.Text(c, hint).FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
@@ -100,7 +100,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 					if regularButton(c, T(c, "Cancel Merge")).Clicked() {
 						s.mergeDialogOpen = false
 					}
-					if regularPrimaryButton(c, verb).Clicked() {
+					if regularPrimaryButton(c, T(c, verb)).Clicked() {
 						target, strategy, root := s.mergeTarget, s.mergeStrategy, s.mergeRepoRoot
 						s.mergeDialogOpen = false
 						s.confirmRepoRoot = root
@@ -153,7 +153,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 							go func() {
 								paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 									Parent:    win,
-									Title:     "Choose Worktree Folder",
+									Title:     tNow("Choose Worktree Folder"),
 									Directory: true,
 								})
 								if err == nil && len(paths) > 0 && paths[0] != "" {
@@ -177,7 +177,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 				}
 				action := s.dialogAction
 				if action == "" {
-					action = "Save"
+					action = tNow("Save")
 				}
 				empty := strings.TrimSpace(s.dialogValue) == ""
 				if regularPrimaryButton(c, action).Disabled(empty).Clicked() && !empty {

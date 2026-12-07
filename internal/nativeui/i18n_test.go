@@ -299,7 +299,7 @@ func readMsgids(t *testing.T, tag string) map[string]string {
 	return m
 }
 
-var msgidCallRE = regexp.MustCompile(`\b(?:Tf?\(c|tNowf?)(?:, |\()"((?:[^"\\\n]|\\.)+)"`)
+var msgidCallRE = regexp.MustCompile(`\b(?:Tf?\(c|tNowf?|N)(?:, |\()"((?:[^"\\\n]|\\.)+)"`)
 
 // sourceMsgids is every English literal the source hands to T / tNow.
 func sourceMsgids(t *testing.T) map[string]string {
@@ -485,4 +485,62 @@ func TestSentencesFillTheirPlacesInEveryLanguage(t *testing.T) {
 			t.Errorf("%s %q %v = %q, want %q", c.locale, c.english, c.args, got, c.want)
 		}
 	}
+}
+
+func TestKeyboardSheetSpeaksEveryLanguage(t *testing.T) {
+	root := gitFixture(t, "keys-lang")
+	w, pump := newTestWindow(t)
+	sh := openAndLoad(t, w, pump, root)
+	tt := newTester(w, 1280, 800, true)
+	sh.openKeyHelp(keysChanges)
+	settle(tt, pump, 3)
+	if !tt.HasText("Stage / unstage") {
+		t.Fatalf("English sheet lacks its row: %q", tt.Texts())
+	}
+	for _, c := range []struct{ locale, want string }{
+		{"zh-Hans", "暂存 / 取消暂存"},
+		{"zh-Hant", "暫存 / 取消暫存"},
+	} {
+		tt.SetLocale(c.locale)
+		settle(tt, pump, 3)
+		if !tt.HasText(c.want) {
+			t.Errorf("%s: %q missing: %q", c.locale, c.want, tt.Texts())
+		}
+		if tt.HasText("Stage / unstage") {
+			t.Errorf("%s: the English row still shows", c.locale)
+		}
+	}
+}
+
+func TestMenuBarSpeaksTheAppLanguage(t *testing.T) {
+	w, _ := newTestWindow(t)
+	labels := func() []string {
+		var out []string
+		for _, m := range w.MenuBar().Items() {
+			out = append(out, m.Label)
+		}
+		return out
+	}
+	if got := labels(); !slices.Contains(got, "File") || !slices.Contains(got, "Repository") || !slices.Contains(got, "View") {
+		t.Fatalf("English menu bar = %q", got)
+	}
+	for _, c := range []struct {
+		locale string
+		want   []string
+	}{
+		{"zh-Hans", []string{"文件", "仓库", "视图"}},
+		{"zh-Hant", []string{"檔案", "版本庫", "檢視"}},
+	} {
+		i18n.SetLocaleFunc(func() string { return c.locale })
+		got := labels()
+		for _, want := range c.want {
+			if !slices.Contains(got, want) {
+				t.Errorf("%s menu bar = %q, want %q", c.locale, got, want)
+			}
+		}
+		if w.currentMenuState().locale != c.locale {
+			t.Errorf("the menu state does not carry the language: %q", w.currentMenuState().locale)
+		}
+	}
+	i18n.SetLocaleFunc(func() string { return "en" })
 }

@@ -115,21 +115,21 @@ func (s *Shell) refStash(ref string) (gitworkbench.Stash, bool) {
 // historyKeyRows are the Commits and References contexts' keys; keymap appends them.
 var historyKeyRows = []keyAction{
 	// Commits.
-	{ctx: keysCommits, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: "Check out the commit", when: aCommit,
+	{ctx: keysCommits, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: N("Check out the commit"), when: aCommit,
 		run: func(s *Shell, _ keyContext) { _, one := s.commitKeyTargets(); s.checkoutCommitRow(*one) }},
-	{ctx: keysCommits, mods: 0, key: ui.KeyN, caps: []string{"N"}, label: "New branch here…", when: aCommit,
+	{ctx: keysCommits, mods: 0, key: ui.KeyN, caps: []string{"N"}, label: N("New branch here…"), when: aCommit,
 		run: func(s *Shell, _ keyContext) {
 			_, one := s.commitKeyTargets()
 			s.openCreateAt("git-create-branch-at", one.Hash)
 		}},
-	{ctx: keysCommits, mods: ui.Shift, key: ui.KeyT, caps: []string{"⇧", "T"}, label: "New tag here…", when: aCommit,
+	{ctx: keysCommits, mods: ui.Shift, key: ui.KeyT, caps: []string{"⇧", "T"}, label: N("New tag here…"), when: aCommit,
 		run: func(s *Shell, _ keyContext) { _, one := s.commitKeyTargets(); s.openTagDialog(one.Hash) }},
-	{ctx: keysCommits, mods: 0, key: ui.KeyT, caps: []string{"T"}, label: "Revert the commit…", when: aCommit,
+	{ctx: keysCommits, mods: 0, key: ui.KeyT, caps: []string{"T"}, label: N("Revert the commit…"), when: aCommit,
 		run: func(s *Shell, _ keyContext) {
 			_, one := s.commitKeyTargets()
 			s.confirmRevertCommit(one.Hash, one.Subject)
 		}},
-	{ctx: keysCommits, mods: 0, key: ui.KeyC, caps: []string{"C"}, label: "Cherry-pick…", when: someCommits,
+	{ctx: keysCommits, mods: 0, key: ui.KeyC, caps: []string{"C"}, label: N("Cherry-pick…"), when: someCommits,
 		run: func(s *Shell, _ keyContext) {
 			if chosen, one := s.commitKeyTargets(); one != nil {
 				s.confirmCherryPickCommit(one.Hash, one.Subject)
@@ -137,23 +137,23 @@ var historyKeyRows = []keyAction{
 				s.openCherryPickMany(chosen)
 			}
 		}},
-	{ctx: keysCommits, mods: 0, key: ui.KeyR, caps: []string{"R"}, label: "Reword…", when: aCommit,
+	{ctx: keysCommits, mods: 0, key: ui.KeyR, caps: []string{"R"}, label: N("Reword…"), when: aCommit,
 		run: func(s *Shell, _ keyContext) { _, one := s.commitKeyTargets(); s.openReword(*one) }},
-	{ctx: keysCommits, mods: 0, key: ui.KeyS, caps: []string{"S"}, label: "Squash into the commit below…", when: someCommits,
+	{ctx: keysCommits, mods: 0, key: ui.KeyS, caps: []string{"S"}, label: N("Squash into the commit below…"), when: someCommits,
 		run: historyKey(gitworkbench.HistorySquash, 0)},
-	{ctx: keysCommits, mods: ui.Shift, key: ui.KeyF, caps: []string{"⇧", "F"}, label: "Fixup into the commit below…", when: someCommits,
+	{ctx: keysCommits, mods: ui.Shift, key: ui.KeyF, caps: []string{"⇧", "F"}, label: N("Fixup into the commit below…"), when: someCommits,
 		run: historyKey(gitworkbench.HistoryFixup, 0)},
-	{ctx: keysCommits, mods: 0, key: ui.KeyD, caps: []string{"D"}, label: "Drop…", when: someCommits,
+	{ctx: keysCommits, mods: 0, key: ui.KeyD, caps: []string{"D"}, label: N("Drop…"), when: someCommits,
 		run: historyKey(gitworkbench.HistoryDrop, 0)},
-	{ctx: keysCommits, mods: ui.Alt, key: ui.KeyUp, caps: []string{"⌥", "↑"}, label: "Move the commit up…", when: someCommits,
+	{ctx: keysCommits, mods: ui.Alt, key: ui.KeyUp, caps: []string{"⌥", "↑"}, label: N("Move the commit up…"), when: someCommits,
 		run: historyKey(gitworkbench.HistoryMove, -1)},
-	{ctx: keysCommits, mods: ui.Alt, key: ui.KeyDown, caps: []string{"⌥", "↓"}, label: "Move the commit down…", when: someCommits,
+	{ctx: keysCommits, mods: ui.Alt, key: ui.KeyDown, caps: []string{"⌥", "↓"}, label: N("Move the commit down…"), when: someCommits,
 		run: historyKey(gitworkbench.HistoryMove, 1)},
-	{ctx: keysCommits, mods: 0, key: ui.KeyY, caps: []string{"Y"}, label: "Copy the commit hash", when: aCommit,
+	{ctx: keysCommits, mods: 0, key: ui.KeyY, caps: []string{"Y"}, label: N("Copy the commit hash"), when: aCommit,
 		run: func(s *Shell, _ keyContext) { _, one := s.commitKeyTargets(); s.copyToClipboard(one.Hash) }},
 
 	// References.
-	{ctx: keysRefs, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: "Check out / apply",
+	{ctx: keysRefs, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: N("Check out / apply"),
 		when: func(s *Shell) bool { return refNotCurrent("Branch", "Remote branch")(s) || refIs("Stash")(s) },
 		run: func(s *Shell, _ keyContext) {
 			t, _ := s.refCursor()
@@ -168,7 +168,7 @@ var historyKeyRows = []keyAction{
 				}
 			}
 		}},
-	{ctx: keysRefs, mods: 0, key: ui.KeyN, caps: []string{"N"}, label: "New branch… (a tag on a tag)",
+	{ctx: keysRefs, mods: 0, key: ui.KeyN, caps: []string{"N"}, label: N("New branch… (a tag on a tag)"),
 		when: func(s *Shell) bool { return repoReady(s) && !s.git.opBusy },
 		run: func(s *Shell, _ keyContext) {
 			if t, ok := s.refCursor(); ok && t.kind == "Tag" {
@@ -177,13 +177,13 @@ var historyKeyRows = []keyAction{
 			}
 			s.openNewBranchDialog()
 		}},
-	{ctx: keysRefs, mods: ui.Shift, key: ui.KeyM, caps: []string{"⇧", "M"}, label: "Merge into the current branch…",
+	{ctx: keysRefs, mods: ui.Shift, key: ui.KeyM, caps: []string{"⇧", "M"}, label: N("Merge into the current branch…"),
 		when: refNotCurrent("Branch", "Remote branch"),
 		run:  func(s *Shell, _ keyContext) { t, _ := s.refCursor(); s.openMergeDialog(t.name) }},
-	{ctx: keysRefs, mods: 0, key: ui.KeyR, caps: []string{"R"}, label: "Rebase the current branch onto it…",
+	{ctx: keysRefs, mods: 0, key: ui.KeyR, caps: []string{"R"}, label: N("Rebase the current branch onto it…"),
 		when: refNotCurrent("Branch", "Remote branch"),
 		run:  func(s *Shell, _ keyContext) { t, _ := s.refCursor(); s.confirmRebaseOnto(t.name) }},
-	{ctx: keysRefs, mods: ui.Shift, key: ui.KeyR, caps: []string{"⇧", "R"}, label: "Rename the branch / stash…", when: refIs("Branch", "Stash"),
+	{ctx: keysRefs, mods: ui.Shift, key: ui.KeyR, caps: []string{"⇧", "R"}, label: N("Rename the branch / stash…"), when: refIs("Branch", "Stash"),
 		run: func(s *Shell, _ keyContext) {
 			t, _ := s.refCursor()
 			if t.kind == "Branch" {
@@ -192,7 +192,7 @@ var historyKeyRows = []keyAction{
 				s.openRenameStash(st)
 			}
 		}},
-	{ctx: keysRefs, mods: 0, key: ui.KeyD, caps: []string{"D"}, label: "Delete… (asks first)",
+	{ctx: keysRefs, mods: 0, key: ui.KeyD, caps: []string{"D"}, label: N("Delete… (asks first)"),
 		when: func(s *Shell) bool { return refNotCurrent("Branch", "Remote branch")(s) || refIs("Tag", "Stash")(s) },
 		run: func(s *Shell, _ keyContext) {
 			t, _ := s.refCursor()
@@ -207,6 +207,6 @@ var historyKeyRows = []keyAction{
 				s.dropStash(t.name)
 			}
 		}},
-	{ctx: keysRefs, mods: 0, key: ui.KeyY, caps: []string{"Y"}, label: "Copy the name", when: refIs("Branch", "Remote branch", "Tag", "Stash"),
+	{ctx: keysRefs, mods: 0, key: ui.KeyY, caps: []string{"Y"}, label: N("Copy the name"), when: refIs("Branch", "Remote branch", "Tag", "Stash"),
 		run: func(s *Shell, _ keyContext) { t, _ := s.refCursor(); s.copyToClipboard(t.name) }},
 }

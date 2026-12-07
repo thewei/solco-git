@@ -74,18 +74,18 @@ func upstreamSummary(where string, st gitworkbench.UpstreamStatus) string {
 	}
 	switch {
 	case !st.OK:
-		parts = append(parts, "No upstream")
+		parts = append(parts, tNow("No upstream"))
 	case st.Ahead == 0 && st.Behind == 0:
-		parts = append(parts, "Up to date with "+st.Remote+"/"+st.Branch)
+		parts = append(parts, tNowf("Up to date with {0}/{1}", st.Remote, st.Branch))
 	default:
 		if st.Ahead > 0 {
-			parts = append(parts, "↑"+itoa(st.Ahead)+" ahead of "+st.Remote+"/"+st.Branch)
+			parts = append(parts, tNowf("↑{0} ahead of {1}/{2}", itoa(st.Ahead), st.Remote, st.Branch))
 		}
 		if st.Behind > 0 {
-			parts = append(parts, "↓"+itoa(st.Behind)+" behind")
+			parts = append(parts, tNowf("↓{0} behind", itoa(st.Behind)))
 		}
 		if st.Diverged() {
-			parts = append(parts, "Diverged — merge or rebase before pushing")
+			parts = append(parts, tNow("Diverged — merge or rebase before pushing"))
 		}
 	}
 	return strings.Join(parts, " · ")

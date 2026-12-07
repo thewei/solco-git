@@ -2,7 +2,6 @@ package nativeui
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -220,24 +219,16 @@ func (s *Shell) gdMoveLines(f *gdFile, hunk int, sel map[int]bool, unstage bool)
 	}
 	h, path, n := hunks[hunk], f.cf.Path, len(sel)
 	s.git.gdPick = gdLinePick{}
-	verb, past := "Stage", "Staged"
+	verb, past := "Stage", tNow("Staged")
 	if unstage {
-		verb, past = "Unstage", "Unstaged"
+		verb, past = "Unstage", tNow("Unstaged")
 	}
 	s.runGitOp(verb+" Lines", func(ctx context.Context, root string) (string, error) {
 		if err := s.git.runner.ApplyLines(ctx, root, path, h, sel, unstage); err != nil {
 			return "", err
 		}
-		return past + " " + gdCountOf(n, "line"), nil
+		return tNowf("{0} {1:line|lines}", past, n), nil
 	})
-}
-
-// gdCountOf spells a count with its noun in the right number.
-func gdCountOf(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return strconv.Itoa(n) + " " + noun + "s"
 }
 
 // gdHunkHeaderText is the @@ range and the function context of a hunk.
@@ -289,21 +280,21 @@ func (s *Shell) gdHunkRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow) {
 				if !unstage {
 					why := s.stashLinesWhy(f)
 					n := s.pickedInFile(f)
-					tip := "Stash the " + gdCountOf(n, "picked line") + " of this file"
+					tip := tNowf("Stash the {0:picked line|picked lines} of this file", n)
 					if why != "" {
 						tip = why
 					}
-					if tipped(c, compactButton(c, "Stash "+gdCountOf(n, "Line")+"…").Disabled(busy || why != ""), tip).Clicked() {
+					if tipped(c, compactButton(c, tNowf("Stash {0:Line|Lines}…", n)).Disabled(busy || why != ""), tip).Clicked() {
 						s.openStashLines(f)
 					}
 				}
-				label := verb + " " + gdCountOf(len(picked), "Line")
-				if tipped(c, compactPrimaryButton(c, label).Disabled(busy), label+" in this hunk").Clicked() {
+				label := tNowf("{0} {1:Line|Lines}", tNow(verb), len(picked))
+				if tipped(c, compactPrimaryButton(c, label).Disabled(busy), tNowf("{0} in this hunk", label)).Clicked() {
 					s.gdMoveLines(f, int(r.hunk), picked, unstage)
 				}
 				return
 			}
-			tip := verb + " every change in this hunk. Click line numbers to pick lines (⇧ for a range, ⌘ to add)"
+			tip := tNowf("{0} every change in this hunk. Click line numbers to pick lines (⇧ for a range, ⌘ to add)", tNow(verb))
 			if tipped(c, compactButton(c, Tf(c, "{0} Hunk", T(c, verb))).Disabled(busy), tip).Clicked() {
 				s.gdMoveLines(f, int(r.hunk), gdChangedLines(h), unstage)
 			}

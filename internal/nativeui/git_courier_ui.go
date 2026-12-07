@@ -63,7 +63,7 @@ func courierLabel(w gitworkbench.Worktree) string {
 	case w.Branch != "":
 		return w.Branch
 	case w.Detached && len(w.Head) >= 7:
-		return "detached @ " + w.Head[:7]
+		return tNowf("detached @ {0}", w.Head[:7])
 	}
 	return filepath.Base(w.Path)
 }
@@ -71,10 +71,10 @@ func courierLabel(w gitworkbench.Worktree) string {
 // canCourier says whether sending is possible at all, and why not.
 func (s *Shell) canCourier() (bool, string) {
 	if s.git == nil || s.git.opBusy {
-		return false, "Another Git operation is running"
+		return false, tNow("Another Git operation is running")
 	}
 	if len(s.courierDestinations()) == 0 {
-		return false, "There is no other worktree to send to; create one first (Worktrees in the sidebar)"
+		return false, tNow("There is no other worktree to send to; create one first (Worktrees in the sidebar)")
 	}
 	return true, ""
 }
@@ -164,9 +164,9 @@ func (s *Shell) openCourierFile(cf *gitworkbench.ChangeFile) {
 	moveOK, why := true, ""
 	switch {
 	case renamed:
-		moveOK, why = false, "A renamed file is sent as a copy; move it by hand"
+		moveOK, why = false, tNow("A renamed file is sent as a copy; move it by hand")
 	case cf.Staged:
-		moveOK, why = false, "Part of it is staged; unstage it first to move it"
+		moveOK, why = false, tNow("Part of it is staged; unstage it first to move it")
 	}
 	s.openCourier(cf.Path, []gitworkbench.CourierSource{{Path: cf.Path, OldPath: cf.OldPath}}, moveOK, why, s.courierRemoveWhole(cf))
 }
@@ -182,10 +182,10 @@ func (s *Shell) openCourierLines(f *gdFile, hunk int, picked map[int]bool) {
 	unstage, _ := s.gdStageSide(f)
 	moveOK, why := !unstage, ""
 	if unstage {
-		why = "These lines are staged; unstage them first to move them"
+		why = tNow("These lines are staged; unstage them first to move them")
 	}
 	runner := s.git.runner
-	s.openCourier(gdCountOf(len(picked), "line")+" of "+f.cf.Path, []gitworkbench.CourierSource{src}, moveOK, why,
+	s.openCourier(tNowf("{0:line|lines} of {1}", len(picked), f.cf.Path), []gitworkbench.CourierSource{src}, moveOK, why,
 		func(ctx context.Context, root string) error { return runner.DiscardCourierLines(ctx, root, src) })
 }
 
@@ -224,9 +224,9 @@ func (s *Shell) openCourierPatch() {
 		srcs = append(srcs, src)
 	}
 	runner := s.git.runner
-	title := pluralFiles(files) + " of " + shortHash(commit)
+	title := tNowf("{0:file|files} of {1}", files, shortHash(commit))
 	if s.git.commitMeta != nil {
-		title = pluralFiles(files) + " of " + s.git.commitMeta.Short
+		title = tNowf("{0:file|files} of {1}", files, s.git.commitMeta.Short)
 	}
 	s.openCourier(title, srcs, true, "", func(ctx context.Context, root string) error {
 		op, err := buildPatchOp(ctx, runner, root, gitworkbench.PatchRemove, commit, "", "", sel, shown, prev)
@@ -260,7 +260,7 @@ func (s *Shell) courierDeliver() {
 		}
 		if move {
 			if err := remove(ctx, root); err != nil {
-				return "", fmt.Errorf("the changes arrived in %s, but they could not be taken out here: %s", courierLabel(dest), gitFailureText(err))
+				return "", fmt.Errorf("%s", tNowf("the changes arrived in {0}, but they could not be taken out here: {1}", courierLabel(dest), gitFailureText(err)))
 			}
 			return tNowf("Moved to {0}", courierLabel(dest)), nil
 		}
@@ -290,7 +290,7 @@ func (s *Shell) courierSheet(c *ui.Context) {
 				s.courierDestinationList(c, st)
 				s.courierPreviewPane(c, st)
 				if st.moveOK {
-					ui.Checkbox(c, &st.move, "Move: take these changes out of here once they have arrived")
+					ui.Checkbox(c, &st.move, T(c, "Move: take these changes out of here once they have arrived"))
 				} else if st.moveWhy != "" {
 					quietNote(c, Tf(c, "Move is off: {0}", st.moveWhy))
 				}
@@ -300,9 +300,9 @@ func (s *Shell) courierSheet(c *ui.Context) {
 					st.open = false
 				}
 				ready := st.preview != nil && st.preview.Clean && !s.git.opBusy
-				label := "Send"
+				label := tNow("Send")
 				if st.move && st.moveOK {
-					label = "Move"
+					label = tNow("Move")
 				}
 				if regularPrimaryButton(c, label).Disabled(!ready).Clicked() {
 					s.courierDeliver()

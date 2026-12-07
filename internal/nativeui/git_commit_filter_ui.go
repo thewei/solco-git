@@ -101,8 +101,8 @@ func (s *Shell) clearCommitFilter() {
 func (s *Shell) commitFilterButton(c *ui.Context) {
 	k := gorexColorsOf(c.Theme().Dark)
 	f := &s.gitMore.cfilter
-	label := "Filter commits by path, date or branch"
-	btn := gorexIconButton(c, k, iconFilter, "Commit filters", label, f.open || s.commitFilterOn(), gorexPaneBtn, gorexPaneGlyph)
+	label := tNow("Filter commits by path, date or branch")
+	btn := gorexIconButton(c, k, iconFilter, T(c, "Commit filters"), label, f.open || s.commitFilterOn(), gorexPaneBtn, gorexPaneGlyph)
 	if btn.Clicked() {
 		f.open = !f.open
 		if f.open { // the popover opens showing what is applied
@@ -136,7 +136,7 @@ func (s *Shell) commitFilterPanel(c *ui.Context) {
 				})
 			})
 		})
-		ui.Checkbox(c, &f.currentOnly, "Current branch only")
+		ui.Checkbox(c, &f.currentOnly, T(c, "Current branch only"))
 		if f.err != "" {
 			ui.Text(c, f.err).FontSize(Typography().Caption).TextColor(t.Danger)
 		}
@@ -167,12 +167,12 @@ func (s *Shell) commitFilterSummary() string {
 	case a.Since != "" && a.Until != "":
 		parts = append(parts, a.Since+" – "+a.Until)
 	case a.Since != "":
-		parts = append(parts, "since "+a.Since)
+		parts = append(parts, tNowf("since {0}", a.Since))
 	case a.Until != "":
-		parts = append(parts, "until "+a.Until)
+		parts = append(parts, tNowf("until {0}", a.Until))
 	}
 	if a.CurrentBranchOnly {
-		parts = append(parts, "current branch")
+		parts = append(parts, tNow("current branch"))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -196,12 +196,12 @@ func (s *Shell) commitFilterChips() []commitFilterChip {
 	case a.Since != "" && a.Until != "":
 		chips = append(chips, commitFilterChip{"dates", a.Since + " – " + a.Until})
 	case a.Since != "":
-		chips = append(chips, commitFilterChip{"dates", "since " + a.Since})
+		chips = append(chips, commitFilterChip{"dates", tNowf("since {0}", a.Since)})
 	case a.Until != "":
-		chips = append(chips, commitFilterChip{"dates", "until " + a.Until})
+		chips = append(chips, commitFilterChip{"dates", tNowf("until {0}", a.Until)})
 	}
 	if a.CurrentBranchOnly {
-		chips = append(chips, commitFilterChip{"branch", "current branch"})
+		chips = append(chips, commitFilterChip{"branch", tNow("current branch")})
 	}
 	return chips
 }

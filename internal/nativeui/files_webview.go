@@ -52,7 +52,7 @@ func (s *Shell) beginWebImage(path string) {
 		}
 		view := s.filesWebviewFor()
 		if view == nil {
-			st.nativeImageFailed = "The embedded preview could not start. Reveal it in Finder to open it."
+			st.nativeImageFailed = tNow("The embedded preview could not start. Reveal it in Finder to open it.")
 			return
 		}
 		view.Page().LoadHTML(filesImagePage(dataURL), "")

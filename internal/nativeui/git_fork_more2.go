@@ -77,7 +77,7 @@ func (s *Shell) applyPatchFile() {
 	win := s.win
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent: win, Title: "Choose a patch to apply", Message: "The patch is applied to the working tree only — nothing is staged or committed. Repository ▸ Recovery… can take it back.",
+			Parent: win, Title: tNow("Choose a patch to apply"), Message: tNow("The patch is applied to the working tree only — nothing is staged or committed. Repository ▸ Recovery… can take it back."),
 		})
 		s.applyOnUI(func() {
 			if err != nil || len(paths) == 0 || paths[0] == "" {
@@ -124,9 +124,9 @@ func (s *Shell) tagDialog(c *ui.Context) {
 	if !d.open {
 		return
 	}
-	title := "New Tag"
+	title := tNow("New Tag")
 	if d.hash != "" {
-		title = "New Tag Here (" + d.hash[:8] + ")"
+		title = tNowf("New Tag Here ({0})", d.hash[:8])
 	}
 	ui.Modal(c, &d.open, func() {
 		modalTitle(c, title)

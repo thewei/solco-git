@@ -52,13 +52,13 @@ func (s *Shell) patchEligible() (bool, string) {
 	}
 	hash := s.git.commitHash
 	if slices.ContainsFunc(s.git.stashes, func(st gitworkbench.Stash) bool { return st.Hash == hash }) {
-		return false, "A stash is not part of the branch"
+		return false, tNow("A stash is not part of the branch")
 	}
 	if s.git.commitMeta != nil && len(s.git.commitMeta.Parents) > 1 {
-		return false, "A merge commit cannot be edited line by line"
+		return false, tNow("A merge commit cannot be edited line by line")
 	}
 	if merged := s.commitView().merged; merged != nil && !merged[hash] {
-		return false, "This commit is not on the checked-out branch"
+		return false, tNow("This commit is not on the checked-out branch")
 	}
 	return true, ""
 }
@@ -254,9 +254,9 @@ func (s *Shell) patchItems(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 	if sel := s.patchSel(cf.Path, false); sel != nil {
 		whole = sel.whole
 	}
-	label := "Add File to Custom Patch"
+	label := tNow("Add File to Custom Patch")
 	if whole {
-		label = "Remove File from Custom Patch"
+		label = tNow("Remove File from Custom Patch")
 	}
 	if m.Item(label).Disabled(!ok || s.git.opBusy).Chosen() {
 		s.togglePatchFile(cf)
@@ -283,9 +283,9 @@ func (s *Shell) patchBadge(path string) string {
 	case sel == nil:
 		return ""
 	case sel.whole:
-		return "In patch"
+		return tNow("In patch")
 	}
-	return gdCountOf(len(sel.lines), "line") + " in patch"
+	return tNowf("{0:line|lines} in patch", len(sel.lines))
 }
 
 // patchBar is the strip above a commit's diff while something is chosen.
@@ -301,26 +301,26 @@ func (s *Shell) patchBar(c *ui.Context) {
 	busy := s.git.opBusy
 	text := pluralFiles(files)
 	if lines > 0 {
-		text += ", " + gdCountOf(lines, "line")
+		text += ", " + tNowf("{0:line|lines}", lines)
 	}
 	ui.Row(c).FillWidth().Padding(6, 12).Gap(8).AlignItems(ui.Center).Background(t.Accent.Alpha(0.10)).Children(func() {
 		ui.Text(c, T(c, "Custom Patch")).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).SingleLine().Shrink(0)
 		ui.Text(c, text).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 		ui.Spacer(c)
 		tip := func(b ui.Element, text string) ui.Element { return tipped(c, b, text) }
-		if tip(compactButton(c, T(c, "Remove…")).Disabled(busy), "Remove from Commit: delete these changes from the commit").Clicked() {
+		if tip(compactButton(c, T(c, "Remove…")).Disabled(busy), T(c, "Remove from Commit: delete these changes from the commit")).Clicked() {
 			s.openPatchSheet(gitworkbench.PatchRemove, "")
 		}
-		if tip(compactButton(c, T(c, "Split…")).Disabled(busy), "Split into New Commit: make them a commit of their own, right after this one").Clicked() {
+		if tip(compactButton(c, T(c, "Split…")).Disabled(busy), T(c, "Split into New Commit: make them a commit of their own, right after this one")).Clicked() {
 			s.openPatchSheet(gitworkbench.PatchSplit, "")
 		}
-		if tip(compactButton(c, T(c, "Move…")).Disabled(busy), "Move to Commit: move them into another commit of the branch").Clicked() {
+		if tip(compactButton(c, T(c, "Move…")).Disabled(busy), T(c, "Move to Commit: move them into another commit of the branch")).Clicked() {
 			s.openPatchDest()
 		}
-		if tip(compactButton(c, T(c, "Undo…")).Disabled(busy), "Undo to Working Tree: take them out of the commit and put them back, staged").Clicked() {
+		if tip(compactButton(c, T(c, "Undo…")).Disabled(busy), T(c, "Undo to Working Tree: take them out of the commit and put them back, staged")).Clicked() {
 			s.openPatchSheet(gitworkbench.PatchUndo, "")
 		}
-		if tip(compactButton(c, T(c, "Send…")).Disabled(busy), "Send to Worktree: copy these changes into another worktree's files").Clicked() {
+		if tip(compactButton(c, T(c, "Send…")).Disabled(busy), T(c, "Send to Worktree: copy these changes into another worktree's files")).Clicked() {
 			s.openCourierPatch()
 		}
 		if compactButton(c, T(c, "Clear")).Clicked() {
@@ -352,7 +352,7 @@ func (s *Shell) patchHunkRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow)
 				}
 				return
 			}
-			tip := "Add every change in this hunk to the Custom Patch. Click line numbers to pick lines (⇧ for a range, ⌘ to add)"
+			tip := tNow("Add every change in this hunk to the Custom Patch. Click line numbers to pick lines (⇧ for a range, ⌘ to add)")
 			if tipped(c, compactButton(c, T(c, "Add Hunk to Patch")).Disabled(s.git.opBusy), tip).Clicked() {
 				s.patchSetHunk(f, int(r.hunk), true)
 			}
@@ -370,9 +370,9 @@ func (s *Shell) patchSummary() []historyLine {
 	out := make([]historyLine, 0, len(paths))
 	for _, p := range paths {
 		sel := s.patch.files[p]
-		tag := "whole file"
+		tag := tNow("whole file")
 		if !sel.whole {
-			tag = gdCountOf(len(sel.lines), "line")
+			tag = tNowf("{0:line|lines}", len(sel.lines))
 		}
 		out = append(out, historyLine{tag: tag, text: p})
 	}
@@ -380,10 +380,10 @@ func (s *Shell) patchSummary() []historyLine {
 }
 
 var patchVerbs = map[gitworkbench.PatchAction][3]string{
-	gitworkbench.PatchRemove: {"Remove from Commit?", "Remove", "These changes are deleted from the commit, and the commits above it are replayed on top (new hashes). A later commit that touched the same lines conflicts; then nothing changes."},
-	gitworkbench.PatchSplit:  {"Split into a New Commit?", "Create Commit", "These changes become a commit of their own right after the original, and the commits above are replayed on top (new hashes). If anything conflicts, nothing changes."},
-	gitworkbench.PatchMove:   {"Move to Another Commit?", "Move", "These changes leave this commit and join the one below, and the commits in between are replayed (new hashes). If anything conflicts, nothing changes."},
-	gitworkbench.PatchUndo:   {"Undo to the Working Tree?", "Undo", "These changes leave the commit and come back in the working tree, staged, and the commits above are replayed on top (new hashes). If anything conflicts, nothing changes."},
+	gitworkbench.PatchRemove: {N("Remove from Commit?"), N("Remove"), N("These changes are deleted from the commit, and the commits above it are replayed on top (new hashes). A later commit that touched the same lines conflicts; then nothing changes.")},
+	gitworkbench.PatchSplit:  {N("Split into a New Commit?"), N("Create Commit"), N("These changes become a commit of their own right after the original, and the commits above are replayed on top (new hashes). If anything conflicts, nothing changes.")},
+	gitworkbench.PatchMove:   {N("Move to Another Commit?"), N("Move"), N("These changes leave this commit and join the one below, and the commits in between are replayed (new hashes). If anything conflicts, nothing changes.")},
+	gitworkbench.PatchUndo:   {N("Undo to the Working Tree?"), N("Undo"), N("These changes leave the commit and come back in the working tree, staged, and the commits above are replayed on top (new hashes). If anything conflicts, nothing changes.")},
 }
 
 // openPatchSheet opens the confirm sheet of a Custom Patch operation; dest is
@@ -424,12 +424,12 @@ func (s *Shell) openPatchSheet(action gitworkbench.PatchAction, dest string) {
 		}
 		published, _ := s.git.runner.PublishedCommits(ctx, root, hashes)
 		return historySheetState{
-			title:    verb[0],
-			intro:    verb[2] + historyUndoHint,
+			title:    tNow(verb[0]),
+			intro:    tNow(verb[2]) + historyUndoHint(),
 			warn:     publishedWarning(published),
-			confirm:  verb[1],
+			confirm:  tNow(verb[1]),
 			lines:    lines,
-			field:    "Message of the new commit",
+			field:    tNow("Message of the new commit"),
 			needsMsg: needsMsg,
 			name:     "Custom Patch",
 			run: func(ctx context.Context, root, msg string) (string, error) {
@@ -441,7 +441,7 @@ func (s *Shell) openPatchSheet(action gitworkbench.PatchAction, dest string) {
 					return "", err
 				}
 				s.afterHistoryRewrite()
-				return "Custom Patch applied", nil
+				return tNow("Custom Patch applied"), nil
 			},
 		}, nil
 	})

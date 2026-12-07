@@ -21,7 +21,7 @@ func (s *Shell) submitCommit(subject, body string, selected []string) {
 	pre := s.git.preflight
 	snap := s.git.preflightSnap
 	if pre == nil || snap == nil {
-		s.surface.commit.ErrText = "No commit preflight captured; reopen the Commit surface."
+		s.surface.commit.ErrText = tNow("No commit preflight captured; reopen the Commit surface.")
 		return
 	}
 	s.git.committing = true
@@ -65,7 +65,7 @@ func (s *Shell) submitCommit(subject, body string, selected []string) {
 // last commit (message prefilled from HEAD) instead of adding one.
 func (s *Shell) submitCommitAmend(subject, body string, selected []string, amend bool) {
 	if amend && (s.git == nil || s.git.snapshot == nil || s.git.snapshot.NoHead) {
-		s.surface.commit.ErrText = "Nothing to amend: this branch has no commits yet."
+		s.surface.commit.ErrText = tNow("Nothing to amend: this branch has no commits yet.")
 		return
 	}
 	if s.git == nil || s.git.committing || s.git.root == "" || len(selected) == 0 {
@@ -75,7 +75,7 @@ func (s *Shell) submitCommitAmend(subject, body string, selected []string, amend
 	pre := s.git.preflight
 	snap := s.git.preflightSnap
 	if pre == nil || snap == nil {
-		s.surface.commit.ErrText = "No commit preflight captured; reopen the Commit surface."
+		s.surface.commit.ErrText = tNow("No commit preflight captured; reopen the Commit surface.")
 		return
 	}
 	s.git.committing = true
@@ -168,7 +168,7 @@ func (s *Shell) switchBranch(name string) {
 		return
 	}
 	if s.fileDirty() {
-		s.guardDirty("switch branch", func() { s.switchBranch(name) })
+		s.guardDirty(tNow("switch branch"), func() { s.switchBranch(name) })
 		return
 	}
 	root := s.git.root
@@ -191,7 +191,7 @@ func (s *Shell) switchBranch(name string) {
 					if _, err := s.git.runner.SwitchBranch(ctx, root, name); err != nil {
 						return "", err
 					}
-					return "Switched to " + name, nil
+					return tNowf("Switched to {0}", name), nil
 				})
 				return
 			}

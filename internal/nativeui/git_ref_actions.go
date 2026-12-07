@@ -39,7 +39,7 @@ func (s *Shell) openRenameBranch(name string) {
 		return
 	}
 	s.closeTransientModals()
-	s.openTextDialog("git-rename-branch", s.git.root+"\x00"+name, "Rename Branch", "New name for "+name, name)
+	s.openTextDialog("git-rename-branch", s.git.root+"\x00"+name, tNow("Rename Branch"), tNowf("New name for {0}", name), name)
 	s.dialogAction = "Rename"
 }
 
@@ -49,7 +49,7 @@ func (s *Shell) openCreateAt(kind, hash string) {
 		return
 	}
 	s.closeTransientModals()
-	s.openTextDialog(kind, s.git.root+"\x00"+hash, "New Branch Here ("+hash[:8]+")", "Branch name", "")
+	s.openTextDialog(kind, s.git.root+"\x00"+hash, tNowf("New Branch Here ({0})", hash[:8]), tNow("Branch name"), "")
 	s.dialogAction = "Create"
 }
 

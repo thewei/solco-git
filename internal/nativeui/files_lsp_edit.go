@@ -267,7 +267,7 @@ func lspFailure(err error) string {
 	if m := lsp.Message(err); m != "" {
 		return m
 	}
-	return "the language server did not answer."
+	return tNow("the language server did not answer.")
 }
 
 // lspWordAt is the identifier around byte offset off of buf.
@@ -308,7 +308,7 @@ func (s *Shell) lspRenameStart() {
 		s.pendingToast = tNow("Put the caret on a name to rename it.")
 		return
 	}
-	s.openTextDialog("lsp-rename", s.lsp.doc.path, "Rename Symbol", "New name for “"+word+"”", word)
+	s.openTextDialog("lsp-rename", s.lsp.doc.path, tNow("Rename Symbol"), tNowf("New name for “{0}”", word), word)
 	s.dialogAction = "Rename"
 }
 
@@ -446,12 +446,12 @@ func (s *Shell) lspRenameApply(job *lspRenameJob) {
 		if len(open) > 0 {
 			n++
 		}
-		msg := "Renamed to " + job.newName + " in " + itoa(n) + " file" + pluralS(n) + "."
+		msg := tNowf("Renamed to {0} in {1:file|files}.", job.newName, n)
 		if len(open) > 0 {
-			msg += " Save " + filepath.Base(docPath) + " to keep its changes."
+			msg += tNowf(" Save {0} to keep its changes.", filepath.Base(docPath))
 		}
 		if len(failed) > 0 {
-			msg = "Renamed in " + itoa(n) + " file" + pluralS(n) + "; couldn't write " + strings.Join(failed, ", ") + "."
+			msg = tNowf("Renamed in {0:file|files}; couldn't write {1}.", n, strings.Join(failed, ", "))
 		}
 		s.pendingToast = msg
 	}
@@ -482,11 +482,11 @@ func (s *Shell) lspRenameSheet(c *ui.Context) {
 	others := len(job.files) - 1
 	what := name
 	if others > 0 {
-		what += " and " + itoa(others) + " other file" + pluralS(others)
+		what = tNowf("{0} and {1:other file|other files}", name, others)
 	}
-	switch ui.AlertDialog(c, &open, "Save before renaming?",
-		"Renaming to “"+job.newName+"” changes "+what+". "+name+" has edits that are not saved.",
-		"Save All and Rename", "Cancel") {
+	switch ui.AlertDialog(c, &open, T(c, "Save before renaming?"),
+		Tf(c, "Renaming to “{0}” changes {1}. {2} has edits that are not saved.", job.newName, what, name),
+		T(c, "Save All and Rename"), T(c, "Cancel")) {
 	case 0:
 		s.lsp.rename = nil
 		if s.saveEdit() {

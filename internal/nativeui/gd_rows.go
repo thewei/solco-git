@@ -82,25 +82,25 @@ func (s *Shell) gdFileNote(f *gdFile) string {
 	cf := f.cf
 	switch {
 	case cf.Binary:
-		return "Binary file changed."
+		return tNow("Binary file changed.")
 	case cf.TooLarge, f.large.state == gdLargeTooLarge:
-		return "Too large to show here."
+		return tNow("Too large to show here.")
 	case cf.Deferred:
 		switch f.large.state {
 		case gdLargeLoading:
-			return "Loading…"
+			return tNow("Loading…")
 		case gdLargeFailed:
-			return "Couldn't load the diff: " + f.large.err
+			return tNowf("Couldn't load the diff: {0}", f.large.err)
 		}
-		return "Large diff"
+		return tNow("Large diff")
 	case len(cf.Hunks) == 0 && cf.OldPath != "" && cf.OldPath != cf.Path:
-		return "File renamed without changes."
+		return tNow("File renamed without changes.")
 	case len(cf.Hunks) == 0 && cf.Status == gitworkbench.StatusAdded, len(cf.Hunks) == 0 && cf.Status == gitworkbench.StatusUntracked:
-		return "Empty file added."
+		return tNow("Empty file added.")
 	case len(cf.Hunks) == 0 && cf.Status == gitworkbench.StatusDeleted:
-		return "Empty file deleted."
+		return tNow("Empty file deleted.")
 	case len(cf.Hunks) == 0:
-		return "No changes to show."
+		return tNow("No changes to show.")
 	}
 	return ""
 }

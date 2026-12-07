@@ -102,7 +102,7 @@ func (x gitChipIndex) chips(cm gitworkbench.CommitInfo, hidden map[string]bool) 
 			chip.branch, chip.glyph, chip.tone, chip.current = true, iconBranch, chipToneBranch, r.Head
 			chip.target = gitRefTarget("Branches", "local", r.Name)
 			if path, ok := x.checkedOut[r.Name]; ok {
-				chip.glyph, chip.tip = iconWorktree, r.Name+"\nChecked out in "+tildePath(path)
+				chip.glyph, chip.tip = iconWorktree, tNowf("{0}\nChecked out in {1}", r.Name, tildePath(path))
 			}
 		case gitworkbench.RefRemote:
 			chip.glyph, chip.tone = iconCloud, chipToneRemote
@@ -114,7 +114,7 @@ func (x gitChipIndex) chips(cm gitworkbench.CommitInfo, hidden map[string]bool) 
 		out = append(out, chip)
 	}
 	for _, wt := range x.detached[cm.Hash] {
-		out = append(out, gitChip{text: filepath.Base(wt.Path), tip: tildePath(wt.Path) + "\nDetached worktree", glyph: iconWorktree, tone: chipToneWorktree,
+		out = append(out, gitChip{text: filepath.Base(wt.Path), tip: tildePath(wt.Path) + "\n" + tNow("Detached worktree"), glyph: iconWorktree, tone: chipToneWorktree,
 			target: gitSidebarTarget{section: "Worktrees", key: gitRefRowKey("Worktree", gitWorktreeLabel(wt), wt.Path)}})
 	}
 	for _, st := range x.stashes[cm.Hash] {

@@ -25,7 +25,7 @@ func (s *Shell) filesNewFile(dir string) {
 		return
 	}
 	s.closeTransientModals()
-	s.openTextDialog("files-new-file", dir, "New File", "Name", "")
+	s.openTextDialog("files-new-file", dir, tNow("New File"), tNow("Name"), "")
 	s.dialogAction = "Create"
 }
 
@@ -35,7 +35,7 @@ func (s *Shell) filesNewFolder(dir string) {
 		return
 	}
 	s.closeTransientModals()
-	s.openTextDialog("files-new-dir", dir, "New Folder", "Name", "")
+	s.openTextDialog("files-new-dir", dir, tNow("New Folder"), tNow("Name"), "")
 	s.dialogAction = "Create"
 }
 
@@ -45,7 +45,7 @@ func (s *Shell) filesRename(path, current string) {
 		return
 	}
 	s.closeTransientModals()
-	s.openTextDialog("files-rename", path, "Rename", "Name", current)
+	s.openTextDialog("files-rename", path, tNow("Rename"), tNow("Name"), current)
 	s.dialogAction = "Rename"
 }
 
@@ -57,9 +57,9 @@ func (s *Shell) filesDelete(path string, isDir bool) {
 	}
 	s.closeTransientModals()
 	name := filepath.Base(path)
-	message := "The file will be permanently deleted."
+	message := tNow("The file will be permanently deleted.")
 	if isDir {
-		message = "The folder and everything inside it will be permanently deleted."
+		message = tNow("The folder and everything inside it will be permanently deleted.")
 	}
 	s.openConfirm("files-delete", path, tNowf("Delete “{0}”?", name), message)
 }

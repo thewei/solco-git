@@ -2,8 +2,8 @@ package nativeui
 
 /**
  * [INPUT]: msgids/{zh-Hans,zh-Hant}.json、locales/{en,zh-Hans,zh-Hant}.json（ARB 风格 JSON + ICU 消息，embed 进二进制）、MyGo 的 i18n.Catalog、settings.General.Language（"" 跟随系统 / en / zh-Hans / zh-Hant）
- * [OUTPUT]: T / tNow（英文即 msgid 的静态界面文字，译文在 msgids/*.json，缺译显示英文）、Tf / tNowf（带 {i} 占位与英文单复数的句子）、dynamicMsgids（经变量到达 T 的文字的登记）、appCatalog（已 Register：MyGo 的控件与菜单文案随同一语言）、tr / trNow（按当前语言格式化一条消息，缺键时原样返回键名，一眼可见）、uiLanguages / languageTag（设置里的语言菜单）、normalizeLanguage、Window.syncLanguage（把偏好交给 MyGo 的 App.SetLocale：立即重绘、不用重启）
- * [POS]: 2026-12-07 UI v2 的国际化目录。源语言 en；Git 自己的输出、提交说明、文件名、代码、用户数据一律不翻译。一条字符串进目录要三种语言都有（i18n_test.go 校验键齐全、占位符一致、术语表）；术语以设计稿 i18n 页「术语表」为准（已对照 Git 官方 zh_CN / zh_TW 翻译核对）。尚未迁移的界面仍是英文字面量，逐面迁移，未迁的清单在 CLAUDE.md
+ * [OUTPUT]: T / tNow（英文即 msgid 的静态界面文字，译文在 msgids/*.json，缺译显示英文）、Tf / tNowf（带 {i} 占位与英文单复数的句子）、N（表格里「稍后经 T 显示」的英文标记）、dynamicMsgids（经变量到达 T 的文字的登记）、appCatalog（已 Register：MyGo 的控件与菜单文案随同一语言）、tr / trNow（按当前语言格式化一条消息，缺键时原样返回键名，一眼可见）、uiLanguages / languageTag（设置里的语言菜单）、normalizeLanguage、Window.syncLanguage（把偏好交给 MyGo 的 App.SetLocale：立即重绘、不用重启）
+ * [POS]: 2026-12-07 UI v2 的国际化目录。源语言 en；Git 自己的输出、提交说明、文件名、代码、用户数据一律不翻译。一条字符串进目录要三种语言都有（i18n_test.go 校验键齐全、占位符一致、术语表）；术语以设计稿 i18n 页「术语表」为准（已对照 Git 官方 zh_CN / zh_TW 翻译核对）。界面文字（含菜单栏、表格、拼接句）已迁；不翻译的清单在 CLAUDE.md
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -111,6 +111,7 @@ var dynamicMsgids = []string{
 	"Drop All Stashes",
 	"Drop Stash",
 	"Edit Remote",
+	"Fast-Forward",
 	"Fast-forward Merge",
 	"Fixup Commit",
 	"Git operation",
@@ -230,7 +231,7 @@ func expand(msg string, args []any) string {
 		}
 		if counted {
 			one, many, _ := strings.Cut(forms, "|")
-			count, _ := strconv.Atoi(fmt.Sprint(args[n]))
+			count, _ := strconv.Atoi(strings.ReplaceAll(fmt.Sprint(args[n]), ",", ""))
 			noun := many
 			if count == 1 {
 				noun = one
@@ -243,6 +244,11 @@ func expand(msg string, args []any) string {
 	}
 	return out.String()
 }
+
+// N marks English text that is displayed later through T (a table's label, a
+// context's title): it returns its argument, and tells the reader and the
+// coverage test that the text needs a translation.
+func N(english string) string { return english }
 
 // Tf is T for a sentence with places: Tf(c, "Saved {0}", name). Places hold
 // text that is not translated (file names, Git's own words, counts).
@@ -332,4 +338,5 @@ func (w *Window) syncLanguage() {
 		return
 	}
 	mygo.App.SetLocale(w.settings.General.Language)
+	w.refreshMenu() // the menu bar is built with text: build it again in the new language
 }

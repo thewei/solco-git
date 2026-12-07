@@ -23,7 +23,7 @@ func (s *Shell) openFilePreview(path string) {
 		return
 	}
 	// Unsaved edits are asked about before another file takes the view.
-	s.guardDirty("open another file", func() {
+	s.guardDirty(tNow("open another file"), func() {
 		st.selectedFilePath = path
 		s.noteRecentFile(path)
 		s.planFilePreview(path)
@@ -87,7 +87,7 @@ func (s *Shell) applyPreviewPlan(path, root string, size int64, flavor filesview
 		s.beginWebImage(path)
 	case tierImageTooLarge:
 		s.claimNativePreview(path)
-		st.nativeImageFailed = "This image is too large to preview. Reveal it in Finder to open it."
+		st.nativeImageFailed = tNow("This image is too large to preview. Reveal it in Finder to open it.")
 	default: // tierText, tierMarkdown, tierSVG
 		s.beginNativeText(path, flavor)
 	}
@@ -165,12 +165,12 @@ func (s *Shell) beginNativeText(path string, flavor filesview.Flavor) {
 			switch tier {
 			case tierMarkdown:
 				if l.md = newMarkdownPreview(path, root, preview.Content, s.revealFile); l.md == nil {
-					l.note = "Too complex to format, showing the source"
+					l.note = tNow("Too complex to format, showing the source")
 				}
 			case tierSVG:
 				var err error
 				if l.svg, err = ui.ParseSVG([]byte(preview.Content)); err != nil {
-					l.svg, l.note = nil, "Can't draw this SVG, showing the source"
+					l.svg, l.note = nil, tNow("Can't draw this SVG, showing the source")
 				}
 			}
 		}
@@ -201,7 +201,7 @@ func (s *Shell) beginNativeText(path string, flavor filesview.Flavor) {
 				ReadOnly:     true,
 				NoActiveLine: true, // a viewer has no line being worked on
 				Label:        name,
-				Placeholder:  "Empty file",
+				Placeholder:  tNow("Empty file"),
 				DiffBase:     l.base,
 				// Prose wraps; code scrolls sideways.
 				SoftWrap: flavor == filesview.FlavorMarkdown || l.buf.Language() == nil,
@@ -310,7 +310,7 @@ func (s *Shell) filesPreviewBar(c *ui.Context, selected string) {
 		if isHTMLPage(selected) {
 			s.syncStaticPreview()
 			k := gorexColorsOf(t.Dark)
-			if gorexIconButton(c, k, iconGlobe, "Open in Browser", "Open in the default browser", false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
+			if gorexIconButton(c, k, iconGlobe, T(c, "Open in Browser"), T(c, "Open in the default browser"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 				s.openStaticInBrowser(selected)
 			}
 			if tipped(c, regularButton(c, T(c, "Open Preview")), T(c, "Serve the project folder on localhost and preview the page")).Clicked() {
@@ -321,9 +321,9 @@ func (s *Shell) filesPreviewBar(c *ui.Context, selected string) {
 			rendered, label := "", ""
 			switch {
 			case st.nativeMarkdown != nil:
-				rendered, label = "Rendered", "Markdown view"
+				rendered, label = tNow("Rendered"), tNow("Markdown view")
 			case st.nativeSVG != nil:
-				rendered, label = "Image", "SVG view"
+				rendered, label = tNow("Image"), tNow("SVG view")
 			}
 			if rendered != "" && !s.edit.editing { // an edit is of the source
 				choice := 0
@@ -364,9 +364,9 @@ func (s *Shell) nativePreviewBody(c *ui.Context) {
 			ui.Spinner(c).Size(16, 16)
 		})
 	case st.nativeImageFailed != "":
-		emptyState(c, "Can't preview this image", st.nativeImageFailed)
+		emptyState(c, T(c, "Can't preview this image"), st.nativeImageFailed)
 	case st.nativeTextFailed != "":
-		emptyState(c, "Can't read this file", st.nativeTextFailed)
+		emptyState(c, T(c, "Can't read this file"), st.nativeTextFailed)
 	case st.nativeImage != nil:
 		ui.Box(c).Grow(1).FillWidth().Padding(Spacing().L).ContextMenu(s.previewFileMenu).Children(func() {
 			ui.Image(c, st.nativeImage).Fit(ui.ScaleDown).Grow(1).FillWidth()
@@ -374,7 +374,7 @@ func (s *Shell) nativePreviewBody(c *ui.Context) {
 	case st.webImage:
 		s.filesWebviewBody(c)
 	case st.nativeText != nil && st.nativeText.IsBinary:
-		emptyState(c, "Binary file", "Reveal it in Finder to open it.")
+		emptyState(c, T(c, "Binary file"), T(c, "Reveal it in Finder to open it."))
 	case st.nativeMarkdown != nil && !st.previewSource:
 		s.markdownBody(c, st.nativeMarkdown)
 	case st.nativeSVG != nil && !st.previewSource:

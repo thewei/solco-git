@@ -144,7 +144,7 @@ func (s *Shell) startTerminal() {
 	d.err, d.title, d.exited = "", "", false
 	file, err := os.CreateTemp("", "solco-git-terminal-*.pid")
 	if err != nil {
-		d.err = "Can't start a terminal: " + err.Error()
+		d.err = tNowf("Can't start a terminal: {0}", err.Error())
 		return
 	}
 	file.Close()
@@ -175,7 +175,7 @@ func (s *Shell) startTerminal() {
 	if err != nil {
 		os.Remove(d.pidFile)
 		d.pidFile = ""
-		d.err = "Can't start a terminal: " + err.Error()
+		d.err = tNowf("Can't start a terminal: {0}", err.Error())
 		slog.Warn("terminal start failed", "err_class", errClass(err))
 		return
 	}
@@ -264,7 +264,7 @@ func (s *Shell) terminalDrawer(c *ui.Context, pageH float32) {
 	}
 	maxH := max(pageH-termMinAbove, termMinHeight)
 	height := clampF(d.height, termMinHeight, maxH)
-	drag := splitHandle(c, tokens, splitHorizontal, "Resize terminal")
+	drag := splitHandle(c, tokens, splitHorizontal, T(c, "Resize terminal"))
 	if drag.Reset {
 		d.height = clampF(termDefaultHeight, termMinHeight, maxH)
 		height = d.height
@@ -281,14 +281,14 @@ func (s *Shell) terminalDrawer(c *ui.Context, pageH float32) {
 			ui.Text(c, T(c, "Terminal")).FontSize(Typography().BodySmall).FontWeight(WeightMedium).SingleLine().Shrink(0)
 			status := d.title
 			if d.exited {
-				status = "exited " + strconv.Itoa(d.exitCode)
+				status = tNowf("exited {0}", strconv.Itoa(d.exitCode))
 			}
 			ui.Text(c, status).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().
 				Ellipsis("…").Grow(1).MinWidth(0)
-			if gorexIconButton(c, k, iconRefresh, "Restart terminal", "Restart terminal", false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
+			if gorexIconButton(c, k, iconRefresh, T(c, "Restart terminal"), T(c, "Restart terminal"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 				s.askTerminal("restart")
 			}
-			if gorexIconButton(c, k, iconClose, "Close terminal", "Close terminal", false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
+			if gorexIconButton(c, k, iconClose, T(c, "Close terminal"), T(c, "Close terminal"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 				s.askTerminal("close")
 			}
 		})
@@ -313,13 +313,13 @@ func (s *Shell) terminalAsk(c *ui.Context) {
 	if d.ask == "" {
 		return
 	}
-	title, verb := "Close the terminal?", "Close Terminal"
+	title, verb := tNow("Close the terminal?"), tNow("Close Terminal")
 	if d.ask == "restart" {
-		title, verb = "Restart the terminal?", "Restart Terminal"
+		title, verb = tNow("Restart the terminal?"), tNow("Restart Terminal")
 	}
 	open := true
-	msg := "A process is still running in it; ending the terminal ends the process."
-	if ui.AlertDialog(c, &open, title, msg, verb, "Cancel") == 0 {
+	msg := tNow("A process is still running in it; ending the terminal ends the process.")
+	if ui.AlertDialog(c, &open, title, msg, verb, T(c, "Cancel")) == 0 {
 		s.doTerminal(d.ask)
 		return
 	}
@@ -335,17 +335,17 @@ func (s *Shell) terminalToggle(c *ui.Context) {
 	k := gorexColorsOf(c.Theme().Dark)
 	if s.terminalInSolco() {
 		if !s.solcoLink().Available() {
-			gorexIconButtonDisabled(c, k, iconTerminal, "Open terminal in Solco", "Solco isn't installed", gorexIconBtn, gorexIconGlyph)
+			gorexIconButtonDisabled(c, k, iconTerminal, T(c, "Open terminal in Solco"), T(c, "Solco isn't installed"), gorexIconBtn, gorexIconGlyph)
 			return
 		}
-		if gorexIconButton(c, k, iconTerminal, "Open terminal in Solco", "Open terminal in Solco", false, gorexIconBtn, gorexIconGlyph).Clicked() {
+		if gorexIconButton(c, k, iconTerminal, T(c, "Open terminal in Solco"), T(c, "Open terminal in Solco"), false, gorexIconBtn, gorexIconGlyph).Clicked() {
 			s.openTerminal()
 		}
 		return
 	}
-	label := "Show terminal"
+	label := tNow("Show terminal")
 	if s.term.open {
-		label = "Hide terminal"
+		label = tNow("Hide terminal")
 	}
 	btn := gorexIconButton(c, k, iconTerminal, label, "", s.term.open, gorexIconBtn, gorexIconGlyph)
 	tipped(c, btn, label, tipKeys(acceleratorKeycaps(accelTerminal)))

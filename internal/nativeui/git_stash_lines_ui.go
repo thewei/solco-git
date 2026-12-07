@@ -28,13 +28,13 @@ type stashLinesState struct {
 // tracked file qualifies.
 func (s *Shell) stashLinesWhy(f *gdFile) string {
 	if s.git == nil || s.gdReviewingCommit() {
-		return "Lines are stashed from the working tree"
+		return tNow("Lines are stashed from the working tree")
 	}
 	if unstage, ok := s.gdStageSide(f); !ok || unstage {
-		return "Only unstaged changes of a tracked file can be stashed by line"
+		return tNow("Only unstaged changes of a tracked file can be stashed by line")
 	}
 	if f.cf.Staged {
-		return "This file also has staged changes; unstage them first to stash lines"
+		return tNow("This file also has staged changes; unstage them first to stash lines")
 	}
 	return ""
 }
@@ -62,7 +62,7 @@ func (s *Shell) openStashLines(f *gdFile) {
 		root: s.git.root, n: n,
 		src: gitworkbench.CourierSource{Path: f.cf.Path, Hunks: slices.Clone(f.hunks()), Picks: picks},
 	}
-	s.openTextDialog("git-stash-lines", s.git.root, "Stash "+gdCountOf(n, "Line"), "Stash message", "Stashed "+gdCountOf(n, "line")+" of "+f.cf.Path)
+	s.openTextDialog("git-stash-lines", s.git.root, tNowf("Stash {0:Line|Lines}", n), tNow("Stash message"), tNowf("Stashed {0:line|lines} of {1}", n, f.cf.Path))
 	s.dialogAction = "Stash"
 }
 
@@ -81,6 +81,6 @@ func (s *Shell) submitStashLines(root, message string) {
 		if err := runner.StashLines(ctx, root, st.src, message); err != nil {
 			return "", err
 		}
-		return tNowf("Stashed {0} of {1}", gdCountOf(st.n, "line"), st.src.Path), nil
+		return tNowf("Stashed {0:line|lines} of {1}", st.n, st.src.Path), nil
 	})
 }

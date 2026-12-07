@@ -127,9 +127,9 @@ func (f *gitFold) apply(folded map[string]bool) ([]gitworkbench.CommitInfo, map[
 func (s *Shell) foldToggle(c *ui.Context, hash string, hiding int) {
 	t := c.Theme()
 	folded := hiding > 0
-	svg, tip := iconFold, "Fold Merged Commits"
+	svg, tip := iconFold, tNow("Fold Merged Commits")
 	if folded {
-		svg, tip = iconUnfold, "Unfold Merged Commits"
+		svg, tip = iconUnfold, tNow("Unfold Merged Commits")
 	}
 	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
 		if folded {

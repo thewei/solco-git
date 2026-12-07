@@ -159,10 +159,10 @@ func (s *Shell) diffRangeCancel() bool {
 
 // diffLineRows are the Diff context's line keys; keymap appends them.
 var diffLineRows = []keyAction{
-	{ctx: keysDiff, mods: 0, key: ui.KeyDown, caps: []string{"↓"}, label: "Next changed line (picks it)", when: diffHunkReady,
+	{ctx: keysDiff, mods: 0, key: ui.KeyDown, caps: []string{"↓"}, label: N("Next changed line (picks it)"), when: diffHunkReady,
 		run: func(s *Shell, _ keyContext) { s.diffLineMove(1) }},
-	{ctx: keysDiff, mods: 0, key: ui.KeyUp, caps: []string{"↑"}, label: "Previous changed line (picks it)", when: diffHunkReady,
+	{ctx: keysDiff, mods: 0, key: ui.KeyUp, caps: []string{"↑"}, label: N("Previous changed line (picks it)"), when: diffHunkReady,
 		run: func(s *Shell, _ keyContext) { s.diffLineMove(-1) }},
-	{ctx: keysDiff, mods: 0, key: ui.KeyV, caps: []string{"V"}, label: "Pick a range of lines (↑ ↓ extend it; Esc ends it)", when: diffHunkReady,
+	{ctx: keysDiff, mods: 0, key: ui.KeyV, caps: []string{"V"}, label: N("Pick a range of lines (↑ ↓ extend it; Esc ends it)"), when: diffHunkReady,
 		run: func(s *Shell, _ keyContext) { s.diffRangeToggle() }},
 }

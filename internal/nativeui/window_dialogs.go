@@ -223,11 +223,11 @@ func (w *Window) languageGroup(c *ui.Context, cfg settings.Settings) {
 // Solco, where Herdr owns the terminal.
 func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 	inSolco := cfg.Workbench.TerminalInSolco
-	note := "A drawer under the page runs your login shell in the repository folder. Closing it ends its processes; nothing is restored."
+	note := tNow("A drawer under the page runs your login shell in the repository folder. Closing it ends its processes; nothing is restored.")
 	if inSolco {
-		note = "Open Terminal hands the repository to Solco, where Herdr owns the terminal. Solco Git draws no terminal of its own."
+		note = tNow("Open Terminal hands the repository to Solco, where Herdr owns the terminal. Solco Git draws no terminal of its own.")
 		if !w.solco.Available() {
-			note = "Solco isn't installed, so Open Terminal does nothing until you install it or choose In Solco Git."
+			note = tNow("Solco isn't installed, so Open Terminal does nothing until you install it or choose In Solco Git.")
 		}
 	}
 	settingsGroup(c, T(c, "Terminal"),
@@ -323,7 +323,7 @@ func densityFromIndex(index int) string {
 // autoFetchMinutes is the cadence a menu label stands for; unknown means off.
 func autoFetchMinutes(label string) int {
 	for _, choice := range autoFetchChoices {
-		if choice.label == label {
+		if tNow(choice.label) == label {
 			return choice.minutes
 		}
 	}

@@ -364,9 +364,9 @@ func (mp *markdownPreview) codeBlock(c *ui.Context, cb *markdown.CodeBlockView) 
 func (mp *markdownPreview) markedCode(c *ui.Context, cb *markdown.CodeBlockView, current int) {
 	th := mp.fullTheme(c.Theme())
 	em := func(v float32) float32 { return v * th.FontSize }
-	label := "Code"
+	label := tNow("Code")
 	if cb.Language != "" {
-		label = "Code, " + cb.Language
+		label = tNowf("Code, {0}", cb.Language)
 	}
 	lq := mp.find.hitsFor
 	var tok editor.Tokenizer

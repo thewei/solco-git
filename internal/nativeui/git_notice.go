@@ -67,7 +67,7 @@ var autostashOps = map[string]bool{
 // the same operation again between a stash and its pop.
 func (s *Shell) offerAutostash(name string, budget time.Duration, run func(ctx context.Context, root string) (string, error)) {
 	n := &s.gitNotice
-	n.retryLabel = "Stash and Reapply"
+	n.retryLabel = tNow("Stash and Reapply")
 	n.retry = func() {
 		s.runGitOpFlow(name, budget, func(ctx context.Context, root string) (string, error) {
 			var notice string
@@ -81,9 +81,9 @@ func (s *Shell) offerAutostash(name string, budget time.Duration, run func(ctx c
 			}
 			switch {
 			case res.Kept:
-				notice += " — your changes conflict with the result and stay in the stash"
+				notice += tNow(" — your changes conflict with the result and stay in the stash")
 			case res.Stashed:
-				notice += " — your changes were reapplied"
+				notice += tNow(" — your changes were reapplied")
 			}
 			return notice, nil
 		}, true)

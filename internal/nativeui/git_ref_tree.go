@@ -2,7 +2,6 @@ package nativeui
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -88,9 +87,9 @@ func (s *Shell) gitEmptySection(c *ui.Context, count int) {
 	if count > 0 {
 		return
 	}
-	label := "None"
+	label := tNow("None")
 	if strings.TrimSpace(s.gitRefsFilter) != "" {
-		label = "No matches"
+		label = tNow("No matches")
 	}
 	ui.Text(c, label).Padding(2, 0, 4, treeGlyphX(0)).FontSize(Typography().BodySmall).TextColor(c.Theme().TextMuted)
 }
@@ -171,7 +170,7 @@ func (s *Shell) gitRenderRefTree(c *ui.Context, scope string, roots []*gitRefNod
 			item.badge = upstreamBadge(s.git.upstream)
 		}
 		if scope == "local" && !current && !folder {
-			item.hint = "Double-click to check out " + value
+			item.hint = tNowf("Double-click to check out {0}", value)
 		}
 		remoteRoot := scope == "remote" && folder && level == 0
 		if folder {
@@ -225,9 +224,9 @@ func (s *Shell) gitRenderRefTree(c *ui.Context, scope string, roots []*gitRefNod
 	}
 	switch {
 	case limited:
-		s.gitRefsMoreRow(c, scope, fmt.Sprintf("Show %d more", total-gitRefRowCap), true)
+		s.gitRefsMoreRow(c, scope, tNowf("Show {0} more", total-gitRefRowCap), true)
 	case opened && !searching && total > gitRefRowCap:
-		s.gitRefsMoreRow(c, scope, "Show fewer", false)
+		s.gitRefsMoreRow(c, scope, tNow("Show fewer"), false)
 	}
 }
 
@@ -285,9 +284,9 @@ type gitEye struct {
 
 func (e *gitEye) label() string {
 	if e.hidden {
-		return "Show in Graph"
+		return tNow("Show in Graph")
 	}
-	return "Hide from Graph"
+	return tNow("Hide from Graph")
 }
 
 // gitTreeRow draws one row on the shared sidebar grid. A stash subject can

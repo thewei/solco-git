@@ -238,7 +238,7 @@ func diagramOf(src string, t *ui.Theme, services ui.Services) mermaidDiagram {
 func drawMermaid(src string, t *ui.Theme) (bmp *ui.Bitmap, w, h float32, why string) {
 	defer func() {
 		if recover() != nil {
-			bmp, w, h, why = nil, 0, 0, "the diagram could not be drawn"
+			bmp, w, h, why = nil, 0, 0, tNow("the diagram could not be drawn")
 		}
 	}()
 	off := false
@@ -252,11 +252,11 @@ func drawMermaid(src string, t *ui.Theme) (bmp *ui.Bitmap, w, h float32, why str
 	}
 	img, err := raster.Draw(d.Data, raster.Options{Scale: mermaidScale, Readable: true, MaxPixels: mermaidPixels})
 	if err != nil {
-		return nil, 0, 0, "the diagram is too large to draw"
+		return nil, 0, 0, tNow("the diagram is too large to draw")
 	}
 	b := img.Bounds()
 	if b.Dx() == 0 || b.Dy() == 0 {
-		return nil, 0, 0, "the diagram is empty"
+		return nil, 0, 0, tNow("the diagram is empty")
 	}
 	return ui.NewBitmap(img), float32(b.Dx()) / mermaidScale, float32(b.Dy()) / mermaidScale, ""
 }
@@ -271,7 +271,7 @@ func mermaidReason(err error) string {
 		}
 		return msg
 	}
-	return "the diagram could not be drawn"
+	return tNow("the diagram could not be drawn")
 }
 
 // mermaidTheme is the diagram's palette: the window theme's colors, with the

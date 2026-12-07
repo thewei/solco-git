@@ -49,9 +49,9 @@ func (s *Shell) confirmDeleteRemoteBranch(ref string) {
 }
 
 var resetModeText = map[gitworkbench.ResetMode][2]string{
-	gitworkbench.ResetSoft:  {"Soft", "Moves the current branch to this commit. The commits after it become staged changes."},
-	gitworkbench.ResetMixed: {"Mixed", "Moves the current branch to this commit. The commits after it become unstaged changes; nothing is deleted."},
-	gitworkbench.ResetHard:  {"Hard", "Moves the current branch to this commit and rewrites the files to match. Needs a clean working tree; the dropped commits stay in Git's reflog."},
+	gitworkbench.ResetSoft:  {N("Soft"), N("Moves the current branch to this commit. The commits after it become staged changes.")},
+	gitworkbench.ResetMixed: {N("Mixed"), N("Moves the current branch to this commit. The commits after it become unstaged changes; nothing is deleted.")},
+	gitworkbench.ResetHard:  {N("Hard"), N("Moves the current branch to this commit and rewrites the files to match. Needs a clean working tree; the dropped commits stay in Git's reflog.")},
 }
 
 func (s *Shell) confirmResetTo(hash, subject string, mode gitworkbench.ResetMode) {
@@ -69,9 +69,9 @@ func (s *Shell) runReset(hash string, mode gitworkbench.ResetMode) {
 		if err != nil {
 			return "", err
 		}
-		note := "Branch reset (" + string(mode) + ")"
+		note := tNowf("Branch reset ({0})", string(mode))
 		if len(previous) >= 7 {
-			note += " — it was at " + previous[:7]
+			note += tNowf(" — it was at {0}", previous[:7])
 		}
 		return note, nil
 	})
@@ -137,7 +137,7 @@ func (s *Shell) savePatch(hash, subject string) {
 	if !gitworkbenchFullHash(hash) {
 		return
 	}
-	s.savePatchFile("Save commit as patch", hash[:8]+"-"+patchFileStem(fallbackText(subject, hash[:8])),
+	s.savePatchFile(tNow("Save commit as patch"), hash[:8]+"-"+patchFileStem(fallbackText(subject, hash[:8])),
 		func(ctx context.Context, root string) ([]byte, error) {
 			return s.git.runner.FormatPatch(ctx, root, hash)
 		})
@@ -145,7 +145,7 @@ func (s *Shell) savePatch(hash, subject string) {
 
 // saveStashPatch writes one stash entry (untracked files included) as a patch.
 func (s *Shell) saveStashPatch(ref, subject string) {
-	s.savePatchFile("Save stash as patch", "stash-"+patchFileStem(stashTitle(subject)),
+	s.savePatchFile(tNow("Save stash as patch"), "stash-"+patchFileStem(stashTitle(subject)),
 		func(ctx context.Context, root string) ([]byte, error) { return s.git.runner.StashPatch(ctx, root, ref) })
 }
 
@@ -156,7 +156,7 @@ func (s *Shell) saveWorkingPatch() {
 	if snap := s.gitSnapshot(); snap != nil && snap.Branch != "" {
 		branch = snap.Branch
 	}
-	s.savePatchFile("Save changes as patch", "changes-"+patchFileStem(branch),
+	s.savePatchFile(tNow("Save changes as patch"), "changes-"+patchFileStem(branch),
 		func(ctx context.Context, root string) ([]byte, error) { return s.git.runner.WorkingPatch(ctx, root) })
 }
 
@@ -348,12 +348,12 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 	if !d.open {
 		return
 	}
-	title, action := "Add Remote", "Add"
+	title, action := tNow("Add Remote"), tNow("Add")
 	switch d.mode {
 	case "url":
-		title, action = "Edit Remote URL", "Save"
+		title, action = tNow("Edit Remote URL"), tNow("Save")
 	case "rename":
-		title, action = "Rename Remote", "Rename"
+		title, action = tNow("Rename Remote"), tNow("Rename")
 	}
 	ui.Modal(c, &d.open, func() {
 		modalTitle(c, title)
@@ -447,7 +447,7 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 func submoduleBadge(st gitworkbench.SubmoduleState) string {
 	switch st {
 	case gitworkbench.SubmoduleUninitialized:
-		return "not set up"
+		return tNow("not set up")
 	case gitworkbench.SubmoduleModified:
 		return "moved"
 	case gitworkbench.SubmoduleConflict:
@@ -471,9 +471,9 @@ func (s *Shell) submodulesSection(c *ui.Context) {
 			s.gitTreeRow(c, gitTreeItem{title: filepath.Base(sub.Path), tooltip: sub.Path + "  " + sub.Commit[:min(8, len(sub.Commit))],
 				kind: "Submodule", glyph: iconFolder, badge: submoduleBadge(sub.State)}, func() {},
 				func(m *ui.Menu) {
-					update := "Update Submodule"
+					update := tNow("Update Submodule")
 					if sub.State == gitworkbench.SubmoduleUninitialized {
-						update = "Set Up Submodule"
+						update = tNow("Set Up Submodule")
 					}
 					if m.Item(update).Disabled(s.git.opBusy).Chosen() {
 						s.runGitNetworkOp("Update Submodule", func(ctx context.Context, root string) (string, error) {
@@ -555,9 +555,9 @@ func (s *Shell) fileSheet(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	title := "History of " + filepath.Base(f.path)
+	title := tNowf("History of {0}", filepath.Base(f.path))
 	if f.mode == "blame" {
-		title = "Blame " + filepath.Base(f.path)
+		title = tNowf("Blame {0}", filepath.Base(f.path))
 	}
 	ui.Modal(c, &f.open, func() {
 		w, h := modalBounds(c, 760, 520, 340, 240)
@@ -800,13 +800,13 @@ func (s *Shell) rebaseRowView(c *ui.Context, r *rebaseSheetState, i int) {
 		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 			k := gorexColorsOf(t.Dark)
 			if i == 0 {
-				gorexIconButtonDisabled(c, k, iconChevronUp, "Move Up", "Move Up", gorexRowBtn, gorexRowGlyph)
-			} else if gorexIconButton(c, k, iconChevronUp, "Move Up", "Move Up", false, gorexRowBtn, gorexRowGlyph).Clicked() {
+				gorexIconButtonDisabled(c, k, iconChevronUp, T(c, "Move Up"), T(c, "Move Up"), gorexRowBtn, gorexRowGlyph)
+			} else if gorexIconButton(c, k, iconChevronUp, T(c, "Move Up"), T(c, "Move Up"), false, gorexRowBtn, gorexRowGlyph).Clicked() {
 				r.move(i, -1)
 			}
 			if i == len(r.rows)-1 {
-				gorexIconButtonDisabled(c, k, iconChevronDown, "Move Down", "Move Down", gorexRowBtn, gorexRowGlyph)
-			} else if gorexIconButton(c, k, iconChevronDown, "Move Down", "Move Down", false, gorexRowBtn, gorexRowGlyph).Clicked() {
+				gorexIconButtonDisabled(c, k, iconChevronDown, T(c, "Move Down"), T(c, "Move Down"), gorexRowBtn, gorexRowGlyph)
+			} else if gorexIconButton(c, k, iconChevronDown, T(c, "Move Down"), T(c, "Move Down"), false, gorexRowBtn, gorexRowGlyph).Clicked() {
 				r.move(i, 1)
 			}
 			selectField(c, &row.action, rebaseActions).Width(96).Label(Tf(c, "Action for {0}", row.commit.Short))
@@ -880,21 +880,21 @@ func (s *Shell) gdFileLogItems(m *ui.Menu, cf *gitworkbench.ChangeFile) {
 var autoFetchChoices = []struct {
 	label   string
 	minutes int
-}{{"Off", 0}, {"Every 5 minutes", 5}, {"Every 15 minutes", 15}, {"Every 30 minutes", 30}, {"Every hour", 60}}
+}{{N("Off"), 0}, {N("Every 5 minutes"), 5}, {N("Every 15 minutes"), 15}, {N("Every 30 minutes"), 30}, {N("Every hour"), 60}}
 
 func autoFetchLabel(minutes int) string {
 	for _, ch := range autoFetchChoices {
 		if ch.minutes == minutes {
-			return ch.label
+			return tNow(ch.label)
 		}
 	}
-	return autoFetchChoices[0].label
+	return tNow(autoFetchChoices[0].label)
 }
 
 func autoFetchLabels() []string {
 	out := make([]string, len(autoFetchChoices))
 	for i, ch := range autoFetchChoices {
-		out[i] = ch.label
+		out[i] = tNow(ch.label)
 	}
 	return out
 }

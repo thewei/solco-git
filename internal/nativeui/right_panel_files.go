@@ -15,7 +15,7 @@ import (
 func (s *Shell) filesToolView(c *ui.Context) {
 	root := s.rightPanel.currentRoot
 	if root == "" {
-		emptyState(c, "No folder", "Open a repository to browse its files.")
+		emptyState(c, T(c, "No folder"), T(c, "Open a repository to browse its files."))
 		return
 	}
 	s.requestIgnoreSet()
@@ -51,13 +51,13 @@ func (s *Shell) filesTreeToolbar(c *ui.Context) {
 		// open a naming dialog advertise it) — F160. The buttons are the
 		// shared dense icon button (2026-10-14): its on state is the same
 		// neutral chip every toggle wears, not a private accent tint.
-		if gorexIconButton(c, k, iconFilePlus, "New File…", "New File…", false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
+		if gorexIconButton(c, k, iconFilePlus, T(c, "New File…"), T(c, "New File…"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 			s.filesNewFile(s.rightPanel.currentRoot)
 		}
-		if gorexIconButton(c, k, iconFolderPlus, "New Folder…", "New Folder…", false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
+		if gorexIconButton(c, k, iconFolderPlus, T(c, "New Folder…"), T(c, "New Folder…"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 			s.filesNewFolder(s.rightPanel.currentRoot)
 		}
-		if gorexIconButton(c, k, iconEyeOff, "Show ignored files", "Show ignored files",
+		if gorexIconButton(c, k, iconEyeOff, T(c, "Show ignored files"), T(c, "Show ignored files"),
 			s.rightPanel.showIgnored, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 			s.rightPanel.showIgnored = !s.rightPanel.showIgnored
 			// The search follows the toggle: what it may look into changed.
@@ -135,7 +135,7 @@ func (s *Shell) requestDirectory(dir string) {
 			if s.rightPanel.dirErrors == nil {
 				s.rightPanel.dirErrors = make(map[string]string)
 			}
-			s.rightPanel.dirErrors[dir] = "Can't read folder"
+			s.rightPanel.dirErrors[dir] = tNow("Can't read folder")
 			return
 		}
 		delete(s.rightPanel.dirErrors, dir)
@@ -166,7 +166,7 @@ func (s *Shell) beginDirectoryLoad(dir, root string, gen uint64) {
 				if s.rightPanel.dirErrors == nil {
 					s.rightPanel.dirErrors = map[string]string{}
 				}
-				s.rightPanel.dirErrors[dir] = "Can't read folder"
+				s.rightPanel.dirErrors[dir] = tNow("Can't read folder")
 				return
 			}
 			delete(s.rightPanel.dirErrors, dir)
@@ -263,10 +263,10 @@ func (s *Shell) renderDirectoryLevel(c *ui.Context, dir string, level int) {
 
 	switch visible := countVisible(entries, func(e filesview.Entry) bool { return s.filesIgnored(e) }); {
 	case len(entries) == 0:
-		filesMutedRow(c, "Empty", level)
+		filesMutedRow(c, T(c, "Empty"), level)
 		return
 	case visible == 0:
-		filesMutedRow(c, "Hidden by ignore rules", level)
+		filesMutedRow(c, T(c, "Hidden by ignore rules"), level)
 		return
 	}
 

@@ -23,7 +23,7 @@ func (s *Shell) filesPage(c *ui.Context) {
 	ui.Column(c).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 		switch {
 		case root == "":
-			emptyState(c, "No folder", "Open a repository to browse its files.")
+			emptyState(c, T(c, "No folder"), T(c, "Open a repository to browse its files."))
 		case selected == "":
 			s.filesStart(c, root)
 		default:
@@ -52,9 +52,9 @@ func (s *Shell) filesPreviewBody(c *ui.Context, selected string) {
 			s.filesPreviewFoot(c)
 		} else {
 			t := c.Theme()
-			kind := "Rendered Markdown"
+			kind := tNow("Rendered Markdown")
 			if st.nativeSVG != nil {
-				kind = "SVG Preview"
+				kind = tNow("SVG Preview")
 			}
 			ui.Row(c).FillWidth().Height(24).Shrink(0).Padding(0, 12).Gap(10).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(s.tokens(t.Dark).BorderSubtle).Children(func() {

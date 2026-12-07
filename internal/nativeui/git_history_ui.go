@@ -41,7 +41,9 @@ type historySheetState struct {
 	needsMsg bool
 }
 
-const historyUndoHint = " If it goes wrong, Repository ▸ Undo Git Action (⌥⌘Z) puts the branch back."
+func historyUndoHint() string {
+	return " " + tNow("If it goes wrong, Repository ▸ Undo Git Action (⌥⌘Z) puts the branch back.")
+}
 
 // commitChosen reports whether a commit is among the ⌘ / ⇧ choice.
 func (s *Shell) commitChosen(hash string) bool { return s.commitChoice[hash] }
@@ -247,7 +249,7 @@ func (s *Shell) readHistory(name string, read func(ctx context.Context, root str
 				return
 			}
 			if err != nil {
-				s.pendingToast = name + ": " + gitFailureText(err)
+				s.pendingToast = tNow(name) + ": " + gitFailureText(err)
 				return
 			}
 			s.closeTransientModals()
@@ -262,15 +264,15 @@ func publishedWarning(published []string) string {
 	if len(published) == 0 {
 		return ""
 	}
-	return itoa(len(published)) + " of these commits are already on a remote. Rewriting them means the branch can no longer be pushed without forcing, which Solco Git does not do yet."
+	return tNowf("{0} of these commits are already on a remote. Rewriting them means the branch can no longer be pushed without forcing, which Solco Git does not do yet.", itoa(len(published)))
 }
 
-var historyVerbs = map[gitworkbench.HistoryAction][2]string{
-	gitworkbench.HistoryReword: {"Reword Commit", "Reword"},
-	gitworkbench.HistorySquash: {"Squash Commits", "Squash"},
-	gitworkbench.HistoryFixup:  {"Fixup Commits", "Fixup"},
-	gitworkbench.HistoryDrop:   {"Drop Commits", "Drop"},
-	gitworkbench.HistoryMove:   {"Move Commits", "Move"},
+var historyVerbs = map[gitworkbench.HistoryAction][3]string{
+	gitworkbench.HistoryReword: {N("Reword Commit"), N("Reword"), N("Reword Commit?")},
+	gitworkbench.HistorySquash: {N("Squash Commits"), N("Squash"), N("Squash Commits?")},
+	gitworkbench.HistoryFixup:  {N("Fixup Commits"), N("Fixup"), N("Fixup Commits?")},
+	gitworkbench.HistoryDrop:   {N("Drop Commits"), N("Drop"), N("Drop Commits?")},
+	gitworkbench.HistoryMove:   {N("Move Commits"), N("Move"), N("Move Commits?")},
 }
 
 // openHistoryRewrite previews op on the loaded commits and, when it is
@@ -283,7 +285,7 @@ func (s *Shell) openHistoryRewrite(op gitworkbench.HistoryOp) {
 	verb := historyVerbs[op.Action]
 	preview, err := gitworkbench.PreviewHistory(s.git.commits, op)
 	if err != nil {
-		s.pendingToast = verb[0] + ": " + gitFailureText(err)
+		s.pendingToast = tNow(verb[0]) + ": " + gitFailureText(err)
 		return
 	}
 	s.readHistory(verb[0], func(ctx context.Context, root string) (historySheetState, error) {
@@ -293,10 +295,10 @@ func (s *Shell) openHistoryRewrite(op gitworkbench.HistoryOp) {
 			lines = append(lines, previewLine(r))
 		}
 		return historySheetState{
-			title:   verb[0] + "?",
+			title:   tNow(verb[2]),
 			intro:   historyIntro(op, preview),
 			warn:    publishedWarning(published),
-			confirm: verb[1],
+			confirm: tNow(verb[1]),
 			lines:   lines,
 			above:   preview.Above,
 			name:    verb[0],
@@ -305,18 +307,22 @@ func (s *Shell) openHistoryRewrite(op gitworkbench.HistoryOp) {
 					return "", err
 				}
 				s.afterHistoryRewrite()
-				return verb[1] + " done", nil
+				return tNowf("{0} done", tNow(verb[1])), nil
 			},
 		}, nil
 	})
 }
 
 func historyIntro(op gitworkbench.HistoryOp, p gitworkbench.HistoryPreview) string {
-	text := "This is how the branch looks afterwards, newest first."
+	text := tNow("This is how the branch looks afterwards, newest first.")
 	if p.Above > 0 {
-		text += " The " + itoa(p.Above) + " newer commit" + pluralS(p.Above) + " above " + map[bool]string{true: "is", false: "are"}[p.Above == 1] + " replayed on top and get new hashes."
+		if p.Above == 1 {
+			text += " " + tNow("The newer commit above is replayed on top and gets new hashes.")
+		} else {
+			text += " " + tNowf("The {0} newer commits above are replayed on top and get new hashes.", itoa(p.Above))
+		}
 	}
-	return text + " If anything conflicts, the rewrite is cancelled and nothing changes. Needs a clean working tree." + historyUndoHint
+	return text + " " + tNow("If anything conflicts, the rewrite is cancelled and nothing changes. Needs a clean working tree.") + historyUndoHint()
 }
 
 func previewLine(r gitworkbench.HistoryPreviewRow) historyLine {
@@ -325,7 +331,7 @@ func previewLine(r gitworkbench.HistoryPreviewRow) historyLine {
 	case gitworkbench.ChangeSquashed, gitworkbench.ChangeFixedUp:
 		tag += " → " + r.Into
 	case gitworkbench.ChangeAbsorbs:
-		tag = "takes " + itoa(r.Absorbed)
+		tag = tNowf("takes {0}", itoa(r.Absorbed))
 	}
 	return historyLine{tag: tag, text: r.Short + "  " + r.Subject, struck: r.Removed}
 }
@@ -361,11 +367,11 @@ func (s *Shell) openReword(cm gitworkbench.CommitInfo) {
 		}
 		published, _ := s.git.runner.PublishedCommits(ctx, root, []string{cm.Hash})
 		return historySheetState{
-			title:    "Reword Commit?",
-			intro:    "Changes the message of " + cm.Short + ". The commits above it are replayed and get new hashes. If anything conflicts, nothing changes." + historyUndoHint,
+			title:    tNow("Reword Commit?"),
+			intro:    tNowf("Changes the message of {0}. The commits above it are replayed and get new hashes. If anything conflicts, nothing changes.", cm.Short) + historyUndoHint(),
 			warn:     publishedWarning(published),
-			confirm:  "Reword",
-			field:    "New message for " + cm.Short,
+			confirm:  tNow("Reword"),
+			field:    tNowf("New message for {0}", cm.Short),
 			msg:      body,
 			needsMsg: true,
 			name:     "Reword Commit",
@@ -376,7 +382,7 @@ func (s *Shell) openReword(cm gitworkbench.CommitInfo) {
 					return "", err
 				}
 				s.afterHistoryRewrite()
-				return "Reworded " + cm.Short, nil
+				return tNowf("Reworded {0}", cm.Short), nil
 			},
 		}, nil
 	})
@@ -397,10 +403,10 @@ func (s *Shell) openAmendInto(cm gitworkbench.CommitInfo) {
 		published, _ := s.git.runner.PublishedCommits(ctx, root, []string{cm.Hash})
 		lines := append([]historyLine{{tag: "into", text: cm.Short + "  " + cm.Subject}}, files...)
 		return historySheetState{
-			title:   "Amend Staged Changes Into " + cm.Short + "?",
-			intro:   "The staged changes become part of this commit, and the commits above it are replayed on top (new hashes). If anything conflicts, nothing changes and the changes stay staged." + historyUndoHint,
+			title:   tNowf("Amend Staged Changes Into {0}?", cm.Short),
+			intro:   tNow("The staged changes become part of this commit, and the commits above it are replayed on top (new hashes). If anything conflicts, nothing changes and the changes stay staged.") + historyUndoHint(),
 			warn:    publishedWarning(published),
-			confirm: "Amend",
+			confirm: tNow("Amend"),
 			lines:   lines,
 			name:    "Amend",
 			run: func(ctx context.Context, root, _ string) (string, error) {
@@ -408,7 +414,7 @@ func (s *Shell) openAmendInto(cm gitworkbench.CommitInfo) {
 					return "", err
 				}
 				s.afterHistoryRewrite()
-				return "Amended " + cm.Short, nil
+				return tNowf("Amended {0}", cm.Short), nil
 			},
 		}, nil
 	})
@@ -445,9 +451,9 @@ func (s *Shell) openCherryPickMany(chosen []string) {
 	s.closeTransientModals()
 	s.gitMore.history = historySheetState{
 		open:    true,
-		title:   "Cherry-pick " + itoa(len(oldestFirst)) + " Commits?",
-		intro:   "Applies them to the current branch in this order. Needs a clean working tree. If one conflicts, the pick stops there and the merge banner offers Continue, Skip and Abort.",
-		confirm: "Cherry-pick",
+		title:   tNowf("Cherry-pick {0:Commit|Commits}?", len(oldestFirst)),
+		intro:   tNow("Applies them to the current branch in this order. Needs a clean working tree. If one conflicts, the pick stops there and the merge banner offers Continue, Skip and Abort."),
+		confirm: tNow("Cherry-pick"),
 		lines:   lines,
 		name:    "Cherry-pick Commits",
 		run: func(ctx context.Context, root, _ string) (string, error) {
@@ -455,7 +461,7 @@ func (s *Shell) openCherryPickMany(chosen []string) {
 				return "", err
 			}
 			s.applyOnUI(s.clearCommitChoice)
-			return "Cherry-picked " + itoa(len(oldestFirst)) + " commits", nil
+			return tNowf("Cherry-picked {0} commits", itoa(len(oldestFirst))), nil
 		},
 	}
 }

@@ -47,33 +47,33 @@ func (s *Shell) openKeyHelpForView() {
 
 func globalShortcutRows() []keyAction {
 	return []keyAction{
-		{caps: acceleratorKeycaps(accelChanges), label: "Changes view"},
-		{caps: acceleratorKeycaps(accelCommits), label: "Commits view"},
-		{caps: acceleratorKeycaps(accelFiles), label: "Files view"},
-		{caps: sidebarToggleBinding.keycaps(), label: "Toggle Sidebar"},
-		{caps: acceleratorKeycaps(accelTerminal), label: "Toggle Terminal"},
-		{caps: acceleratorKeycaps(accelGoToFile), label: "Go to File…"},
-		{caps: acceleratorKeycaps(accelFindInFiles), label: "Find in Files…"},
-		{caps: acceleratorKeycaps(accelQuickLaunch), label: "Quick Launch…"},
-		{caps: acceleratorKeycaps(accelRefresh), label: "Refresh current view"},
-		{caps: acceleratorKeycaps(accelBack), label: "Navigate Back"},
-		{caps: acceleratorKeycaps(accelForward), label: "Navigate Forward"},
-		{caps: acceleratorKeycaps(accelNextRepository), label: "Next Repository"},
-		{caps: acceleratorKeycaps(accelPrevRepository), label: "Previous Repository"},
-		{caps: acceleratorKeycaps(accelUndoGit), label: "Undo Git Action…"},
-		{caps: acceleratorKeycaps(accelRedoGit), label: "Redo Git Action…"},
-		{caps: acceleratorKeycaps(accelSettings), label: "Settings…"},
+		{caps: acceleratorKeycaps(accelChanges), label: N("Changes view")},
+		{caps: acceleratorKeycaps(accelCommits), label: N("Commits view")},
+		{caps: acceleratorKeycaps(accelFiles), label: N("Files view")},
+		{caps: sidebarToggleBinding.keycaps(), label: N("Toggle Sidebar")},
+		{caps: acceleratorKeycaps(accelTerminal), label: N("Toggle Terminal")},
+		{caps: acceleratorKeycaps(accelGoToFile), label: N("Go to File…")},
+		{caps: acceleratorKeycaps(accelFindInFiles), label: N("Find in Files…")},
+		{caps: acceleratorKeycaps(accelQuickLaunch), label: N("Quick Launch…")},
+		{caps: acceleratorKeycaps(accelRefresh), label: N("Refresh current view")},
+		{caps: acceleratorKeycaps(accelBack), label: N("Navigate Back")},
+		{caps: acceleratorKeycaps(accelForward), label: N("Navigate Forward")},
+		{caps: acceleratorKeycaps(accelNextRepository), label: N("Next Repository")},
+		{caps: acceleratorKeycaps(accelPrevRepository), label: N("Previous Repository")},
+		{caps: acceleratorKeycaps(accelUndoGit), label: N("Undo Git Action…")},
+		{caps: acceleratorKeycaps(accelRedoGit), label: N("Redo Git Action…")},
+		{caps: acceleratorKeycaps(accelSettings), label: N("Settings…")},
 	}
 }
 
 func editorShortcutRows() []keyAction {
 	return []keyAction{
-		{caps: []string{"⌘", "F"}, label: "Find in Diff / File"},
-		{caps: acceleratorKeycaps(accelSave), label: "Save open file"},
-		{caps: acceleratorKeycaps(accelSaveAs), label: "Save As…"},
-		{caps: []string{"F12"}, label: "Go to Definition (LSP)"},
-		{caps: []string{"F2"}, label: "Rename Symbol (LSP)"},
-		{caps: []string{"⌥", "⇧", "F"}, label: "Format Document (LSP)"},
+		{caps: []string{"⌘", "F"}, label: N("Find in Diff / File")},
+		{caps: acceleratorKeycaps(accelSave), label: N("Save open file")},
+		{caps: acceleratorKeycaps(accelSaveAs), label: N("Save As…")},
+		{caps: []string{"F12"}, label: N("Go to Definition (LSP)")},
+		{caps: []string{"F2"}, label: N("Rename Symbol (LSP)")},
+		{caps: []string{"⌥", "⇧", "F"}, label: N("Format Document (LSP)")},
 	}
 }
 
@@ -109,8 +109,8 @@ func (s *Shell) keyHelpSheet(c *ui.Context) {
 						s.keyHelpGroup(c, keysRefs.title(), own)
 						s.keyHelpGroup(c, keysAny.title(), anywhere)
 					case 3:
-						s.keyHelpGroup(c, "Window & Navigation", globalShortcutRows())
-						s.keyHelpGroup(c, "Editor & LSP", editorShortcutRows())
+						s.keyHelpGroup(c, T(c, "Window & Navigation"), globalShortcutRows())
+						s.keyHelpGroup(c, T(c, "Editor & LSP"), editorShortcutRows())
 					default:
 						ctx := st.ctx
 						if ctx == keysDiff || ctx == keysRefs {
@@ -140,11 +140,11 @@ func (s *Shell) keyHelpGroup(c *ui.Context, title string, rows []keyAction) {
 	}
 	t := c.Theme()
 	ui.Column(c).FillWidth().Gap(Spacing().XS).Children(func() {
-		ui.Text(c, title).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(t.TextMuted)
+		ui.Text(c, T(c, title)).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(t.TextMuted)
 		for _, a := range rows {
 			ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center).Padding(2, 0).Children(func() {
 				ui.Row(c).Width(132).Shrink(0).Children(func() { tipKeycaps(c, a.caps, t.Dark, t.Text) })
-				ui.Text(c, a.label).FontSize(Typography().Body).Grow(1).MinWidth(0)
+				ui.Text(c, T(c, a.label)).FontSize(Typography().Body).Grow(1).MinWidth(0)
 			})
 		}
 	})

@@ -64,7 +64,7 @@ func (s *Shell) commandLogSheet(c *ui.Context) {
 				}).Grow(1).MinHeight(0)
 			}
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Checkbox(c, &st.reads, "Show reads")
+				ui.Checkbox(c, &st.reads, T(c, "Show reads"))
 				ui.Spacer(c)
 				if regularButton(c, T(c, "Copy All")).Disabled(len(entries) == 0).Clicked() {
 					s.copyTextToClipboard(commandLogText(entries))
@@ -115,9 +115,9 @@ func (s *Shell) commandLogRow(c *ui.Context, e gitworkbench.CommandEntry) {
 func commandLogTip(e gitworkbench.CommandEntry) string {
 	tip := e.Line()
 	if e.Failed() {
-		tip += "\nfailed: " + string(e.Failure) + ", exit " + itoa(e.ExitCode)
+		tip += tNowf("\nfailed: {0}, exit {1}", string(e.Failure), itoa(e.ExitCode))
 	}
-	return tip + "\nClick to copy"
+	return tNowf("{0}\nClick to copy", tip)
 }
 
 // commandLogText is Copy All: one command per line, oldest first, so it reads

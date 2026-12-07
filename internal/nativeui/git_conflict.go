@@ -248,13 +248,13 @@ func (s *Shell) conflictStatus(c *ui.Context) {
 	text := ""
 	switch {
 	case cs.edited():
-		text = "Result edited by hand"
+		text = tNow("Result edited by hand")
 	case len(cs.hunks) == 0:
-		text = "No conflict markers found"
+		text = tNow("No conflict markers found")
 	case cs.undecided() > 0:
-		text = itoa(cs.undecided()) + " of " + itoa(len(cs.hunks)) + " conflicts left"
+		text = tNowf("{0} of {1} conflicts left", itoa(cs.undecided()), itoa(len(cs.hunks)))
 	default:
-		text = "All " + itoa(len(cs.hunks)) + " conflicts decided"
+		text = tNowf("All {0} conflicts decided", itoa(len(cs.hunks)))
 	}
 	ui.Text(c, text).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine()
 }
@@ -284,7 +284,7 @@ func (s *Shell) conflictEditor(c *ui.Context) {
 	ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, T(c, "Choose what each conflict becomes; the Result below follows.")).
 			FontSize(Typography().BodySmall).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-		ui.Checkbox(c.Key("conflict-base"), &cs.showBase, "Show base")
+		ui.Checkbox(c.Key("conflict-base"), &cs.showBase, T(c, "Show base"))
 	})
 	ui.List(c, &cs.list, len(cs.rows), func(i int) {
 		if i < 0 || i >= len(cs.rows) {
@@ -384,18 +384,18 @@ func (s *Shell) conflictHunkCard(c *ui.Context, n int) {
 				}
 				b.Disabled(locked)
 				if locked {
-					tip = "Result was edited manually — click Reset Result to use hunk choices again"
+					tip = tNow("Result was edited manually — click Reset Result to use hunk choices again")
 				}
 				tipped(c, b, tip)
 				if b.Clicked() {
 					cs.choose(n, ch)
 				}
 			}
-			pick("Current", gitworkbench.ChoiceOurs, "Keep the current branch's lines")
-			pick("Incoming", gitworkbench.ChoiceTheirs, "Take the incoming lines")
-			pick("Both", gitworkbench.ChoiceBoth, "Current lines, then incoming lines")
+			pick(tNow("Current"), gitworkbench.ChoiceOurs, tNow("Keep the current branch's lines"))
+			pick(tNow("Incoming"), gitworkbench.ChoiceTheirs, tNow("Take the incoming lines"))
+			pick(tNow("Both"), gitworkbench.ChoiceBoth, tNow("Current lines, then incoming lines"))
 			if cs.showBase {
-				pick("Base", gitworkbench.ChoiceBase, "Go back to the common ancestor's lines")
+				pick(tNow("Base"), gitworkbench.ChoiceBase, tNow("Go back to the common ancestor's lines"))
 			}
 		})
 		limit := conflictShownLines
@@ -433,15 +433,15 @@ func conflictSide(c *ui.Context, title, text string, bg, bar, color ui.Color, li
 func conflictChoiceLabel(ch gitworkbench.HunkChoice) (string, StatusTone) {
 	switch ch {
 	case gitworkbench.ChoiceOurs:
-		return "Current", ToneSuccess
+		return tNow("Current"), ToneSuccess
 	case gitworkbench.ChoiceTheirs:
-		return "Incoming", ToneInfo
+		return tNow("Incoming"), ToneInfo
 	case gitworkbench.ChoiceBoth:
-		return "Both", ToneInfo
+		return tNow("Both"), ToneInfo
 	case gitworkbench.ChoiceBase:
-		return "Base", ToneNeutral
+		return tNow("Base"), ToneNeutral
 	}
-	return "Undecided", ToneWarning
+	return tNow("Undecided"), ToneWarning
 }
 
 func (s *Shell) applyConflictResult(content string) {

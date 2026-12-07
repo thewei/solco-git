@@ -54,27 +54,27 @@ func (s *Shell) openWorktreeRemove(path string) {
 // worktreeRemovePrompt is the dialog's title, body and buttons for what a
 // removal would lose. modes[i] is what button i does (Cancel is always 0).
 func worktreeRemovePrompt(info gitworkbench.WorktreeRemoval) (title, message string, buttons []ui.AlertButton, modes []gitworkbench.WorktreeRemoveMode) {
-	title = "Remove Worktree “" + filepath.Base(info.Path) + "”?"
+	title = tNowf("Remove Worktree “{0}”?", filepath.Base(info.Path))
 	var b strings.Builder
-	b.WriteString("Deletes the folder " + info.Path + ".")
+	b.WriteString(tNowf("Deletes the folder {0}.", info.Path))
 	switch {
 	case info.Detached && info.OnlyHere:
-		b.WriteString("\n\nIt is detached at " + shortHash(info.Head) + ", a commit no branch, remote or tag reaches. Once the folder is gone it can only be found in the reflog.")
+		b.WriteString("\n\n" + tNowf("It is detached at {0}, a commit no branch, remote or tag reaches. Once the folder is gone it can only be found in the reflog.", shortHash(info.Head)))
 	case info.Detached:
-		b.WriteString("\n\nIt is detached at " + shortHash(info.Head) + ", which is already on a branch: no commit is lost.")
+		b.WriteString("\n\n" + tNowf("It is detached at {0}, which is already on a branch: no commit is lost.", shortHash(info.Head)))
 	default:
-		b.WriteString(" The branch it had checked out stays.")
+		b.WriteString(" " + tNow("The branch it had checked out stays."))
 	}
-	buttons = []ui.AlertButton{{Label: "Cancel"}}
+	buttons = []ui.AlertButton{{Label: tNow("Cancel")}}
 	modes = []gitworkbench.WorktreeRemoveMode{gitworkbench.WorktreeRemoveClean}
 	if !info.Dirty() {
-		buttons = append(buttons, ui.AlertButton{Label: "Remove"})
+		buttons = append(buttons, ui.AlertButton{Label: tNow("Remove")})
 		modes = append(modes, gitworkbench.WorktreeRemoveClean)
 		return title, b.String(), buttons, modes
 	}
 	b.WriteString("\n\n" + worktreeChangeSummary(info))
-	b.WriteString("\n\nStash saves all of them, untracked files included, in this repository's stash. Discard deletes them for good.")
-	buttons = append(buttons, ui.AlertButton{Label: "Stash & Remove"}, ui.AlertButton{Label: "Discard & Remove", Destructive: true})
+	b.WriteString("\n\n" + tNow("Stash saves all of them, untracked files included, in this repository's stash. Discard deletes them for good."))
+	buttons = append(buttons, ui.AlertButton{Label: tNow("Stash & Remove")}, ui.AlertButton{Label: tNow("Discard & Remove"), Destructive: true})
 	modes = append(modes, gitworkbench.WorktreeRemoveStash, gitworkbench.WorktreeRemoveDiscard)
 	return title, b.String(), buttons, modes
 }
@@ -84,12 +84,12 @@ func worktreeChangeSummary(info gitworkbench.WorktreeRemoval) string {
 	total := info.Modified + info.Untracked
 	var parts []string
 	if info.Modified > 0 {
-		parts = append(parts, itoa(info.Modified)+" modified")
+		parts = append(parts, tNowf("{0} modified", itoa(info.Modified)))
 	}
 	if info.Untracked > 0 {
-		parts = append(parts, itoa(info.Untracked)+" untracked")
+		parts = append(parts, tNowf("{0} untracked", itoa(info.Untracked)))
 	}
-	out := "It has " + plural(total, "uncommitted change", "uncommitted changes") + " (" + strings.Join(parts, ", ") + ")"
+	out := tNowf("It has {0:uncommitted change|uncommitted changes} ({1})", total, strings.Join(parts, ", "))
 	if len(info.Files) == 0 {
 		return out + "."
 	}
@@ -103,7 +103,7 @@ func worktreeChangeSummary(info gitworkbench.WorktreeRemoval) string {
 	}
 	out += ": " + strings.Join(names, ", ")
 	if rest := total - len(shown); rest > 0 {
-		out += " and " + itoa(rest) + " more"
+		out += tNowf(" and {0} more", itoa(rest))
 	}
 	return out + "."
 }

@@ -9,7 +9,6 @@ package nativeui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -72,7 +71,7 @@ func (s *Shell) viewTabs(c *ui.Context) {
 					row, ink := materialNavRow(c, &chosen, i, label, s.sidebarRowHeight())
 					tip := label
 					if count > 0 {
-						tip += " · " + pluralFiles(count)
+						tip += tNowf(" · {0:file|files}", count)
 					}
 					tipped(c, row, tip, tipKeys(acceleratorKeycaps(v.accel)))
 					row.Children(func() {
@@ -100,14 +99,14 @@ func (s *Shell) viewTabs(c *ui.Context) {
 func (s *Shell) sidebarTools() (search *headerSearch, refreshLabel string, refresh func()) {
 	if s.currentView() == viewFiles {
 		return &headerSearch{
-			Query: &s.filesSearch.query, Open: &s.filesSearch.open, Label: "Search files", Button: "Search files",
+			Query: &s.filesSearch.query, Open: &s.filesSearch.open, Label: tNow("Search files"), Button: tNow("Search files"),
 			Changed: s.filesSearchChanged, Submit: s.filesSearchOpenFirst,
-		}, "Refresh files", s.refreshFiles
+		}, tNow("Refresh files"), s.refreshFiles
 	}
 	return &headerSearch{
-		Query: &s.gitRefsFilter, Open: &s.gitRefsSearchOpen, Label: "Filter Git references", Button: "Search references",
+		Query: &s.gitRefsFilter, Open: &s.gitRefsSearchOpen, Label: tNow("Filter Git references"), Button: tNow("Search references"),
 		Changed: s.gitRefsFilterChanged,
-	}, "Refresh repository", s.refreshGitChanges
+	}, tNow("Refresh repository"), s.refreshGitChanges
 }
 
 // sidebarSearchField is the sidebar's head: nothing until the search in the
@@ -157,7 +156,7 @@ func (s *Shell) sidebarFoot(c *ui.Context) {
 		} else {
 			ui.Spacer(c)
 		}
-		settings := gorexIconButton(c, k, iconSettings, "Settings", "", false, gorexIconBtn, gorexIconGlyph)
+		settings := gorexIconButton(c, k, iconSettings, T(c, "Settings"), "", false, gorexIconBtn, gorexIconGlyph)
 		tipped(c, settings, T(c, "Settings"), tipKeys(acceleratorKeycaps(accelSettings)))
 		if settings.Clicked() && s.w != nil {
 			s.w.openSettings()
@@ -169,7 +168,7 @@ func (s *Shell) sidebarFoot(c *ui.Context) {
 // say — when the remotes were last fetched (the line the sidebar's foot wore
 // before the repository chip took its place).
 func (s *Shell) fetchTip() string {
-	tip := "Fetch from the remote"
+	tip := tNow("Fetch from the remote")
 	if label, can := s.fetchedLabel(); can {
 		tip += " — " + label
 	}
@@ -181,38 +180,32 @@ func (s *Shell) fetchTip() string {
 func (s *Shell) fetchedLabel() (text string, canFetch bool) {
 	g := s.git
 	if g == nil || g.root == "" {
-		return "No repository", false
+		return tNow("No repository"), false
 	}
 	if len(g.remotes) == 0 {
-		return "No remote", false
+		return tNow("No remote"), false
 	}
 	if !g.fetchedOK {
-		return "Not fetched yet", true
+		return tNow("Not fetched yet"), true
 	}
-	return "Fetched " + fetchedAgo(timeNow().Sub(g.fetchedAt)), true
+	return tNowf("Fetched {0}", fetchedAgo(timeNow().Sub(g.fetchedAt))), true
 }
 
 // fetchedAgo is how long ago a fetch was, as the footer says it.
 func fetchedAgo(d time.Duration) string {
-	unit := func(n int, one, many string) string {
-		if n == 1 {
-			return fmt.Sprintf("1 %s ago", one)
-		}
-		return fmt.Sprintf("%d %s ago", n, many)
-	}
 	switch {
 	case d < time.Minute:
-		return "just now"
+		return tNow("just now")
 	case d < time.Hour:
-		return unit(int(d/time.Minute), "min", "min")
+		return tNowf("{0} min ago", int(d/time.Minute))
 	case d < 24*time.Hour:
-		return unit(int(d/time.Hour), "hr", "hr")
+		return tNowf("{0} hr ago", int(d/time.Hour))
 	case d < 30*24*time.Hour:
-		return unit(int(d/(24*time.Hour)), "day", "days")
+		return tNowf("{0:day|days} ago", int(d/(24*time.Hour)))
 	case d < 365*24*time.Hour:
-		return unit(int(d/(30*24*time.Hour)), "month", "months")
+		return tNowf("{0:month|months} ago", int(d/(30*24*time.Hour)))
 	}
-	return unit(int(d/(365*24*time.Hour)), "year", "years")
+	return tNowf("{0:year|years} ago", int(d/(365*24*time.Hour)))
 }
 
 // checkFetchedAt re-reads the footer's fetch time off the UI lane: at most
@@ -248,7 +241,7 @@ func (s *Shell) branchChip(c *ui.Context) ui.Element {
 	t := c.Theme()
 	k := gorexColorsOf(t.Dark)
 	name := s.currentBranchName()
-	tip := "Switch branch"
+	tip := tNow("Switch branch")
 	if name == "" {
 		snap := s.gitSnapshot()
 		switch {
@@ -257,11 +250,11 @@ func (s *Shell) branchChip(c *ui.Context) ui.Element {
 			// than claim a detached one for the beat before Git answers.
 			name = "…"
 		case snap.NoHead:
-			name = "No commits yet"
+			name = tNow("No commits yet")
 		case snap.Head != "":
-			name = "HEAD " + shortHash(snap.Head)
+			name = tNowf("HEAD {0}", shortHash(snap.Head))
 		default:
-			name = "Detached HEAD"
+			name = tNow("Detached HEAD")
 		}
 	}
 	ahead, behind := 0, 0
@@ -308,7 +301,7 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 	sp := Spacing()
 	ui.Column(c).Width(320).Padding(sp.S).Gap(sp.XS).Children(func() {
 		matches := matchingLocalBranches(s.git.branches, s.branchFilter)
-		if switcherSearch(c, &s.branchFilter, "Search branches") {
+		if switcherSearch(c, &s.branchFilter, T(c, "Search branches")) {
 			for _, b := range matches {
 				if !b.Current {
 					s.branchMenuOpen = false
@@ -327,9 +320,9 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 					return
 				}
 				if len(matches) == 0 {
-					label := "No local branches"
+					label := tNow("No local branches")
 					if strings.TrimSpace(s.branchFilter) != "" {
-						label = "No matching branches"
+						label = tNow("No matching branches")
 					}
 					ui.Text(c, label).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(sp.S)
 				}
@@ -356,7 +349,7 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 			})
 		})
 		ui.Divider(c)
-		create := crumbItemRow(c, iconPlus, "New Branch…", false)
+		create := crumbItemRow(c, iconPlus, T(c, "New Branch…"), false)
 		if create.Clicked() {
 			s.branchMenuOpen = false
 			s.openNewBranchDialog()
@@ -376,7 +369,7 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	t := c.Theme()
 	k := gorexColorsOf(t.Dark)
 	if s.git.opBusy {
-		label := "Working…"
+		label := tNow("Working…")
 		if s.git.opName != "" {
 			label = s.git.opName + "…"
 		}
@@ -384,9 +377,9 @@ func (s *Shell) syncButtons(c *ui.Context) {
 			tipped(c, ui.Spinner(c).Size(14, 14).Label(label), label)
 			ui.Text(c, label).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
 			if s.git.opCancel != nil {
-				tip := "Cancel operation"
+				tip := tNow("Cancel operation")
 				if s.git.opName != "" {
-					tip = "Cancel " + s.git.opName
+					tip = tNowf("Cancel {0}", tNow(s.git.opName))
 				}
 				if iconAction(c, iconClose, tip).Clicked() {
 					s.git.opCancel()
@@ -403,11 +396,11 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	up := s.git.upstream
 	segs := []syncSegment{{glyph: iconFetch, label: tr(c, "sync.fetch"), tip: s.fetchTip(), off: paused, run: s.fetchRepo}}
 	if !detached && !unborn {
-		segs = append(segs, syncSegment{glyph: iconPull, label: tr(c, "sync.pull"), tip: "Pull (fast-forward only)",
+		segs = append(segs, syncSegment{glyph: iconPull, label: tr(c, "sync.pull"), tip: tNow("Pull (fast-forward only)"),
 			count: up.Behind, off: paused, run: s.pullRepo})
 		if up.Diverged() {
 			segs = append(segs, syncSegment{glyph: iconPush, label: tr(c, "sync.push"), count: up.Ahead, off: true, run: s.pushRepo,
-				tip: "Can't push: " + up.Remote + "/" + up.Branch + " has commits you don't — merge or rebase first"})
+				tip: tNowf("Can't push: {0}/{1} has commits you don't — merge or rebase first", up.Remote, up.Branch)})
 		} else {
 			segs = append(segs, syncSegment{glyph: iconPush, label: tr(c, "sync.push"), tip: "Push", count: up.Ahead,
 				on: up.Ahead > 0, off: paused, run: s.pushRepo})
@@ -469,21 +462,21 @@ func (s *Shell) stage(c *ui.Context) {
 			errMsg := s.errText
 			ui.Row(c).Padding(7, 12).Gap(8).AlignItems(ui.Center).Background(t.Danger.Alpha(0.12)).BorderWidth(0, 0, 1, 0).BorderColor(t.Danger.Alpha(0.35)).Children(func() {
 				tipped(c, ui.Text(c, errMsg).TextColor(t.Danger).FontSize(Typography().BodySmall).Grow(1).MinWidth(0).SingleLine().Ellipsis("…"), errMsg)
-				if s.copyAction(c, "stage-err", "Copy error") {
+				if s.copyAction(c, "stage-err", T(c, "Copy error")) {
 					s.copyToClipboard(errMsg)
 				}
-				if iconAction(c, iconClose, "Dismiss error").Clicked() {
+				if iconAction(c, iconClose, T(c, "Dismiss error")).Clicked() {
 					s.errText = ""
 				}
 			})
 		}
 		if s.gitMore.conflict.open {
 			// Resolve Conflicts is a work surface: it takes the stage.
-			paneCardHost(c, "Conflict workspace", func() { s.conflictWorkspace(c) })
+			paneCardHost(c, T(c, "Conflict workspace"), func() { s.conflictWorkspace(c) })
 		} else if s.currentView() == viewFiles {
-			paneCardHost(c, "Files workspace", func() { s.filesPage(c) })
+			paneCardHost(c, T(c, "Files workspace"), func() { s.filesPage(c) })
 		} else {
-			paneCardHost(c, "Git workspace", func() { s.gitSplitReviewSurface(c) })
+			paneCardHost(c, T(c, "Git workspace"), func() { s.gitSplitReviewSurface(c) })
 		}
 		_, windowH := c.Size()
 		s.terminalDrawer(c, windowH-termPageChrome)

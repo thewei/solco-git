@@ -30,19 +30,19 @@ const (
 func (k keyContext) title() string {
 	switch k {
 	case keysChanges:
-		return "Changes"
+		return N("Changes")
 	case keysCommits:
-		return "Commits"
+		return N("Commits")
 	case keysRefs:
-		return "References"
+		return N("References")
 	case keysFiles:
-		return "Files"
+		return N("Files")
 	case keysCommitFiles:
-		return "Commit files"
+		return N("Commit files")
 	case keysDiff:
-		return "Diff"
+		return N("Diff")
 	}
-	return "Anywhere"
+	return N("Anywhere")
 }
 
 // keyAction is one row of the keymap. A row with no run is documentation of a
@@ -67,56 +67,56 @@ var keymap = slices.Concat(keymapBase, changesKeyRows, historyKeyRows, diffKeyRo
 
 var keymapBase = []keyAction{
 	// Anywhere a list holds the keyboard.
-	{ctx: keysAny, mods: 0, key: ui.KeyF, caps: []string{"F"}, label: "Fetch", when: repoReady,
+	{ctx: keysAny, mods: 0, key: ui.KeyF, caps: []string{"F"}, label: N("Fetch"), when: repoReady,
 		run: func(s *Shell, _ keyContext) { s.fetchRepo() }},
-	{ctx: keysAny, mods: 0, key: ui.KeyP, caps: []string{"P"}, label: "Pull (fast-forward only)", when: repoReady,
+	{ctx: keysAny, mods: 0, key: ui.KeyP, caps: []string{"P"}, label: N("Pull (fast-forward only)"), when: repoReady,
 		run: func(s *Shell, _ keyContext) { s.pullRepo() }},
-	{ctx: keysAny, mods: ui.Shift, key: ui.KeyP, caps: []string{"⇧", "P"}, label: "Push", when: repoReady,
+	{ctx: keysAny, mods: ui.Shift, key: ui.KeyP, caps: []string{"⇧", "P"}, label: N("Push"), when: repoReady,
 		run: func(s *Shell, _ keyContext) { s.pushRepo() }},
-	{ctx: keysAny, mods: 0, key: ui.KeyZ, caps: []string{"Z"}, label: "Undo the last Git action…", when: repoReady,
+	{ctx: keysAny, mods: 0, key: ui.KeyZ, caps: []string{"Z"}, label: N("Undo the last Git action…"), when: repoReady,
 		run: func(s *Shell, _ keyContext) { s.requestReplay(false) }},
-	{ctx: keysAny, mods: ui.Shift, key: ui.KeyZ, caps: []string{"⇧", "Z"}, label: "Redo the undone Git action…", when: repoReady,
+	{ctx: keysAny, mods: ui.Shift, key: ui.KeyZ, caps: []string{"⇧", "Z"}, label: N("Redo the undone Git action…"), when: repoReady,
 		run: func(s *Shell, _ keyContext) { s.requestReplay(true) }},
-	{ctx: keysAny, mods: ui.Shift, key: ui.KeySlash, caps: []string{"?"}, label: "Keyboard shortcuts",
+	{ctx: keysAny, mods: ui.Shift, key: ui.KeySlash, caps: []string{"?"}, label: N("Keyboard shortcuts"),
 		run: func(s *Shell, ctx keyContext) { s.openKeyHelp(ctx) }},
 
 	// The lists' own movement (answered by the list; shown here).
-	{ctx: keysChanges, caps: []string{"↑", "↓"}, label: "Move between files (J K too)"},
-	{ctx: keysChanges, caps: []string{"⇧", "↑", "↓"}, label: "Choose several files"},
-	{ctx: keysChanges, caps: []string{"↩"}, label: "Open the diff"},
-	{ctx: keysChanges, caps: []string{"⌘", "↩"}, label: "Commit changes (in Quick Commit)"},
-	{ctx: keysChanges, caps: []string{"Esc"}, label: "Return to Changes list (from Quick Commit)"},
-	{ctx: keysChanges, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: "Filter files",
+	{ctx: keysChanges, caps: []string{"↑", "↓"}, label: N("Move between files (J K too)")},
+	{ctx: keysChanges, caps: []string{"⇧", "↑", "↓"}, label: N("Choose several files")},
+	{ctx: keysChanges, caps: []string{"↩"}, label: N("Open the diff")},
+	{ctx: keysChanges, caps: []string{"⌘", "↩"}, label: N("Commit changes (in Quick Commit)")},
+	{ctx: keysChanges, caps: []string{"Esc"}, label: N("Return to Changes list (from Quick Commit)")},
+	{ctx: keysChanges, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: N("Filter files"),
 		run: func(s *Shell, _ keyContext) { s.changesSearchOpen = true }},
 
-	{ctx: keysCommits, caps: []string{"↑", "↓"}, label: "Move between commits (J K too)"},
-	{ctx: keysCommits, caps: []string{"⇧", "↑", "↓"}, label: "Choose a run of commits"},
-	{ctx: keysCommits, caps: []string{"Home", "End"}, label: "First / last commit"},
-	{ctx: keysCommits, caps: []string{"↩"}, label: "Open the diff"},
-	{ctx: keysCommits, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: "Search commits",
+	{ctx: keysCommits, caps: []string{"↑", "↓"}, label: N("Move between commits (J K too)")},
+	{ctx: keysCommits, caps: []string{"⇧", "↑", "↓"}, label: N("Choose a run of commits")},
+	{ctx: keysCommits, caps: []string{"Home", "End"}, label: N("First / last commit")},
+	{ctx: keysCommits, caps: []string{"↩"}, label: N("Open the diff")},
+	{ctx: keysCommits, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: N("Search commits"),
 		run: func(s *Shell, _ keyContext) { s.gitCommitSearchOpen = true }},
 
-	{ctx: keysRefs, caps: []string{"↑", "↓"}, label: "Move between references (J K too)"},
-	{ctx: keysRefs, caps: []string{"←", "→"}, label: "Fold / unfold a group"},
-	{ctx: keysRefs, caps: []string{"↩"}, label: "Act on the reference"},
-	{ctx: keysRefs, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: "Filter references",
+	{ctx: keysRefs, caps: []string{"↑", "↓"}, label: N("Move between references (J K too)")},
+	{ctx: keysRefs, caps: []string{"←", "→"}, label: N("Fold / unfold a group")},
+	{ctx: keysRefs, caps: []string{"↩"}, label: N("Act on the reference")},
+	{ctx: keysRefs, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: N("Filter references"),
 		run: func(s *Shell, _ keyContext) { s.gitRefsSearchOpen = true }},
 
-	{ctx: keysFiles, caps: []string{"↑", "↓"}, label: "Move between files (J K too)"},
-	{ctx: keysFiles, caps: []string{"←", "→"}, label: "Fold / unfold a folder"},
-	{ctx: keysFiles, caps: []string{"↩"}, label: "Open the file"},
-	{ctx: keysFiles, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: "Search files",
+	{ctx: keysFiles, caps: []string{"↑", "↓"}, label: N("Move between files (J K too)")},
+	{ctx: keysFiles, caps: []string{"←", "→"}, label: N("Fold / unfold a folder")},
+	{ctx: keysFiles, caps: []string{"↩"}, label: N("Open the file")},
+	{ctx: keysFiles, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: N("Search files"),
 		run: func(s *Shell, _ keyContext) { s.filesSearch.open = true }},
 
-	{ctx: keysCommitFiles, caps: []string{"↑", "↓"}, label: "Move between files (J K too)"},
-	{ctx: keysCommitFiles, caps: []string{"←", "→"}, label: "Fold / unfold a folder"},
-	{ctx: keysCommitFiles, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: "Search the commit's files",
+	{ctx: keysCommitFiles, caps: []string{"↑", "↓"}, label: N("Move between files (J K too)")},
+	{ctx: keysCommitFiles, caps: []string{"←", "→"}, label: N("Fold / unfold a folder")},
+	{ctx: keysCommitFiles, mods: 0, key: ui.KeySlash, caps: []string{"/"}, label: N("Search the commit's files"),
 		run: func(s *Shell, _ keyContext) { s.gitCommitFilesSearchOpen = true }},
 
-	{ctx: keysDiff, caps: []string{"J", "K"}, label: "Next / previous hunk"},
-	{ctx: keysDiff, caps: []string{"⌃", "↑", "↓"}, label: "Previous / next hunk"},
-	{ctx: keysDiff, caps: []string{"⌥", "Z"}, label: "Toggle word wrap"},
-	{ctx: keysDiff, caps: []string{"Esc"}, label: "Back to the list"},
+	{ctx: keysDiff, caps: []string{"J", "K"}, label: N("Next / previous hunk")},
+	{ctx: keysDiff, caps: []string{"⌃", "↑", "↓"}, label: N("Previous / next hunk")},
+	{ctx: keysDiff, caps: []string{"⌥", "Z"}, label: N("Toggle word wrap")},
+	{ctx: keysDiff, caps: []string{"Esc"}, label: N("Back to the list")},
 }
 
 // answersIn reports whether the row answers in ctx. Fetch, Pull, Push and Undo

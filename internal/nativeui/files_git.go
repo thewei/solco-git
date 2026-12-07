@@ -153,9 +153,9 @@ func (s *Shell) filesScopeTabs(c *ui.Context, count int) {
 		chosen = 0
 	}
 	tabs := ui.SegmentedBase(c, &chosen, 2)
-	materialSegmentedTrack(c, tabs, "Show")
+	materialSegmentedTrack(c, tabs, T(c, "Show"))
 	tabs.Track.Children(func() {
-		for i, label := range []string{"Changed", "All"} {
+		for i, label := range []string{T(c, "Changed"), T(c, "All")} {
 			seg, ink := materialSegmentFacePadded(c, tabs, i, i == chosen, label, t.Space(2))
 			seg.Children(func() {
 				ui.Text(c, label).FontSize(Typography().Body).FontWeight(WeightMedium).TextColor(ink).SingleLine()
@@ -174,7 +174,7 @@ func (s *Shell) filesScopeTabs(c *ui.Context, count int) {
 // folders open.
 func (s *Shell) renderChangedTree(c *ui.Context, nodes []*changedNode, level int) {
 	if level == 0 && len(nodes) == 0 {
-		filesMutedRow(c, "No changed files", 0)
+		filesMutedRow(c, T(c, "No changed files"), 0)
 		return
 	}
 	g := &s.filesGit
@@ -183,7 +183,7 @@ func (s *Shell) renderChangedTree(c *ui.Context, nodes []*changedNode, level int
 		if n.dir {
 			open := !g.changedShut[n.path]
 			_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-				Key: "changed:" + n.path, Title: n.name, Label: "Folder " + n.name, Tooltip: n.path, Level: level,
+				Key: "changed:" + n.path, Title: n.name, Label: tNowf("Folder {0}", n.name), Tooltip: n.path, Level: level,
 				Folder: true, Expanded: open, Glyph: iconFolder, Nav: &s.nav.files, Motion: true,
 				Trailing: func() { filesDirDot(c) },
 			})
@@ -202,7 +202,7 @@ func (s *Shell) renderChangedTree(c *ui.Context, nodes []*changedNode, level int
 		gone := cf.Status == gitworkbench.StatusDeleted
 		rel, _ := s.repoRel(n.path)
 		spec := sidebarTreeSpec{
-			Key: "changed:" + n.path, Title: n.name, Label: "File " + n.name, Tooltip: rel, Level: level,
+			Key: "changed:" + n.path, Title: n.name, Label: tNowf("File {0}", n.name), Tooltip: rel, Level: level,
 			Glyph: iconFile, Dim: gone, Nav: &s.nav.files, Motion: true,
 			Current: s.rightPanel.selectedFilePath == n.path, Selected: s.rightPanel.selectedFilePath == n.path,
 			Trailing: func() { filesMark(c, cf) },
@@ -373,10 +373,10 @@ func (s *Shell) filesBlameBody(c *ui.Context, selected string) {
 		ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c).Size(16, 16) })
 		return
 	case g.blameErr != "":
-		emptyState(c, "Can't annotate this file", g.blameErr)
+		emptyState(c, T(c, "Can't annotate this file"), g.blameErr)
 		return
 	case len(g.blameLines) == 0:
-		emptyState(c, "Nothing to annotate", "The file has no lines yet.")
+		emptyState(c, T(c, "Nothing to annotate"), T(c, "The file has no lines yet."))
 		return
 	}
 	tokens := designTokens(t.Dark)
@@ -395,7 +395,7 @@ func (s *Shell) filesBlameBody(c *ui.Context, selected string) {
 			s.revealCommit(bl.Hash)
 		}
 		if first {
-			summary := "Not committed yet"
+			summary := tNow("Not committed yet")
 			if !fresh {
 				summary = bl.Summary + "\n" + bl.Author + " · " + gdCommitTime(bl.Time)
 			}
@@ -452,7 +452,7 @@ func (s *Shell) codeFoot(c *ui.Context, code *editor.State) {
 			for _, key := range []struct {
 				label string
 				color ui.Color
-			}{{"Added", th.Added}, {"Modified", th.Modified}, {"Removed", th.Deleted}} {
+			}{{T(c, "Added"), th.Added}, {T(c, "Modified"), th.Modified}, {T(c, "Removed"), th.Deleted}} {
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
 					ui.Box(c).Size(3, 10).Radius(1.5).Background(key.color).Shrink(0)
 					ui.Text(c, key.label).FontSize(typ.Caption).TextColor(muted)
@@ -464,16 +464,12 @@ func (s *Shell) codeFoot(c *ui.Context, code *editor.State) {
 		if code == s.rightPanel.nativeCode {
 			s.lspFoot(c)
 		}
-		language := "Plain text"
+		language := tNow("Plain text")
 		if lang := code.Buffer.Language(); lang != nil && lang.Name != "" {
 			language = lang.Name
 		}
 		lines := textLineCount(code.Buffer)
-		noun := " lines"
-		if lines == 1 {
-			noun = " line"
-		}
-		ui.Text(c, language+" · UTF-8 · "+itoa(lines)+noun).FontSize(typ.Caption).TextColor(muted).SingleLine()
+		ui.Text(c, language+" · UTF-8 · "+tNowf("{0:line|lines}", lines)).FontSize(typ.Caption).TextColor(muted).SingleLine()
 	})
 }
 

@@ -414,7 +414,7 @@ func (s *Shell) lspFoot(c *ui.Context) {
 		problems := d.errors + d.warnings
 		tip := st.Name
 		if problems > 0 {
-			tip += " — click to go to the next problem"
+			tip += tNow(" — click to go to the next problem")
 		}
 		k := gorexColorsOf(t.Dark)
 		b := tipped(c, ui.ButtonBase(c.Key("lsp-problems")).Height(gorexPaneBtn).Padding(0, 6).
@@ -489,5 +489,5 @@ func languageServerNote(d lsp.Detected) string {
 	for _, c := range d.Spec.Commands {
 		names = append(names, c[0])
 	}
-	return "Looks for " + strings.Join(names, " or ") + " on your PATH."
+	return tNowf("Looks for {0} on your PATH.", strings.Join(names, " or "))
 }

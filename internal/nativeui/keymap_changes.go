@@ -95,7 +95,7 @@ func keyCommitReady(s *Shell) bool {
 
 // changesKeyRows are the Changes context's keys; keymap appends them.
 var changesKeyRows = []keyAction{
-	{ctx: keysChanges, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: "Stage / unstage", when: keyChangesReady,
+	{ctx: keysChanges, mods: 0, key: ui.KeySpace, caps: []string{"Space"}, label: N("Stage / unstage"), when: keyChangesReady,
 		run: func(s *Shell, _ keyContext) {
 			paths := s.keyTargets()
 			switch s.keyScope.pane {
@@ -105,7 +105,7 @@ var changesKeyRows = []keyAction{
 				s.unstageFiles(paths)
 			}
 		}},
-	{ctx: keysChanges, mods: 0, key: ui.KeyA, caps: []string{"A"}, label: "Stage / unstage every file of the list", when: keyChangesReady,
+	{ctx: keysChanges, mods: 0, key: ui.KeyA, caps: []string{"A"}, label: N("Stage / unstage every file of the list"), when: keyChangesReady,
 		run: func(s *Shell, _ keyContext) {
 			paths := s.keyPaneFiles()
 			switch s.keyScope.pane {
@@ -115,34 +115,34 @@ var changesKeyRows = []keyAction{
 				s.unstageFiles(paths)
 			}
 		}},
-	{ctx: keysChanges, mods: 0, key: ui.KeyD, caps: []string{"D"}, label: "Discard changes… (asks first)",
+	{ctx: keysChanges, mods: 0, key: ui.KeyD, caps: []string{"D"}, label: N("Discard changes… (asks first)"),
 		when: func(s *Shell) bool { return keyChangesReady(s) && s.keyScope.pane == gdViewUnstaged },
 		run:  func(s *Shell, _ keyContext) { s.discardChanges(s.keyTargets()) }},
-	{ctx: keysChanges, mods: 0, key: ui.KeyS, caps: []string{"S"}, label: "Stash changes…", when: keyChangesReady,
+	{ctx: keysChanges, mods: 0, key: ui.KeyS, caps: []string{"S"}, label: N("Stash changes…"), when: keyChangesReady,
 		run: func(s *Shell, _ keyContext) { s.openSaveStashDialog() }},
-	{ctx: keysChanges, mods: 0, key: ui.KeyI, caps: []string{"I"}, label: "Ignore (.gitignore)",
+	{ctx: keysChanges, mods: 0, key: ui.KeyI, caps: []string{"I"}, label: N("Ignore (.gitignore)"),
 		when: func(s *Shell) bool { return keyChangesReady(s) && len(s.keyUntracked(s.keyTargets())) > 0 },
 		run: func(s *Shell, _ keyContext) {
 			s.ignorePaths(s.keyUntracked(s.keyTargets()), gitworkbench.IgnoreInRepository)
 		}},
-	{ctx: keysChanges, mods: ui.Shift, key: ui.KeyI, caps: []string{"⇧", "I"}, label: "Ignore on this clone only (info/exclude)",
+	{ctx: keysChanges, mods: ui.Shift, key: ui.KeyI, caps: []string{"⇧", "I"}, label: N("Ignore on this clone only (info/exclude)"),
 		when: func(s *Shell) bool { return keyChangesReady(s) && len(s.keyUntracked(s.keyTargets())) > 0 },
 		run: func(s *Shell, _ keyContext) {
 			s.ignorePaths(s.keyUntracked(s.keyTargets()), gitworkbench.IgnoreLocally)
 		}},
-	{ctx: keysChanges, mods: 0, key: ui.KeyE, caps: []string{"E"}, label: "Open in the editor",
+	{ctx: keysChanges, mods: 0, key: ui.KeyE, caps: []string{"E"}, label: N("Open in the editor"),
 		when: func(s *Shell) bool { return keyChangesReady(s) && len(s.keyTargets()) > 0 },
 		run:  func(s *Shell, _ keyContext) { s.openFileInEditor(s.keyTargets()[0]) }},
-	{ctx: keysChanges, mods: 0, key: ui.KeyO, caps: []string{"O"}, label: "Show in Finder",
+	{ctx: keysChanges, mods: 0, key: ui.KeyO, caps: []string{"O"}, label: N("Show in Finder"),
 		when: func(s *Shell) bool { return keyChangesReady(s) && len(s.keyTargets()) > 0 },
 		run: func(s *Shell, _ keyContext) {
 			if full := joinRepoPath(s.gitRoot(), s.keyTargets()[0]); full != "" {
 				s.openExternalPathParent(full)
 			}
 		}},
-	{ctx: keysChanges, mods: 0, key: ui.KeyC, caps: []string{"C"}, label: "Write the commit message", when: keyCommitReady,
+	{ctx: keysChanges, mods: 0, key: ui.KeyC, caps: []string{"C"}, label: N("Write the commit message"), when: keyCommitReady,
 		run: func(s *Shell, _ keyContext) { s.keyFocusSubject = true }},
-	{ctx: keysChanges, mods: ui.Shift, key: ui.KeyA, caps: []string{"⇧", "A"}, label: "Amend the last commit", when: keyCommitReady,
+	{ctx: keysChanges, mods: ui.Shift, key: ui.KeyA, caps: []string{"⇧", "A"}, label: N("Amend the last commit"), when: keyCommitReady,
 		run: func(s *Shell, _ keyContext) {
 			s.gitQuickAmend = true
 			s.keyFocusSubject = true

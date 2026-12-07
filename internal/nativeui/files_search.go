@@ -210,16 +210,13 @@ func (s *Shell) filesSearchRunContent() {
 
 // pluralMatches writes "1 match" / "N matches".
 func pluralMatches(n int) string {
-	if n == 1 {
-		return "1 match"
-	}
-	return itoa(n) + " matches"
+	return tNowf("{0:match|matches}", n)
 }
 
 // filesSearchError words an engine failure for the results area.
 func filesSearchError(err error) string {
 	if errors.Is(err, filesview.ErrNoContentEngine) {
-		return "Needs ripgrep or a Git repository. Install ripgrep with “brew install ripgrep”."
+		return tNow("Needs ripgrep or a Git repository. Install ripgrep with “brew install ripgrep”.")
 	}
 	return err.Error()
 }
@@ -297,9 +294,9 @@ func (s *Shell) filesSearchOptions(c *ui.Context) {
 			return
 		}
 		ui.Row(c).FillWidth().Gap(2).AlignItems(ui.Center).Children(func() {
-			s.filesSearchToggle(c, "Aa", "Match case", &st.caseSensitive)
-			s.filesSearchToggle(c, "ab", "Match whole word", &st.wholeWord)
-			s.filesSearchToggle(c, ".*", "Use regular expression", &st.regex)
+			s.filesSearchToggle(c, "Aa", T(c, "Match case"), &st.caseSensitive)
+			s.filesSearchToggle(c, "ab", T(c, "Match whole word"), &st.wholeWord)
+			s.filesSearchToggle(c, ".*", T(c, "Use regular expression"), &st.regex)
 		})
 	})
 }
@@ -381,19 +378,19 @@ func (s *Shell) filesSearchNameRows(c *ui.Context, root string) {
 		filesSearchWait(c)
 		return
 	case len(st.hits) == 0:
-		filesSearchNote(c, "No file names match")
+		filesSearchNote(c, T(c, "No file names match"))
 		return
 	}
 	count := pluralFiles(st.hitTotal)
 	if st.hitTotal > len(st.hits) {
-		count = "Showing the first " + itoa(len(st.hits)) + " of " + pluralFiles(st.hitTotal)
+		count = tNowf("Showing the first {0} of {1:file|files}", itoa(len(st.hits)), st.hitTotal)
 	}
 	filesSearchNote(c, count)
 	for _, rel := range st.hits {
 		abs := filepath.Join(root, rel)
 		dir := filesSearchDir(rel)
 		_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-			Key: "find-file:" + rel, Title: filepath.Base(rel), Label: "File " + rel, Tooltip: rel,
+			Key: "find-file:" + rel, Title: filepath.Base(rel), Label: tNowf("File {0}", rel), Tooltip: rel,
 			Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
 			Menu:     s.filesSearchMenu(root, rel),
 			Trailing: func() { filesSearchDirText(c, dir) },
@@ -403,7 +400,7 @@ func (s *Shell) filesSearchNameRows(c *ui.Context, root string) {
 		}
 	}
 	if st.indexTruncated {
-		filesSearchNote(c, "Large project: only the first "+pluralFiles(filesview.MaxIndexedFiles)+" are listed.")
+		filesSearchNote(c, Tf(c, "Large project: only the first {0:file|files} are listed.", filesview.MaxIndexedFiles))
 	}
 }
 
@@ -411,7 +408,7 @@ func (s *Shell) filesSearchContentRows(c *ui.Context, root string) {
 	st := &s.filesSearch
 	switch {
 	case len([]rune(strings.TrimSpace(st.query))) < filesview.MinContentQuery:
-		filesSearchNote(c, "Type at least "+itoa(filesview.MinContentQuery)+" characters")
+		filesSearchNote(c, Tf(c, "Type at least {0} characters", filesview.MinContentQuery))
 		return
 	case st.contentErr != "":
 		filesSearchNote(c, st.contentErr)
@@ -420,12 +417,12 @@ func (s *Shell) filesSearchContentRows(c *ui.Context, root string) {
 		filesSearchWait(c)
 		return
 	case st.content.Matches == 0:
-		filesSearchNote(c, "No matches")
+		filesSearchNote(c, T(c, "No matches"))
 		return
 	}
-	summary := pluralMatches(st.content.Matches) + " in " + pluralFiles(len(st.content.Files))
+	summary := tNowf("{0:match|matches} in {1:file|files}", st.content.Matches, len(st.content.Files))
 	if st.content.Truncated {
-		summary = "First " + pluralMatches(st.content.Matches) + " — narrow the search"
+		summary = tNowf("First {0:match|matches} — narrow the search", st.content.Matches)
 	}
 	ui.Row(c).FillWidth().Padding(4, treeRowPad).Gap(6).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, summary).FontSize(Typography().Micro).TextColor(c.Theme().TextMuted).SingleLine().Grow(1).MinWidth(0)
@@ -438,7 +435,7 @@ func (s *Shell) filesSearchContentRows(c *ui.Context, root string) {
 		dir := filesSearchDir(f.Path)
 		n := len(f.Matches)
 		_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-			Key: "find-group:" + f.Path, Title: filepath.Base(f.Path), Label: "File " + f.Path, Tooltip: f.Path,
+			Key: "find-group:" + f.Path, Title: filepath.Base(f.Path), Label: tNowf("File {0}", f.Path), Tooltip: f.Path,
 			Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
 			Menu: s.filesSearchMenu(root, f.Path),
 			Trailing: func() {
@@ -455,7 +452,7 @@ func (s *Shell) filesSearchContentRows(c *ui.Context, root string) {
 			}
 		}
 		if f.More {
-			filesSearchNote(c, "More matches in this file")
+			filesSearchNote(c, T(c, "More matches in this file"))
 		}
 	}
 }

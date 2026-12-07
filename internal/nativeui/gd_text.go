@@ -139,10 +139,14 @@ func gdThousands(n int) string {
 func gdCommitTime(at time.Time) string { return at.Format("Jan 2, 2006 15:04") }
 
 func gdLines(n int, what string) string {
-	if n == 1 {
-		return "1 " + what + " line"
+	count := gdThousands(n)
+	switch what {
+	case "added":
+		return tNowf("{0:added line|added lines}", count)
+	case "removed":
+		return tNowf("{0:removed line|removed lines}", count)
 	}
-	return gdThousands(n) + " " + what + " lines"
+	return tNowf("{0:unmodified line|unmodified lines}", count)
 }
 
 // gdFuzzyMatch reports whether the runes of query appear in s in order.

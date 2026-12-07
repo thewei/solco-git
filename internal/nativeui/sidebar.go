@@ -20,7 +20,7 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 	snap := s.gdActiveSnapshot()
 	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
 		s.gitListHead(c, &headerSearch{
-			Query: &s.changes.filter, Open: &s.changesSearchOpen, Label: "Filter files", Button: "Search files",
+			Query: &s.changes.filter, Open: &s.changesSearchOpen, Label: tNow("Filter files"), Button: tNow("Search files"),
 			Changed: func() {
 				s.changesTree = nil
 				s.git.gdRowsDirty = true
@@ -66,8 +66,8 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 			// The Unstaged pane (untracked files included) takes the space
 			// above the divider. The pane action targets the Cmd/Shift
 			// selection when there is one, else the whole pane.
-			s.gdSectionHeader(c, "Unstaged Files", len(unstagedFiles), &s.unstagedOpen,
-				"Stage", gdActionPaths(&s.unstagedChoice, unstagedFiles), s.stageFiles)
+			s.gdSectionHeader(c, T(c, "Unstaged Files"), len(unstagedFiles), &s.unstagedOpen,
+				T(c, "Stage"), gdActionPaths(&s.unstagedChoice, unstagedFiles), s.stageFiles)
 			if s.unstagedOpen && len(unstagedRows) > 0 {
 				s.gdChangedTreeList(c, pal, unstagedRows, &s.unstagedList, &s.unstagedSelected,
 					&s.unstagedChoice, gdViewUnstaged, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewUnstaged) })
@@ -78,8 +78,8 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 			}
 
 			// The Staged pane sits below the divider at the dragged height.
-			s.gdSectionHeader(c, "Staged Files", len(stagedFiles), &s.stagedOpen,
-				"Unstage", gdActionPaths(&s.stagedChoice, stagedFiles), s.unstageFiles)
+			s.gdSectionHeader(c, T(c, "Staged Files"), len(stagedFiles), &s.stagedOpen,
+				T(c, "Unstage"), gdActionPaths(&s.stagedChoice, stagedFiles), s.unstageFiles)
 			if s.stagedOpen && len(stagedRows) > 0 {
 				list := s.gdChangedTreeList(c, pal, stagedRows, &s.stagedList, &s.stagedSelected,
 					&s.stagedChoice, gdViewStaged, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewStaged) })
@@ -223,7 +223,7 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 		// Long commit subjects preserve the full metadata in the tooltip.
 		tip := cm.Subject + "\n" + cm.Author + " · " + gdCommitTime(cm.Time) + "\n" + cm.Hash
 		if unmerged {
-			tip += "\nNot merged into the current branch"
+			tip += tNow("\nNot merged into the current branch")
 		}
 		tipped(c, row, tip)
 		row.ContextMenu(func(m *ui.Menu) {
@@ -488,7 +488,7 @@ func (s *Shell) gdSectionHeader(c *ui.Context, title string, count int, open *bo
 // a stored height the list never reached, and the first stretch of a drag
 // moved nothing).
 func (s *Shell) gdPaneDivider(c *ui.Context) {
-	drag := splitHandle(c, s.tokens(c.Theme().Dark), splitHorizontal, "Resize panes")
+	drag := splitHandle(c, s.tokens(c.Theme().Dark), splitHorizontal, T(c, "Resize panes"))
 	switch {
 	case drag.Reset:
 		s.stagedPaneHeight, s.stagedPaneSized = stagedPaneDefault, false
@@ -556,7 +556,7 @@ func (s *Shell) changesSummary(c *ui.Context, snap *gitworkbench.ChangesSnapshot
 		return
 	}
 	ui.Text(c, pluralFiles(len(snap.Files))).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine()
-	tipped(c, ui.Row(c).Gap(6).Shrink(0), "Total change: "+gdLines(snap.TotalAdditions, "added")+", "+gdLines(snap.TotalDeletions, "removed")).Children(func() {
+	tipped(c, ui.Row(c).Gap(6).Shrink(0), tNowf("Total change: {0}, {1}", gdLines(snap.TotalAdditions, "added"), gdLines(snap.TotalDeletions, "removed"))).Children(func() {
 		if snap.TotalAdditions > 0 {
 			ui.Text(c, "+"+gdThousands(snap.TotalAdditions)).Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(pal.addText)
 		}
@@ -576,12 +576,12 @@ func (s *Shell) cleanSections(c *ui.Context) {
 	note := func(text string) {
 		ui.Text(c, text).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Padding(2, treeRowPad+22, 8)
 	}
-	s.gdSectionHeader(c, "Unstaged Files", 0, &s.unstagedOpen, "", nil, nil)
+	s.gdSectionHeader(c, T(c, "Unstaged Files"), 0, &s.unstagedOpen, "", nil, nil)
 	if s.unstagedOpen {
-		note("Nothing to stage")
+		note(T(c, "Nothing to stage"))
 	}
-	s.gdSectionHeader(c, "Staged Files", 0, &s.stagedOpen, "", nil, nil)
+	s.gdSectionHeader(c, T(c, "Staged Files"), 0, &s.stagedOpen, "", nil, nil)
 	if s.stagedOpen {
-		note("Nothing staged")
+		note(T(c, "Nothing staged"))
 	}
 }

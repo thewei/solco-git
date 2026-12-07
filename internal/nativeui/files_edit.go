@@ -102,7 +102,7 @@ func (s *Shell) toggleEditing() {
 		s.setEditing(true)
 		return
 	}
-	s.guardDirty("go back to read-only", func() { s.setEditing(false) })
+	s.guardDirty(tNow("go back to read-only"), func() { s.setEditing(false) })
 }
 
 func (s *Shell) setEditing(on bool) {
@@ -386,9 +386,9 @@ func (s *Shell) dirtySheet(c *ui.Context) {
 	}
 	open := true
 	name := filepath.Base(e.path)
-	switch ui.AlertDialog(c, &open, "Save changes to “"+name+"”?",
-		"You have edits in "+name+" that are not saved. Save them before you "+e.askCont+"?",
-		"Save and Continue", "Discard Edits", "Cancel") {
+	switch ui.AlertDialog(c, &open, Tf(c, "Save changes to “{0}”?", name),
+		Tf(c, "You have edits in {0} that are not saved. Save them before you {1}?", name, e.askCont),
+		T(c, "Save and Continue"), T(c, "Discard Edits"), T(c, "Cancel")) {
 	case 0:
 		then := e.askThen
 		e.askOpen, e.askThen = false, nil
@@ -448,9 +448,9 @@ func (s *Shell) editControls(c *ui.Context, selected string) {
 			s.saveRequested()
 		}
 	}
-	label, tip := "Edit this file", "Edit this file"
+	label, tip := tNow("Edit this file"), tNow("Edit this file")
 	if e.editing {
-		label, tip = "Back to read-only", "Editing — click to go back to read-only"
+		label, tip = tNow("Back to read-only"), tNow("Editing — click to go back to read-only")
 	}
 	if gorexIconButton(c, k, iconEdit, label, tip, e.editing, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 		s.toggleEditing()
@@ -467,12 +467,12 @@ func (s *Shell) editBanner(c *ui.Context) {
 	typ, sp := Typography(), Spacing()
 	tokens := designTokens(t.Dark)
 	name := filepath.Base(e.path)
-	text := name + " changed on disk while you were editing. Your edits are not saved."
+	text := tNowf("{0} changed on disk while you were editing. Your edits are not saved.", name)
 	if e.gone {
-		text = name + " is gone from disk. Your edits stay here until you leave this file."
+		text = tNowf("{0} is gone from disk. Your edits stay here until you leave this file.", name)
 	}
 	if e.comparing {
-		text = "Comparing your edits with " + name + " on disk — the gutter marks where they differ."
+		text = tNowf("Comparing your edits with {0} on disk — the gutter marks where they differ.", name)
 	}
 	ui.Row(c).FillWidth().Padding(sp.S, sp.XL).Gap(sp.M).AlignItems(ui.Center).
 		Background(tokens.StatusBackground(ToneAttention, t.Dark)).Children(func() {
@@ -566,28 +566,27 @@ func (w *Window) quitConfirm(c *ui.Context) {
 	open := true
 	var parts []string
 	if len(names) > 0 {
-		parts = append(parts, "Your unsaved edits in “"+strings.Join(names, "”, “")+"” will be lost.")
+		parts = append(parts, tNowf("Your unsaved edits in “{0}” will be lost.", strings.Join(names, "”, “")))
 	}
 	if drafts > 0 {
-		parts = append(parts, plural(drafts, "commit message draft", "commit message drafts")+" will be lost.")
+		parts = append(parts, tNowf("{0:commit message draft will|commit message drafts will} be lost.", drafts))
 	}
 	if gitBusy > 0 {
-		parts = append(parts, plural(gitBusy, "Git operation is", "Git operations are")+" still running.")
+		parts = append(parts, tNowf("{0:Git operation is|Git operations are} still running.", gitBusy))
 	}
 	if procs > 0 {
-		parts = append(parts, itoa(procs)+" terminal"+pluralS(procs)+" still "+map[bool]string{true: "has", false: "have"}[procs == 1]+
-			" a process running; quitting ends "+map[bool]string{true: "it", false: "them"}[procs == 1]+".")
+		parts = append(parts, tNowf("{0:terminal still has a process running; quitting ends it.|terminals still have a process running; quitting ends them.}", procs))
 	}
-	title := "Quit with unsaved work?"
+	title := tNow("Quit with unsaved work?")
 	switch {
 	case len(names) > 0 && procs == 0 && gitBusy == 0 && drafts == 0:
-		title = "Quit with unsaved edits?"
+		title = tNow("Quit with unsaved edits?")
 	case procs > 0 && len(names) == 0 && gitBusy == 0 && drafts == 0:
-		title = "Quit with a running process?"
+		title = tNow("Quit with a running process?")
 	case gitBusy > 0 && len(names) == 0 && procs == 0 && drafts == 0:
-		title = "Quit while a Git operation is running?"
+		title = tNow("Quit while a Git operation is running?")
 	}
-	switch ui.AlertDialog(c, &open, title, strings.Join(parts, " "), "Quit Anyway", "Cancel") {
+	switch ui.AlertDialog(c, &open, title, strings.Join(parts, " "), T(c, "Quit Anyway"), T(c, "Cancel")) {
 	case 0:
 		quit := w.quitAsk
 		w.quitAsk = nil

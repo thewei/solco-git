@@ -111,7 +111,7 @@ func (s *Shell) saveAs() {
 	win, origPath, origBuf := s.win, e.path, st.nativeCode.Buffer
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent: win, Title: "Save As", DefaultPath: origPath, CreateDirectories: true,
+			Parent: win, Title: tNow("Save As"), DefaultPath: origPath, CreateDirectories: true,
 		})
 		if err != nil || path == "" {
 			return

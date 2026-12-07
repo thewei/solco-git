@@ -211,11 +211,11 @@ func (w *Window) repositoryPanel(c *ui.Context, k *gorexColors) {
 			})
 		})
 		ui.Divider(c)
-		if crumbItemRow(c, iconFolderOpen, "Open Repository…", false).Clicked() {
+		if crumbItemRow(c, iconFolderOpen, T(c, "Open Repository…"), false).Clicked() {
 			p.open = false
 			w.pickRepositoryFolder()
 		}
-		if crumbItemRow(c, iconSettings, "Manage Repositories…", false).Clicked() {
+		if crumbItemRow(c, iconSettings, T(c, "Manage Repositories…"), false).Clicked() {
 			p.open = false
 			w.openSettings()
 		}
@@ -275,18 +275,18 @@ func (w *Window) removeConfirm(c *ui.Context) {
 		return
 	}
 	id, sh := w.removeAsk, w.repositories[i].sh
-	message := "Its Git operation is still running; removing the repository does not stop it."
+	message := tNow("Its Git operation is still running; removing the repository does not stop it.")
 	if sh.commitDraftPresent() {
-		message = "The commit message you started in it will be lost."
+		message = tNow("The commit message you started in it will be lost.")
 	}
 	if sh.term.askBusy {
-		message = "A process is still running in its terminal; removing the repository ends it."
+		message = tNow("A process is still running in its terminal; removing the repository ends it.")
 	}
 	if n := sh.dirtyFileName(); n != "" {
-		message = "Your unsaved edits in “" + n + "” will be lost."
+		message = tNowf("Your unsaved edits in “{0}” will be lost.", n)
 	}
 	open := true
-	if ui.AlertDialog(c, &open, "Remove “"+pathBase(sh.dir)+"” from Repositories?", message, "Remove Repository", "Cancel") == 0 {
+	if ui.AlertDialog(c, &open, Tf(c, "Remove “{0}” from Repositories?", pathBase(sh.dir)), message, T(c, "Remove Repository"), T(c, "Cancel")) == 0 {
 		w.removeAsk = 0
 		w.removeRepository(w.indexOfID(id))
 		return
@@ -329,7 +329,7 @@ func (w *Window) repositoriesGroup(c *ui.Context) {
 				})
 				hairline()
 			}
-			formRowLead(c, nil, "Add repository", "Choose Git repositories, or folders inside them.", func() {
+			formRowLead(c, nil, T(c, "Add repository"), T(c, "Choose Git repositories, or folders inside them."), func() {
 				if regularButton(c, T(c, "Add Repository…")).Clicked() {
 					w.chooseRepositoriesToAdd()
 				}
@@ -354,9 +354,9 @@ func (w *Window) repositoryManageFace(c *ui.Context, k *gorexColors, i int, ws *
 		ui.Icon(c, iconFolder).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0)
 	}, label, middlePath(tildePath(ws.sh.dir), recentPathMax), func() {
 		ui.Row(c.Key("repository-row:" + itoa(id))).Gap(2).Shrink(0).AlignItems(ui.Center).Children(func() {
-			up := gorexIconButton(c, k, iconArrowUp, "Move "+label+" up", "Move Up", false, gorexRowBtn, gorexRowGlyph)
-			down := gorexIconButton(c, k, iconArrowDown, "Move "+label+" down", "Move Down", false, gorexRowBtn, gorexRowGlyph)
-			remove := gorexIconButton(c, k, iconTrash, "Remove "+label, "Remove from Repositories", false, gorexRowBtn, gorexRowGlyph)
+			up := gorexIconButton(c, k, iconArrowUp, Tf(c, "Move {0} up", label), T(c, "Move Up"), false, gorexRowBtn, gorexRowGlyph)
+			down := gorexIconButton(c, k, iconArrowDown, Tf(c, "Move {0} down", label), T(c, "Move Down"), false, gorexRowBtn, gorexRowGlyph)
+			remove := gorexIconButton(c, k, iconTrash, Tf(c, "Remove {0}", label), T(c, "Remove from Repositories"), false, gorexRowBtn, gorexRowGlyph)
 			up.Disabled(i == 0)
 			down.Disabled(i == len(w.repositories)-1)
 			switch {

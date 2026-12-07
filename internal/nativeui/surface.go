@@ -210,7 +210,7 @@ func (s *Shell) openCommitSurface() {
 	s.commitDiscardPrompt = false
 	snap := s.gitSnapshot()
 	if snap == nil {
-		s.surface.commit.ErrText = "Changes are still loading."
+		s.surface.commit.ErrText = tNow("Changes are still loading.")
 		return
 	}
 	// Default selection: all visible changed files.

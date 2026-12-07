@@ -108,7 +108,7 @@ func headerActions(c *ui.Context, build func(m *ui.Menu)) {
 	k := gorexColorsOf(c.Theme().Dark)
 	var trigger ui.Element
 	ui.Box(c).Children(func() {
-		trigger = gorexIconButton(c, k, iconActions, "Actions", "Actions", false, gorexIconBtn, gorexIconGlyph)
+		trigger = gorexIconButton(c, k, iconActions, T(c, "Actions"), T(c, "Actions"), false, gorexIconBtn, gorexIconGlyph)
 	})
 	trigger.Menu(build)
 }

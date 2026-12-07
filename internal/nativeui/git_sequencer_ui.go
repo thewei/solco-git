@@ -14,7 +14,7 @@ func gitOperationLabel(kind gitworkbench.SequencerKind) string {
 	case gitworkbench.SequencerCherryPick:
 		return "Cherry-pick"
 	default:
-		return "Git operation"
+		return tNow("Git operation")
 	}
 }
 
@@ -81,9 +81,9 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 		ui.Row(c).FillWidth().Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 			s.gitSequencerActions(c)
 			if len(state.UnmergedPaths) > 5 {
-				label := "Show conflict files"
+				label := tNow("Show conflict files")
 				if s.gitConflictFilesExpanded {
-					label = "Hide conflict files"
+					label = tNow("Hide conflict files")
 				}
 				if compactButton(c, label).Clicked() {
 					s.gitConflictFilesExpanded = !s.gitConflictFilesExpanded

@@ -18,11 +18,11 @@ func (s *Shell) commitSurface(c *ui.Context) {
 
 	snap := s.gitSnapshot()
 	if s.git == nil || s.git.root == "" {
-		emptyState(c, "No Git repository", "The selected repository is not inside a Git repository.")
+		emptyState(c, T(c, "No Git repository"), T(c, "The selected repository is not inside a Git repository."))
 		return
 	}
 	if snap == nil || len(snap.Files) == 0 {
-		emptyState(c, "Nothing to commit", "The working tree is clean.")
+		emptyState(c, T(c, "Nothing to commit"), T(c, "The working tree is clean."))
 		return
 	}
 
@@ -51,7 +51,7 @@ func (s *Shell) commitSurface(c *ui.Context) {
 					ui.Row(c).FillWidth().Gap(sp.S).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, T(c, "Subject")).FontSize(Typography().Caption).FontWeight(WeightSemibold).Grow(1)
 						amend := s.surface.commit.Amend
-						ui.Checkbox(c, &amend, "Amend last commit")
+						ui.Checkbox(c, &amend, T(c, "Amend last commit"))
 						s.surface.commit.Amend = amend
 					})
 					if s.surface.commit.Amend && !s.surface.commit.AmendPrefilled {
@@ -76,17 +76,17 @@ func (s *Shell) commitSurface(c *ui.Context) {
 				// Per-commit options.
 				ui.Row(c).FillWidth().Gap(sp.L).AlignItems(ui.Center).Children(func() {
 					signOff, noVerify := s.surface.commit.SignOff, s.surface.commit.NoVerify
-					ui.Checkbox(c.Key("commit-signoff"), &signOff, "Sign off")
-					ui.Checkbox(c.Key("commit-noverify"), &noVerify, "Skip hooks")
+					ui.Checkbox(c.Key("commit-signoff"), &signOff, T(c, "Sign off"))
+					ui.Checkbox(c.Key("commit-noverify"), &noVerify, T(c, "Skip hooks"))
 					s.surface.commit.SignOff, s.surface.commit.NoVerify = signOff, noVerify
 					if s.surface.commit.Amend {
 						resetAuthor := s.surface.commit.ResetAuthor
-						ui.Checkbox(c.Key("commit-resetauthor"), &resetAuthor, "Reset author")
+						ui.Checkbox(c.Key("commit-resetauthor"), &resetAuthor, T(c, "Reset author"))
 						s.surface.commit.ResetAuthor = resetAuthor
 					}
 				})
 				textField(c, &s.surface.commit.CoAuthors).Grow(0).Height(Controls().RegularHeight).
-					Placeholder("Co-authors: Name <email>; Name <email>").Label(T(c, "Commit co-authors"))
+					Placeholder(T(c, "Co-authors: Name <email>; Name <email>")).Label(T(c, "Commit co-authors"))
 
 				// Selected-file checklist (GWB-223 selection checklist).
 				ui.Column(c).FillWidth().Gap(sp.XXS).Children(func() {
@@ -146,15 +146,15 @@ func (s *Shell) commitSurface(c *ui.Context) {
 						continue
 					}
 					if cf.Status == gitworkbench.StatusConflicted {
-						guardWarnings = append(guardWarnings, cf.Path+" still has unresolved conflicts")
+						guardWarnings = append(guardWarnings, tNowf("{0} still has unresolved conflicts", cf.Path))
 					} else if cf.TooLarge {
-						guardWarnings = append(guardWarnings, cf.Path+" is a large file")
+						guardWarnings = append(guardWarnings, tNowf("{0} is a large file", cf.Path))
 					}
 				}
 				if len(guardWarnings) > 0 {
 					msg := guardWarnings[0]
 					if len(guardWarnings) > 1 {
-						msg += " (and " + itoa(len(guardWarnings)-1) + " more)"
+						msg += tNowf(" (and {0} more)", itoa(len(guardWarnings)-1))
 					}
 					ui.Row(c).FillWidth().Padding(sp.S, sp.M).Background(t.Warning.Alpha(0.12)).
 						Radius(Radius().Control).Children(func() {
@@ -172,7 +172,7 @@ func (s *Shell) commitSurface(c *ui.Context) {
 				if s.surface.commit.CommittedHash != "" {
 					ui.Row(c).FillWidth().Padding(sp.S, sp.M).Background(t.Success.Alpha(0.12)).
 						Radius(Radius().Control).Children(func() {
-						ui.Textf(c, "Committed %s. Working tree refreshed below.", s.surface.commit.CommittedHash).
+						ui.Text(c, Tf(c, "Committed {0}. Working tree refreshed below.", s.surface.commit.CommittedHash)).
 							FontSize(Typography().Caption).TextColor(t.Success).Grow(1)
 					})
 				}
@@ -204,17 +204,17 @@ func (s *Shell) commitActionFooter(c *ui.Context) {
 		}
 		ui.Row(c).FillWidth().Gap(sp.M).AlignItems(ui.Center).Children(func() {
 			selected := s.selectedCommitPaths()
-			label := "Commit " + itoa(len(selected)) + " file" + pluralS(len(selected))
+			label := tNowf("Commit {0:file|files}", len(selected))
 			if s.surface.commit.Amend {
-				label = "Amend " + label
+				label = tNowf("Amend {0}", label)
 			}
 			if s.gitMore.pushAfterCommit {
-				label += " and Push"
+				label += tNow(" and Push")
 			}
 			ready := len(selected) > 0 && strings.TrimSpace(s.surface.commit.Subject) != "" &&
 				!s.surface.commit.InFlight && s.surface.commit.Captured
 			if len(selected) > 0 {
-				ui.Textf(c, "%d selected", len(selected)).FontSize(Typography().Caption).TextColor(t.TextMuted)
+				ui.Text(c, Tf(c, "{0} selected", len(selected))).FontSize(Typography().Caption).TextColor(t.TextMuted)
 			}
 			ui.Box(c).Grow(1)
 			if compactButton(c, T(c, "Cancel Commit")).Clicked() {

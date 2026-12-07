@@ -186,8 +186,8 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 					if pane == gdViewStaged {
 						glyph, verb, action = iconMinus, "Unstage", s.unstageFiles
 					}
-					button := gorexIconButton(c, gorexColorsOf(t.Dark), glyph, verb+" folder "+node.Path,
-						verb+" "+node.Path+" ("+pluralFiles(len(paths))+")", false, gorexRowBtn, gorexRowGlyph).Shrink(0)
+					button := gorexIconButton(c, gorexColorsOf(t.Dark), glyph, Tf(c, "{0} folder {1}", T(c, verb), node.Path),
+						Tf(c, "{0} {1} ({2:file|files})", T(c, verb), node.Path, len(paths)), false, gorexRowBtn, gorexRowGlyph).Shrink(0)
 					if !r.Hovered() && !button.Hovered() {
 						button.Opacity(0)
 					}

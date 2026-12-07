@@ -80,10 +80,10 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
 			s.navList(c, &s.nav.gitRefs, keysRefs, false, ui.Column(c).FillWidth().Padding(0, 0, 12), func() {
 				s.gitSidebarSection(c, "Worktrees", len(s.git.worktrees), &gitSectionAction{
-					label: "Add worktree", menuItem: "Add Worktree…", disabled: s.git.opBusy,
+					label: tNow("Add worktree"), menuItem: tNow("Add Worktree…"), disabled: s.git.opBusy,
 					run: func() {
-						s.openTextDialog("git-add-worktree", s.git.root, "Add Worktree",
-							"Absolute path (a branch named after the folder is created from HEAD)", "")
+						s.openTextDialog("git-add-worktree", s.git.root, T(c, "Add Worktree"),
+							T(c, "Absolute path (a branch named after the folder is created from HEAD)"), "")
 					},
 				}, func() {
 					shown := 0
@@ -96,7 +96,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						worktree := wt
 						item := gitTreeItem{title: label, tooltip: gitWorktreeTooltip(wt), kind: "Worktree", glyph: iconWorktree}
 						if gitWorktreeDetached(wt) {
-							item.badge = "detached"
+							item.badge = tNow("detached")
 						}
 						switch {
 						case wt.Bare:
@@ -120,7 +120,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					s.gitEmptySection(c, shown)
 				})
 				s.gitSidebarSection(c, "Branches", len(s.git.branches), &gitSectionAction{
-					label: "New branch", menuItem: "New Branch…", disabled: s.git.branchBusy,
+					label: tNow("New branch"), menuItem: tNow("New Branch…"), disabled: s.git.branchBusy,
 					run: s.openNewBranchDialog,
 				}, func() {
 					refs := make([]string, 0, len(s.git.branches))
@@ -177,7 +177,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					})
 				})
 				s.gitSidebarSection(c, "Remotes", len(s.git.remoteBranches)+len(s.remotesWithoutBranches()), &gitSectionAction{
-					label: "Add remote", menuItem: "Add Remote…", disabled: s.git.opBusy,
+					label: tNow("Add remote"), menuItem: tNow("Add Remote…"), disabled: s.git.opBusy,
 					run: func() { s.openRemoteDialog("add", "") },
 				}, func() {
 					refs := make([]string, 0, len(s.git.remoteBranches))
@@ -190,7 +190,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 							continue
 						}
 						remote := rm
-						s.gitTreeRow(c, gitTreeItem{title: remote.Name, tooltip: remote.FetchURL, kind: "Remote", glyph: iconCloud, badge: "not fetched"},
+						s.gitTreeRow(c, gitTreeItem{title: remote.Name, tooltip: remote.FetchURL, kind: "Remote", glyph: iconCloud, badge: tNow("not fetched")},
 							func() {}, func(m *ui.Menu) { s.remoteMenu(m, remote.Name) })
 					}
 					if len(refs) == 0 {
@@ -223,7 +223,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					})
 				})
 				s.gitSidebarSection(c, "Tags", len(s.git.tags), &gitSectionAction{
-					label: "New tag", menuItem: "New Tag…", disabled: s.git.opBusy,
+					label: tNow("New tag"), menuItem: tNow("New Tag…"), disabled: s.git.opBusy,
 					run: func() { s.openTagDialog("") },
 				}, func() {
 					refs := make([]string, 0, len(s.git.tags))
@@ -249,7 +249,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					})
 				})
 				s.gitSidebarSection(c, "Stashes", len(s.git.stashes), &gitSectionAction{
-					label: "Stash changes", menuItem: "Stash All Changes", disabled: s.git.opBusy || !s.dirtyWorktree(),
+					label: tNow("Stash changes"), menuItem: tNow("Stash All Changes"), disabled: s.git.opBusy || !s.dirtyWorktree(),
 					run: s.stashChanges,
 					more: func(m *ui.Menu) {
 						if m.Item(T(c, "Save Stash…")).Disabled(s.git.opBusy || !s.dirtyWorktree()).Chosen() {
@@ -344,7 +344,7 @@ func gitWorktreeDetached(wt gitworkbench.Worktree) bool {
 func gitWorktreeLabel(wt gitworkbench.Worktree) string {
 	switch {
 	case wt.Bare:
-		return "(bare)"
+		return tNow("(bare)")
 	case wt.Branch == "":
 		return filepath.Base(wt.Path)
 	}
@@ -357,7 +357,7 @@ func gitWorktreeTooltip(wt gitworkbench.Worktree) string {
 	if !gitWorktreeDetached(wt) || wt.Head == "" {
 		return wt.Path
 	}
-	return wt.Path + "\nDetached at " + shortHash(wt.Head)
+	return tNowf("{0}\nDetached at {1}", wt.Path, shortHash(wt.Head))
 }
 
 // refSectionKeys are the catalog keys of the reference groups' names; the

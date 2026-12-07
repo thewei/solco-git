@@ -69,7 +69,7 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 	// A Git write that may rewrite files in the working tree waits for the
 	// open file's unsaved edits to be settled (2026-11-13 decision, rule 2).
 	if !retried && !dirtySafeOps[name] && s.fileDirty() {
-		s.guardDirty(strings.ToLower(name), func() { s.runGitOpFlow(name, budget, run, retried) })
+		s.guardDirty(strings.ToLower(tNow(name)), func() { s.runGitOpFlow(name, budget, run, retried) })
 		return
 	}
 	if s.git.opBusy {
@@ -308,9 +308,9 @@ func (s *Shell) pushRepo() {
 		if err := s.git.runner.PushTo(ctx, root, remote, branch, theirs, setUpstream); err != nil {
 			return "", err
 		}
-		notice := "Pushed " + remote + "/" + theirs
+		notice := tNowf("Pushed {0}/{1}", remote, theirs)
 		if setUpstream {
-			notice += " (tracking set)"
+			notice += tNow(" (tracking set)")
 		}
 		return notice, nil
 	})
@@ -875,7 +875,7 @@ func (s *Shell) amendPrefill() {
 }
 
 // pluralFiles writes "1 file" / "N files": the one way a file count is spelled.
-func pluralFiles(n int) string { return itoa(n) + " file" + pluralS(n) }
+func pluralFiles(n int) string { return tNowf("{0:file|files}", n) }
 
 // splitTrackedUntracked sorts paths by their snapshot status: untracked
 // files delete from disk, tracked ones restore from HEAD.

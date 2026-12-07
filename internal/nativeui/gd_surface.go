@@ -31,7 +31,7 @@ func (s *Shell) gdDiffSurface(c *ui.Context) {
 
 	if s.git == nil || s.git.root == "" {
 		cwd := s.selectedTabCWD()
-		s.gdEmptyPanel(c, pal, "Not a Git repository", gdAbbreviateHome(cwd), s.chooseFolderAction(c))
+		s.gdEmptyPanel(c, pal, T(c, "Not a Git repository"), gdAbbreviateHome(cwd), s.chooseFolderAction(c))
 		return
 	}
 	if s.gitSnapshot() == nil {
@@ -71,7 +71,7 @@ func (s *Shell) gdDiffSurface(c *ui.Context) {
 			s.gitCleanState(c, "Working tree clean")
 			return
 		}
-		s.gdEmptyPanel(c, pal, "No changes in commit", s.git.commitHash, nil)
+		s.gdEmptyPanel(c, pal, T(c, "No changes in commit"), s.git.commitHash, nil)
 		return
 	}
 
@@ -80,12 +80,12 @@ func (s *Shell) gdDiffSurface(c *ui.Context) {
 		s.buildGdRows()
 	}
 	if len(s.git.gdRows) == 0 {
-		title, detail := "No matching files", strings.TrimSpace(s.changes.filter)
+		title, detail := tNow("No matching files"), strings.TrimSpace(s.changes.filter)
 		if detail == "" && s.changes.hideUntracked {
-			detail = "Untracked files are hidden"
+			detail = tNow("Untracked files are hidden")
 		}
 		if s.gdSearching() {
-			title, detail = "No matches in diffs", strings.TrimSpace(s.git.gdQuery)
+			title, detail = tNow("No matches in diffs"), strings.TrimSpace(s.git.gdQuery)
 		}
 		s.gdEmptyPanel(c, pal, title, detail, func() {
 			if s.gdSearching() {
@@ -240,7 +240,7 @@ func gdLargeAction(f *gdFile) string {
 	}
 	switch f.large.state {
 	case gdLargeIdle:
-		return "Show"
+		return tNow("Show")
 	case gdLargeFailed:
 		return "Retry"
 	}
@@ -440,14 +440,14 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 		// is always built, so that the elements after it keep their state.
 		// A narrow card leaves both buttons to the context menu.
 		if roomy {
-			cp := gdIconButton(c, iconCopy, "Copy Path")
+			cp := gdIconButton(c, iconCopy, T(c, "Copy Path"))
 			if !h.Hovered() && !cp.FocusVisible() {
 				cp.Opacity(0)
 			}
 			if cp.Clicked() {
 				s.copyToClipboard(cf.Path)
 			}
-			open := gdIconButton(c, iconOpen, "Open in Editor").Disabled(cf.Status == gitworkbench.StatusDeleted)
+			open := gdIconButton(c, iconOpen, T(c, "Open in Editor")).Disabled(cf.Status == gitworkbench.StatusDeleted)
 			if cf.Status == gitworkbench.StatusDeleted {
 				tipped(c, open, T(c, "Deleted files cannot be opened"))
 			}
@@ -557,17 +557,17 @@ func (s *Shell) gdGapRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow) {
 			}
 			switch {
 			case n <= gdExpandStep && first:
-				button(iconArrowUp, "Show the lines above", all)
+				button(iconArrowUp, tNow("Show the lines above"), all)
 			case n <= gdExpandStep && last:
-				button(iconArrowDown, "Show the lines below", all)
+				button(iconArrowDown, tNow("Show the lines below"), all)
 			case n <= gdExpandStep:
-				button(iconExpand, "Show the lines", all)
+				button(iconExpand, tNow("Show the lines"), all)
 			default:
 				if !first {
-					button(iconArrowDown, "Show "+itoa(gdExpandStep)+" more lines", func() { expand(gdExpandStep, 0) })
+					button(iconArrowDown, tNowf("Show {0} more lines", itoa(gdExpandStep)), func() { expand(gdExpandStep, 0) })
 				}
 				if !last {
-					button(iconArrowUp, "Show "+itoa(gdExpandStep)+" more lines", func() { expand(0, gdExpandStep) })
+					button(iconArrowUp, tNowf("Show {0} more lines", itoa(gdExpandStep)), func() { expand(0, gdExpandStep) })
 				}
 			}
 		})
@@ -795,9 +795,9 @@ func (s *Shell) gdLineCell(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow, l
 // gdMovedTip names where a moved line's other end is.
 func gdMovedTip(m gitworkbench.MovedLine) string {
 	if m.Removed {
-		return "Moved to line " + itoa(m.Other)
+		return tNowf("Moved to line {0}", itoa(m.Other))
 	}
-	return "Moved from line " + itoa(m.Other)
+	return tNowf("Moved from line {0}", itoa(m.Other))
 }
 
 // gdLineSpans styles the code of a line: kept from frame to frame, apart from
@@ -914,7 +914,7 @@ func (s *Shell) gdLayoutControl(c *ui.Context) {
 		for i, mode := range []struct {
 			label string
 			svg   *ui.SVG
-		}{{"Split", iconSplit}, {"Unified", iconUnified}} {
+		}{{T(c, "Split"), iconSplit}, {T(c, "Unified"), iconUnified}} {
 			seg := tipped(c, segmentFace(c, tabs, i, i == chosen, mode.label), mode.label)
 			col := k.iconMuted
 			if i == chosen || seg.Hovered() {

@@ -77,7 +77,7 @@ func (s *Shell) filesStart(c *ui.Context, root string) {
 		}
 	}
 	if len(data.recent) == 0 && len(changed) == 0 && data.readme == "" {
-		emptyState(c, "Select a file to preview", "")
+		emptyState(c, T(c, "Select a file to preview"), "")
 		return
 	}
 	// The launcher sits in the middle of the page, as the bare empty state does;
@@ -88,7 +88,7 @@ func (s *Shell) filesStart(c *ui.Context, root string) {
 				ui.Column(c).AlignSelf(ui.Center).MaxWidth(420).Padding(sp.XL, sp.L).Gap(sp.L).Children(func() {
 					ui.Text(c, T(c, "Select a file to preview")).FontWeight(WeightSemibold)
 					if len(data.recent) > 0 {
-						s.filesStartSection(c, "Pick up where you left off", func() {
+						s.filesStartSection(c, T(c, "Pick up where you left off"), func() {
 							for _, p := range data.recent {
 								rel, _ := filepath.Rel(root, p)
 								s.filesStartRow(c, "recent:"+p, p, filepath.Base(p), filesSearchDir(rel), "")
@@ -96,7 +96,7 @@ func (s *Shell) filesStart(c *ui.Context, root string) {
 						})
 					}
 					if len(changed) > 0 {
-						s.filesStartSection(c, "Changed in git", func() {
+						s.filesStartSection(c, T(c, "Changed in git"), func() {
 							for i := range changed {
 								f := &changed[i]
 								s.filesStartRow(c, "changed:"+f.Path, filepath.Join(root, f.Path),
@@ -105,7 +105,7 @@ func (s *Shell) filesStart(c *ui.Context, root string) {
 						})
 					}
 					if data.readme != "" {
-						s.filesStartSection(c, "Start here", func() {
+						s.filesStartSection(c, T(c, "Start here"), func() {
 							s.filesStartRow(c, "readme", data.readme, filepath.Base(data.readme), "Project overview", "")
 						})
 					}

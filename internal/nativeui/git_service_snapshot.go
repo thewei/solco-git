@@ -55,7 +55,7 @@ func (s *Shell) ensureGitSnapshot(force bool) {
 				}
 				s.applyGitSnapshot(snap)
 			} else if err != nil && force && root == s.git.root {
-				s.errText = "Could not refresh repository: " + gitFailureText(err)
+				s.errText = tNowf("Could not refresh repository: {0}", gitFailureText(err))
 			}
 			if s.git.refreshPending && root == s.git.root {
 				s.git.refreshPending = false

@@ -24,7 +24,7 @@ const (
 
 // titleSearchPlaceholder is what the box says: the search is for files and, from
 // the same sheet, text — the Quick Open Files and Text tabs.
-const titleSearchPlaceholder = "Go to file…"
+var titleSearchPlaceholder = func() string { return tNow("Go to file…") }
 
 // titleSearch is the title band's centre: one button that looks like a search
 // field and opens Quick Open on its Files tab, as ⌘P does.
@@ -39,7 +39,7 @@ func (w *Window) titleSearch(c *ui.Context, k *gorexColors) {
 	box := tipped(c, ui.ButtonBase(c.Key("title-search")).Height(Controls().RegularHeight).Padding(0, 10).Gap(7).
 		Radius(Radius().Row).AlignItems(ui.Center).Grow(1).MinWidth(titleSearchMinWidth).MaxWidth(titleSearchMaxWidth).
 		Background(r.Hover).Border(1, r.LineOnMaterial).Cursor(ui.CursorPointer).
-		Label("Go to file"), T(c, "Go to file, commit or text"), tipKeys(caps))
+		Label(T(c, "Go to file")), T(c, "Go to file, commit or text"), tipKeys(caps))
 	if box.Hovered() || box.Pressed() {
 		box.Background(r.Select)
 	}
@@ -48,7 +48,7 @@ func (w *Window) titleSearch(c *ui.Context, k *gorexColors) {
 	box.Children(func() {
 		ui.Icon(c, iconSearch).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0).PassThrough()
 		if !narrow {
-			ui.Text(c, titleSearchPlaceholder).FontSize(Typography().Body).TextColor(t.TextMuted).SingleLine().
+			ui.Text(c, titleSearchPlaceholder()).FontSize(Typography().Body).TextColor(t.TextMuted).SingleLine().
 				Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
 		} else {
 			ui.Box(c).Grow(1).PassThrough()

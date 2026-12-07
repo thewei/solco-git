@@ -115,7 +115,7 @@ func (s *Shell) commitTreeList(c *ui.Context) {
 		switch {
 		case ts.err != "":
 			ui.Column(c).Grow(1).Center().Gap(Spacing().S).Children(func() {
-				emptyState(c, "Can't read this commit's tree", ts.err)
+				emptyState(c, T(c, "Can't read this commit's tree"), ts.err)
 				if compactButton(c, T(c, "Retry")).Clicked() {
 					ts.err = ""
 					s.loadTreeDir("")
@@ -148,7 +148,7 @@ func (s *Shell) renderCommitTree(c *ui.Context, dir string, level int) {
 		case e.Dir:
 			open := ts.open[e.Path]
 			_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-				Key: "tree:" + e.Path, Title: e.Name, Label: "Folder " + e.Name, Tooltip: e.Path, Level: level,
+				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("Folder {0}", e.Name), Tooltip: e.Path, Level: level,
 				Folder: true, Expanded: open, Glyph: iconFolder, Nav: &s.nav.commitTree, Motion: true,
 			})
 			if clicked {
@@ -162,12 +162,12 @@ func (s *Shell) renderCommitTree(c *ui.Context, dir string, level int) {
 			}
 		case e.Submodule:
 			s.sidebarTreeRow(c, sidebarTreeSpec{
-				Key: "tree:" + e.Path, Title: e.Name, Label: "Submodule " + e.Name, Tooltip: "Submodule — another repository", Level: level,
+				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("Submodule {0}", e.Name), Tooltip: tNow("Submodule — another repository"), Level: level,
 				Glyph: iconFolder, Dim: true, Nav: &s.nav.commitTree,
 			})
 		default:
 			spec := sidebarTreeSpec{
-				Key: "tree:" + e.Path, Title: e.Name, Label: "File " + e.Name, Tooltip: e.Path, Level: level,
+				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("File {0}", e.Name), Tooltip: e.Path, Level: level,
 				Glyph: iconFile, Nav: &s.nav.commitTree, Motion: true,
 				Current: ts.selected == e.Path, Selected: ts.selected == e.Path,
 				Menu: func(m *ui.Menu) {
@@ -206,17 +206,17 @@ func (s *Shell) openTreeFile(e gitworkbench.TreeEntry) {
 		note, detail := "", ""
 		switch {
 		case err != nil:
-			note, detail = "Can't read this file", gitFailureText(err)
+			note, detail = tNow("Can't read this file"), gitFailureText(err)
 			if ge, ok := gitworkbench.GitError(err); ok && ge.Class == gitworkbench.ErrTooLarge {
-				note, detail = "Too large to show", filesview.FormatFileSize(e.Size)+" — open it from the working tree instead."
+				note, detail = tNow("Too large to show"), tNowf("{0} — open it from the working tree instead.", filesview.FormatFileSize(e.Size))
 			}
 		case bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0:
-			note, detail = "Binary file", filesview.FormatFileSize(e.Size)
+			note, detail = tNow("Binary file"), filesview.FormatFileSize(e.Size)
 		default:
 			buf := editor.NewBuffer(strings.ToValidUTF8(string(data), "\uFFFD"))
 			buf.SetLanguage(editor.LanguageFor(name))
 			code = &editor.State{
-				Buffer: buf, ReadOnly: true, NoActiveLine: true, Label: name, Placeholder: "Empty file",
+				Buffer: buf, ReadOnly: true, NoActiveLine: true, Label: name, Placeholder: tNow("Empty file"),
 				SoftWrap: buf.Language() == nil,
 			}
 		}
@@ -242,7 +242,7 @@ func (s *Shell) commitTreeFileView(c *ui.Context) {
 	}
 	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 		if ts.selected == "" {
-			emptyState(c, "Choose a file", "It opens here as it stood in "+short+", read-only.")
+			emptyState(c, T(c, "Choose a file"), Tf(c, "It opens here as it stood in {0}, read-only.", short))
 			return
 		}
 		ui.Row(c).FillWidth().MinHeight(Controls().RegularHeight+2*sp.S).Padding(sp.S, sp.XL).Gap(sp.M).AlignItems(ui.Center).

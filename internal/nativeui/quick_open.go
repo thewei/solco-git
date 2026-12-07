@@ -226,15 +226,15 @@ func (w *Window) quickOpenPreview(sh *Shell, qo *quickOpenState, row *quickOpenR
 	load := func() loaded {
 		f, err := os.Open(abs)
 		if err != nil {
-			return loaded{note: "Can't read this file"}
+			return loaded{note: tNow("Can't read this file")}
 		}
 		defer f.Close()
 		data, err := io.ReadAll(io.LimitReader(f, quickPreviewCap))
 		if err != nil {
-			return loaded{note: "Can't read this file"}
+			return loaded{note: tNow("Can't read this file")}
 		}
 		if filesview.IsBinary(data) {
-			return loaded{note: "Binary file"}
+			return loaded{note: tNow("Binary file")}
 		}
 		b := editor.NewBuffer(strings.ToValidUTF8(string(data), "\uFFFD"))
 		b.SetLanguage(editor.LanguageFor(name))
@@ -273,9 +273,9 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		ui.Text(c, T(c, "Open a repository first")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
 		return
 	}
-	placeholder := "Go to file"
+	placeholder := tNow("Go to file")
 	if q.tab == quickTabText {
-		placeholder = "Find in files"
+		placeholder = tNow("Find in files")
 	}
 	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick open")).Placeholder(placeholder)
 	w.quickOpenSync(sh, q)
@@ -346,13 +346,13 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 				case qo.note != "":
 					msg = qo.note
 				case qo.loading:
-					msg = "Searching…"
+					msg = tNow("Searching…")
 				case n == 0 && strings.TrimSpace(q.query) == "" && q.tab == quickTabFiles:
-					msg = "No files opened yet — type to search"
+					msg = tNow("No files opened yet — type to search")
 				case n == 0 && q.tab == quickTabText && len([]rune(strings.TrimSpace(q.query))) < filesview.MinContentQuery:
-					msg = "Type at least two characters"
+					msg = tNow("Type at least two characters")
 				case n == 0:
-					msg = "No matches"
+					msg = tNow("No matches")
 				}
 				if msg != "" {
 					ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
@@ -374,9 +374,9 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	})
 	status := ""
 	if qo.total > n {
-		status = "Showing " + itoa(n) + " of " + itoa(qo.total)
+		status = tNowf("Showing {0} of {1}", itoa(n), itoa(qo.total))
 	}
-	sheetFooter(c, true, []string{"↵ open", "⌘↵ locate in Files", "⌥↵ Finder", "↑↓ move", "esc close"}, func() {
+	sheetFooter(c, true, []string{T(c, "↵ open"), T(c, "⌘↵ locate in Files"), T(c, "⌥↵ Finder"), T(c, "↑↓ move"), T(c, "esc close")}, func() {
 		ui.Text(c, status).FontSize(Typography().Caption).TextColor(t.TextMuted)
 	})
 }

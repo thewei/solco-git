@@ -36,7 +36,7 @@ func (h *headerSearch) close() {
 func (h *headerSearch) button(c *ui.Context, k *gorexColors) {
 	label := h.Button
 	if *h.Open {
-		label = "Close " + strings.ToLower(h.Button)
+		label = tNowf("Close {0}", strings.ToLower(h.Button))
 	}
 	if gorexIconButton(c, k, iconSearch, label, label, *h.Open, gorexPaneBtn, gorexPaneGlyph).Clicked() {
 		if *h.Open {
