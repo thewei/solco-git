@@ -23,6 +23,9 @@ type Settings struct {
 	General       GeneralSettings   `json:"general"`
 	Workbench     WorkbenchSettings `json:"workbench"`
 	Window        WindowSettings    `json:"window"`
+	// AI is AI Commit's non-secret configuration (2026-12-07 UI v2). The API
+	// key is never in this document: it lives in the macOS Keychain.
+	AI AISettings `json:"ai,omitempty"`
 }
 
 // GeneralSettings are the app-level switches.
@@ -96,6 +99,45 @@ type WorkbenchSettings struct {
 	// widths, sort and hidden columns; absent = the table's defaults
 	// (2026-12-07 UI v2). It holds no content, only column ids and sizes.
 	Tables map[string]TableSettings `json:"tables,omitempty"`
+}
+
+// AISettings configures AI Commit: which OpenAI-compatible endpoint drafts the
+// message, what may be sent and in what style. Everything off or empty is the
+// default, so nothing leaves the machine until the user turns it on; options
+// whose natural default is "on" are stored the other way round so a missing
+// key reads as the default. The key itself is not here (see Package aicommit).
+type AISettings struct {
+	// Enabled switches the feature on. Off by default.
+	Enabled bool `json:"enabled,omitempty"`
+	// Preset names the provider the endpoint and model were filled from:
+	// "openai" (the default), "deepseek", "openrouter", "ollama" or "custom".
+	Preset string `json:"preset,omitempty"`
+	// Endpoint is an OpenAI-compatible base URL ("https://api.openai.com/v1");
+	// "/chat/completions" is added.
+	Endpoint string `json:"endpoint,omitempty"`
+	Model    string `json:"model,omitempty"`
+	// Scope is how much of the change is sent: "names" (paths and counts
+	// only), "staged" (the staged diff, the default) or "all" (staged and
+	// unstaged tracked changes).
+	Scope string `json:"scope,omitempty"`
+	// Excludes are the name patterns never sent, on top of the built-in list
+	// of keys and credentials; nil = the defaults (".env*", "*.pem", "id_*",
+	// "*secret*"), an empty non-nil slice = none beyond the built-ins.
+	Excludes []string `json:"excludes,omitempty"`
+	// Format is "conventional" (the default), "plain" or "rules" (Rules only).
+	Format string `json:"format,omitempty"`
+	// Language is "" (follow the app language), "en", "zh-Hans" or "zh-Hant".
+	Language string `json:"language,omitempty"`
+	// NoBody drops the description: the message is a subject alone.
+	NoBody bool `json:"no_body,omitempty"`
+	// NoExamples stops sending the last five commit subjects as style examples.
+	NoExamples bool `json:"no_examples,omitempty"`
+	// Rules is the user's own style text, used with Format "rules" and added
+	// to the others.
+	Rules string `json:"rules,omitempty"`
+	// NoPreviewFirst skips the "what is sent" sheet before the first request
+	// of a session.
+	NoPreviewFirst bool `json:"no_preview_first,omitempty"`
 }
 
 // TableSettings is one data table's remembered layout.

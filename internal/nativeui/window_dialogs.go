@@ -35,6 +35,7 @@ const (
 	settingsPageLanguage
 	settingsPageEditor
 	settingsPageTerminal
+	settingsPageAI
 	settingsPageGit
 )
 
@@ -49,6 +50,7 @@ var settingsPages = []struct {
 	{settingsPageLanguage, "Language", "settings.nav.language"},
 	{settingsPageEditor, "Editor", "settings.nav.editor"},
 	{settingsPageTerminal, "Terminal", "settings.nav.terminal"},
+	{settingsPageAI, "AI Commit", "settings.nav.ai"},
 	{settingsPageGit, "Window & Git", "settings.nav.gitWindow"},
 }
 
@@ -118,6 +120,9 @@ func (w *Window) settingsSheet(c *ui.Context) {
 
 						case settingsPageTerminal:
 							w.terminalGroup(c, cfg)
+
+						case settingsPageAI:
+							w.aiGroups(c)
 
 						case settingsPageGit:
 							settingsGroup(c, T(c, "Window"),

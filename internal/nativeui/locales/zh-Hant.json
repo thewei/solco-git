@@ -35,6 +35,7 @@
   "settings.nav.appearance": "外觀",
   "settings.nav.language": "語言",
   "settings.nav.editor": "編輯器",
+  "settings.nav.ai": "AI 提交",
   "settings.nav.terminal": "終端機",
   "settings.nav.gitWindow": "視窗與 Git",
   "settings.appearance.title": "外觀",

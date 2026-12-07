@@ -56,6 +56,8 @@ type Window struct {
 	solco  *platform.SolcoLink // the one-way link to Solco (terminal owner: In Solco)
 	// servers lists the installed language servers for Settings; swapped in tests.
 	servers languageServers
+	// ai is the Keychain key cache and Test connection of AI Commit (ai_service.go).
+	ai *aiService
 
 	setMu    sync.Mutex // serializes read-modify-write of the preferences
 	settings settings.Settings
@@ -134,6 +136,7 @@ func NewWindow(store settings.Store) *Window {
 		store:    store,
 		runner:   &gitworkbench.Runner{},
 		solco:    platform.NewSolcoLink(),
+		ai:       newAIService(),
 		active:   -1,
 		nextID:   1,
 		sidebarW: sidebarWidth,
@@ -835,6 +838,14 @@ func (w *Window) openSettings() {
 	}
 	w.dismissTransientModals()
 	w.settingsOpen = true
+}
+
+// openSettingsAt opens Settings on one page (the composer's "Set up AI Commit").
+func (w *Window) openSettingsAt(page settingsPage) {
+	w.openSettings()
+	if w.settingsOpen {
+		w.settingsPage = page
+	}
 }
 
 // ---- the front repository's per-frame sync ----------------------------------

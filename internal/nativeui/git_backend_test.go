@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 
+	"github.com/thewei/solco-git/internal/aicommit"
 	"github.com/thewei/solco-git/internal/lsp/lsptest"
 	"github.com/thewei/solco-gitkit/engine"
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -20,6 +21,8 @@ func TestMain(m *testing.M) {
 	// Toasts and menus say the app's language (tNow); the tests read English
 	// whatever the developer's system language is.
 	i18n.SetLocaleFunc(func() string { return "en" })
+	// No test may reach the real Keychain.
+	newAISecrets = func() aicommit.Secrets { return &aicommit.MemorySecrets{} }
 	os.Exit(m.Run())
 }
 

@@ -192,6 +192,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 		})
 	}
 	s.gitNoticeDialog(c)
+	s.aiPreviewSheet(c)
 	s.gitMoreDialogs(c)
 	s.dirtySheet(c)
 	s.worktreeRemoveDialog(c)

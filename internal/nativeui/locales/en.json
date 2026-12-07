@@ -35,6 +35,7 @@
   "settings.nav.appearance": "Appearance",
   "settings.nav.language": "Language",
   "settings.nav.editor": "Editor",
+  "settings.nav.ai": "AI Commit",
   "settings.nav.terminal": "Terminal",
   "settings.nav.gitWindow": "Window & Git",
   "settings.appearance.title": "Appearance",

@@ -185,6 +185,10 @@ func TestDocumentKeysAreTheKnownOnes(t *testing.T) {
 		"window.tabs", "window.tabs.root", "window.tabs.view", "window.active", "window.recent",
 		"window.sidebar_width", "window.panes", "window.panes.staged_height", "window.panes.history_height",
 		"window.panes.file_nav_width", "window.panes.terminal_height",
+		// AI Commit: endpoint, model and choices; the API key is in the Keychain,
+		// never here.
+		"ai", "ai.enabled", "ai.preset", "ai.endpoint", "ai.model", "ai.scope", "ai.excludes", "ai.format",
+		"ai.language", "ai.no_body", "ai.no_examples", "ai.rules", "ai.no_preview_first",
 	}
 	for _, key := range want {
 		if !keys[key] {
@@ -267,5 +271,31 @@ func TestTableSettingsKnowWhenNothingIsRemembered(t *testing.T) {
 		if ts.IsZero() {
 			t.Fatalf("%+v remembers something", ts)
 		}
+	}
+}
+
+// AI Commit's options round-trip, and a default document says nothing that
+// turns the feature on or names an endpoint.
+func TestAISettingsRoundTripAndDefaultToOff(t *testing.T) {
+	if d := Default().AI; d.Enabled || d.Endpoint != "" || d.Excludes != nil {
+		t.Errorf("a first launch has AI Commit off and unconfigured: %+v", d)
+	}
+	store := NewFileStore(t.TempDir())
+	in := Default()
+	in.AI = AISettings{Enabled: true, Preset: "custom", Endpoint: "https://llm.example/v1", Model: "m", Scope: "names",
+		Excludes: []string{"*.sql"}, Format: "rules", Language: "zh-Hans", NoBody: true, NoExamples: true, Rules: "short", NoPreviewFirst: true}
+	if err := store.Save(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	out, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(out.AI, in.AI) {
+		t.Errorf("round trip: %+v != %+v", out.AI, in.AI)
+	}
+	raw, _ := os.ReadFile(store.Path())
+	if strings.Contains(strings.ToLower(string(raw)), "api_key") || strings.Contains(strings.ToLower(string(raw)), "apikey") {
+		t.Error("the file holds no key field")
 	}
 }

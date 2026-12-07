@@ -156,9 +156,11 @@ type Shell struct {
 	gitUpperHeight float32
 	// gitUpperSized is true once the user chose the commit list's height (a drag
 	// or a stored size); until then a short history gets a short list.
-	gitUpperSized        bool
-	gitFilePaneWidth     float32
-	gitCommitBodyOpen    bool // the commit card shows the whole body
+	gitUpperSized     bool
+	gitFilePaneWidth  float32
+	gitCommitBodyOpen bool // the commit card shows the whole body
+	// ai is the composer's AI draft (ai_commit.go).
+	ai                   aiDraftState
 	gitQuickSubject      string
 	gitQuickBody         string
 	gitQuickAmend        bool

@@ -241,7 +241,9 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 	blocked := s.git.opBusy || s.git.committing || s.git.branchBusy ||
 		len(snap.Files) == 0 || (s.git.sequencerChecked && s.git.sequencer.Active())
 	form := ui.Column(c).FillWidth().Gap(5)
-	open := s.gitQuickSubject != "" || s.gitQuickBody != "" || s.gitQuickAmend || form.FocusWithin()
+	aiCfg := s.w.aiConfig()
+	s.aiSync(aiCfg)
+	open := s.gitQuickSubject != "" || s.gitQuickBody != "" || s.gitQuickAmend || form.FocusWithin() || s.ai.phase != aiIdle
 	if form.FocusWithin() && form.Shortcut(0, ui.KeyEscape) {
 		unstagedCount := len(snap.Files) - stagedCount
 		switch {
@@ -268,6 +270,7 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 			if (subject.Submitted() || (form.FocusWithin() && c.Shortcut(ui.Super, ui.KeyEnter))) && !blocked && strings.TrimSpace(s.gitQuickSubject) != "" {
 				s.openQuickCommit(false)
 			}
+			s.aiSubjectButton(c, form)
 			if !open {
 				s.gitQuickCommitActions(c, blocked, stagedCount)
 			}
@@ -275,6 +278,7 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 		if !open {
 			return
 		}
+		s.aiBar(c)
 		textArea(c.Key("git-quick-body"), &s.gitQuickBody).FillWidth().Height(54).
 			Placeholder(T(c, "Description (optional)")).Label(T(c, "Commit description draft"))
 		ui.Row(c).FillWidth().Height(Controls().RegularHeight).AlignItems(ui.Center).Gap(6).Children(func() {
@@ -287,6 +291,7 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 			ui.Text(c, countLabel).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 			s.gitQuickCommitActions(c, blocked, stagedCount)
 		})
+		s.aiScopeLine(c, aiCfg, len(snap.Files), stagedCount)
 	})
 }
 
