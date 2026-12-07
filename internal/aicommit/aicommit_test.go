@@ -460,3 +460,37 @@ func TestKeychainRoundTrip(t *testing.T) {
 		t.Errorf("forgetting what is not there is fine: %v", err)
 	}
 }
+
+// Classify names what kind of failure it was, so the interface can say it in
+// the app's language; Describe stays the English one-liner for logs.
+func TestClassifySortsFailuresForTheInterface(t *testing.T) {
+	cases := []struct {
+		err    error
+		reason Reason
+		status int
+	}{
+		{context.Canceled, ReasonCancelled, 0},
+		{context.DeadlineExceeded, ReasonTimeout, 0},
+		{ErrNotFound, ReasonNoKey, 0},
+		{ValidEndpoint("not a url"), ReasonBadEndpoint, 0},
+		{ValidEndpoint("http://example.com/v1"), ReasonInsecure, 0},
+		{&RequestError{Host: "h", Status: 401}, ReasonRejected, 401},
+		{&RequestError{Host: "h", Status: 403}, ReasonRejected, 403},
+		{&RequestError{Host: "h", Status: 404}, ReasonNotFound, 404},
+		{&RequestError{Host: "h", Status: 429}, ReasonRateLimited, 429},
+		{&RequestError{Host: "h", Status: 500, Detail: "boom"}, ReasonStatus, 500},
+		{errors.New("dial tcp: no such host"), ReasonOther, 0},
+	}
+	for _, c := range cases {
+		got := Classify(c.err)
+		if got.Reason != c.reason || got.Status != c.status {
+			t.Errorf("%v: got %+v, want reason %d status %d", c.err, got, c.reason, c.status)
+		}
+		if c.reason != ReasonCancelled && Describe(c.err) == "" {
+			t.Errorf("%v: Describe must say something", c.err)
+		}
+	}
+	if got := Classify(&RequestError{Host: "h", Status: 500, Detail: "boom"}); got.Text != "boom" {
+		t.Errorf("the provider's own words ride along: %+v", got)
+	}
+}

@@ -163,6 +163,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 		repo(tNow("Recovery…"), "", func(sh *Shell) { sh.openRecoverySheet() }),
 		repo(tNow("Command Log…"), "", func(sh *Shell) { sh.openCommandLog() }),
 		mygo.Separator(),
+		repo(tNow("Generate Commit Message with AI"), accelAICommit, func(sh *Shell) { sh.aiFromMenu() }),
+		mygo.Separator(),
 		repo(tNow("Undo Git Action…"), accelUndoGit, func(sh *Shell) { sh.requestReplay(false) }),
 		repo(tNow("Redo Git Action…"), accelRedoGit, func(sh *Shell) { sh.requestReplay(true) }),
 	}

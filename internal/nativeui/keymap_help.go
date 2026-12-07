@@ -60,6 +60,7 @@ func globalShortcutRows() []keyAction {
 		{caps: acceleratorKeycaps(accelForward), label: N("Navigate Forward")},
 		{caps: acceleratorKeycaps(accelNextRepository), label: N("Next Repository")},
 		{caps: acceleratorKeycaps(accelPrevRepository), label: N("Previous Repository")},
+		{caps: acceleratorKeycaps(accelAICommit), label: N("Generate Commit Message with AI")},
 		{caps: acceleratorKeycaps(accelUndoGit), label: N("Undo Git Action…")},
 		{caps: acceleratorKeycaps(accelRedoGit), label: N("Redo Git Action…")},
 		{caps: acceleratorKeycaps(accelSettings), label: N("Settings…")},

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/thewei/solco-git/internal/aicommit"
@@ -339,5 +340,79 @@ func TestAISettingsPageKeepsTheKeyOutOfSettings(t *testing.T) {
 	r.click(t, "Remove")
 	if _, err := r.secrets.Get(r.w.aiConfig().Account()); err == nil {
 		t.Fatal("Remove deletes the key from the Keychain")
+	}
+}
+
+// ⌥⌘G is also a menu item (Repository), listed with the other global
+// shortcuts; from another view it brings the commit box up and drafts there.
+func TestAICommitIsInTheMenuAndTheKeyList(t *testing.T) {
+	const label = "Generate Commit Message with AI"
+	r := newAIRig(t, true)
+	item := itemNamed(menuNamed(r.w, "Repository"), label)
+	if item == nil || item.Accelerator != accelAICommit || item.Disabled {
+		t.Fatalf("Repository ▸ %s = %+v, want it on ⌥⌘G and enabled", label, item)
+	}
+	found := false
+	for _, row := range globalShortcutRows() {
+		found = found || row.label == label
+	}
+	if !found {
+		t.Error("the keyboard shortcuts sheet lists it")
+	}
+
+	r.w.change(func(v *settings.Settings) { v.AI.NoPreviewFirst = true })
+	r.sh.showView(viewFiles)
+	settle(r.tt, r.pump, 2)
+	item.Click(item, nil)
+	settle(r.tt, r.pump, 2)
+	if r.sh.currentView() != viewChanges {
+		t.Error("the commit box is on the Changes view, so the menu goes there")
+	}
+	if r.sh.gitQuickSubject != "docs: add a second paragraph" || !r.tt.HasText("AI draft") {
+		t.Fatalf("the menu item drafts into the commit box: %q", r.sh.gitQuickSubject)
+	}
+	if r.fake.calls() != 1 {
+		t.Fatalf("one request, got %d", r.fake.calls())
+	}
+
+	// no repository, no item
+	empty, _ := newTestWindow(t)
+	if off := itemNamed(menuNamed(empty, "Repository"), label); off == nil || !off.Disabled {
+		t.Errorf("on the welcome page the item is disabled: %+v", off)
+	}
+}
+
+// What the notice says is in the app's language: the failure's reason too, not
+// only the frame around it.
+func TestAICommitFailureSpeaksTheAppLanguage(t *testing.T) {
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return "en" }) })
+	r := newAIRig(t, true)
+	r.w.change(func(v *settings.Settings) { v.AI.NoPreviewFirst = true })
+	r.tt.SetLocale("zh-Hans")
+	r.fake.status = 401
+	r.sh.gitQuickSubject = "wip"
+	settle(r.tt, r.pump, 2)
+	r.click(t, "生成提交信息")
+	for _, want := range []string{"无法连接 127.0.0.1", "401 · 密钥被拒绝。", "没有更改任何内容。"} {
+		if !containsText(r.tt, want) {
+			t.Errorf("the notice should say %q: %q", want, r.tt.Texts())
+		}
+	}
+	if containsText(r.tt, "key was rejected") {
+		t.Error("no English left in the reason")
+	}
+	// the other reasons, said in Chinese too
+	for f, want := range map[aicommit.Failure]string{
+		{Reason: aicommit.ReasonTimeout}:                        "请求超时。",
+		{Reason: aicommit.ReasonNoKey}:                          "钥匙串里没有 h 的密钥。",
+		{Reason: aicommit.ReasonRateLimited, Status: 429}:       "429 · 请求过于频繁，请稍后再试。",
+		{Reason: aicommit.ReasonStatus, Status: 500, Text: "x"}: "500 · x",
+		{Reason: aicommit.ReasonStatus, Status: 502}:            "HTTP 502",
+		{Reason: aicommit.ReasonInsecure}:                       "端点必须使用 https。只有本机允许使用明文 http。",
+	} {
+		if got := aiFailureText(f, "h"); got != want {
+			t.Errorf("%+v said %q, want %q", f, got, want)
+		}
 	}
 }

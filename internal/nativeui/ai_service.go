@@ -126,7 +126,7 @@ func (w *Window) aiSaveKey(cfg aicommit.Config) {
 		return
 	}
 	if err := aicommit.ValidEndpoint(cfg.Endpoint); err != nil {
-		a.keyErr = aicommit.Describe(err)
+		a.keyErr = aiFailureText(aicommit.Classify(err), cfg.Host())
 		return
 	}
 	account := cfg.Account()
@@ -197,9 +197,11 @@ func (w *Window) aiTest(cfg aicommit.Config) {
 			return
 		}
 		if err != nil {
-			a.testPhase, a.testText = aiTestFailed, aicommit.Describe(err)
-			if a.testText == "" {
+			a.testPhase = aiTestFailed
+			if f := aicommit.Classify(err); f.Reason == aicommit.ReasonCancelled {
 				a.testText = tNow("The test was stopped.")
+			} else {
+				a.testText = aiFailureText(f, cfg.Host())
 			}
 			return
 		}

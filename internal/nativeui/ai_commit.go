@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/thewei/solco-git/internal/aicommit"
@@ -111,7 +112,7 @@ func (s *Shell) aiRecent(cfg aicommit.Config) []string {
 // would be sent, show it first when the settings say so, then ask the endpoint.
 func (s *Shell) aiStart(lang string, tweak aicommit.Tweak) {
 	a := &s.ai
-	if a.phase == aiRunning || s.git == nil {
+	if a.phase == aiRunning || a.sheet || s.git == nil {
 		return
 	}
 	cfg := s.w.aiConfig()
@@ -120,7 +121,7 @@ func (s *Shell) aiStart(lang string, tweak aicommit.Tweak) {
 		return
 	}
 	if err := aicommit.ValidEndpoint(cfg.Endpoint); err != nil {
-		s.aiFail(cfg, err.Error())
+		s.aiFail(cfg, aiFailureText(aicommit.Classify(err), cfg.Host()))
 		return
 	}
 	p := aicommit.Build(s.gitSnapshot(), cfg, s.aiRecent(cfg))
@@ -134,6 +135,46 @@ func (s *Shell) aiStart(lang string, tweak aicommit.Tweak) {
 		return
 	}
 	s.aiSend(cfg, p, lang, tweak)
+}
+
+// aiFailureText says a failure in one line, in the app's language. host is the
+// endpoint's host, for the failures that name it.
+func aiFailureText(f aicommit.Failure, host string) string {
+	switch f.Reason {
+	case aicommit.ReasonTimeout:
+		return tNow("The request timed out.")
+	case aicommit.ReasonRejected:
+		return tNowf("{0} · the key was rejected.", f.Status)
+	case aicommit.ReasonNotFound:
+		return tNowf("{0} · the endpoint or the model was not found.", f.Status)
+	case aicommit.ReasonRateLimited:
+		return tNowf("{0} · too many requests; try again in a moment.", f.Status)
+	case aicommit.ReasonStatus:
+		if f.Text != "" {
+			return tNowf("{0} · {1}", f.Status, f.Text)
+		}
+		return tNowf("HTTP {0}", f.Status)
+	case aicommit.ReasonNoKey:
+		return tNowf("The Keychain has no key for {0}.", host)
+	case aicommit.ReasonBadEndpoint:
+		return tNow("The endpoint is not a valid URL.")
+	case aicommit.ReasonInsecure:
+		return tNow("The endpoint must use https. Plain http is only allowed for this Mac.")
+	}
+	return f.Text
+}
+
+// aiFromMenu is Repository → Generate Commit Message with AI (⌥⌘G): it brings
+// the commit box into view — the draft lands there — and presses ✦ for it.
+func (s *Shell) aiFromMenu() {
+	if s.git == nil {
+		return
+	}
+	if s.currentView() != viewChanges {
+		s.showView(viewChanges)
+	}
+	s.keyFocusSubject = true
+	s.aiStart(msgLang(i18n.Locale()), aicommit.TweakNone)
 }
 
 // aiFail shows a failure; the fields are left as they were.
@@ -166,7 +207,6 @@ func (s *Shell) aiSend(cfg aicommit.Config, p aicommit.Payload, lang string, twe
 		key := ""
 		if cfg.NeedsKey {
 			if key, err = svc.secrets.Get(account); err != nil {
-				err = fmt.Errorf("the Keychain has no key for %s", cfg.Host())
 				return
 			}
 		}
@@ -193,12 +233,12 @@ func (s *Shell) aiLanded(gen int, cfg aicommit.Config, draft aicommit.Draft, err
 	}
 	a.cancel = nil
 	if err != nil {
-		text := aicommit.Describe(err)
-		if text == "" {
+		f := aicommit.Classify(err)
+		if f.Reason == aicommit.ReasonCancelled {
 			a.phase = aiIdle
 			return
 		}
-		s.aiFail(cfg, text)
+		s.aiFail(cfg, aiFailureText(f, cfg.Host()))
 		return
 	}
 	a.subject, a.body = draft.Subject, draft.Body

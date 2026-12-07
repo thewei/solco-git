@@ -52,6 +52,9 @@ const (
 	accelUndoGit  = "CmdOrCtrl+Alt+Z"
 	accelRedoGit  = "CmdOrCtrl+Alt+Shift+Z"
 	accelSettings = "CmdOrCtrl+,"
+	// ⌥⌘G drafts the commit message with AI (ai_commit.go); the composer takes
+	// the same chord while its field has the focus.
+	accelAICommit = "CmdOrCtrl+Alt+G"
 )
 
 // acceleratorKeycaps spells a menu accelerator as keycaps in the macOS order

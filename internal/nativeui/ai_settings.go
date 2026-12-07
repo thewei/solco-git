@@ -90,7 +90,7 @@ func (w *Window) aiGroups(c *ui.Context) {
 	// Provider.
 	endpointNote := T(c, "An OpenAI-compatible base URL. https only; http is allowed for this Mac.")
 	if err := aicommit.ValidEndpoint(cfg.Endpoint); err != nil && cfg.Endpoint != "" {
-		endpointNote = capitalizeFirst(err.Error()) + "."
+		endpointNote = aiFailureText(aicommit.Classify(err), cfg.Host())
 	}
 	rows := []settingsRow{
 		row(T(c, "Provider"), "", func() {
