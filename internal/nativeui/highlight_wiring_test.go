@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: highlight.go 的 rangesWithin / hashMatchRanges、真实临时仓库、headless ui.Tester
- * [OUTPUT]: 全站高亮的接线合同：一个范围能被裁给「名字 + 扩展名」「文件夹 + 文件名」两段文字；哈希前缀只标前缀；提交列表的说明按过滤词拆成「命中 / 其余」多段文字
+ * [OUTPUT]: 全站高亮的接线合同：一个范围能被裁给「名字 + 扩展名」「文件夹 + 文件名」两段文字；哈希前缀只标前缀；提交列表 / 侧栏引用树 / 提交内文件树 / 分支切换器的过滤词都画成搜索色（像素级：清除过滤后标记消失）
  * [POS]: 2026-12-07 搜索中心的防线；匹配规则在 highlight.go，这里只钉"各处都把它接上了"
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -83,5 +83,32 @@ func TestSidebarRefFilterMarksTheName(t *testing.T) {
 	after := paintedMarks(w, pump, tt)
 	if after <= before {
 		t.Errorf("the filter word is painted in the sidebar: %d marked pixels before, %d after", before, after)
+	}
+}
+
+func TestCommitFilesFilterMarksTheFileName(t *testing.T) {
+	w, pump, sh, tt, root := quickGraphShell(t)
+	sh.showView(viewCommits)
+	sh.reviewCommit(gitRun(t, root, "rev-parse", "HEAD"))
+	pump.until(t, "the commit's files", func() bool {
+		settle(tt, pump, 1)
+		return sh.git.commitSnap != nil && len(sh.git.commitSnap.Files) > 0
+	})
+	before := paintedMarks(w, pump, tt)
+	sh.gitCommitFilesFilter = "util"
+	after := paintedMarks(w, pump, tt)
+	if after <= before {
+		t.Errorf("the filter word is painted in the file tree: %d marked pixels before, %d after", before, after)
+	}
+}
+
+func TestBranchSwitcherFilterMarksTheName(t *testing.T) {
+	w, pump, sh, tt, _ := quickGraphShell(t)
+	sh.branchMenuOpen = true
+	before := paintedMarks(w, pump, tt)
+	sh.branchFilter = "feat"
+	after := paintedMarks(w, pump, tt)
+	if after <= before {
+		t.Errorf("the filter word is painted in the switcher: %d marked pixels before, %d after", before, after)
 	}
 }

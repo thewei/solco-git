@@ -211,11 +211,11 @@ func (w *Window) repositoryPanel(c *ui.Context, k *gorexColors) {
 			})
 		})
 		ui.Divider(c)
-		if crumbItemRow(c, iconFolderOpen, T(c, "Open Repository…"), false).Clicked() {
+		if crumbItemRow(c, iconFolderOpen, T(c, "Open Repository…"), false, nil).Clicked() {
 			p.open = false
 			w.pickRepositoryFolder()
 		}
-		if crumbItemRow(c, iconSettings, T(c, "Manage Repositories…"), false).Clicked() {
+		if crumbItemRow(c, iconSettings, T(c, "Manage Repositories…"), false, nil).Clicked() {
 			p.open = false
 			w.openSettings()
 		}

@@ -328,7 +328,7 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 				}
 				for _, branch := range matches {
 					b := branch
-					row := crumbItemRow(c, iconBranch, b.Name, b.Current)
+					row := crumbItemRow(c, iconBranch, b.Name, b.Current, nameMatchRanges(b.Name, s.branchFilter))
 					if row.Clicked() && !b.Current {
 						s.branchMenuOpen = false
 						s.confirmSwitchBranch(b.Name)
@@ -349,7 +349,7 @@ func (s *Shell) branchSwitcherPanel(c *ui.Context) {
 			})
 		})
 		ui.Divider(c)
-		create := crumbItemRow(c, iconPlus, T(c, "New Branch…"), false)
+		create := crumbItemRow(c, iconPlus, T(c, "New Branch…"), false, nil)
 		if create.Clicked() {
 			s.branchMenuOpen = false
 			s.openNewBranchDialog()

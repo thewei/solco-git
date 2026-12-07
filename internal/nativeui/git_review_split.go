@@ -447,7 +447,7 @@ func (s *Shell) gitCommitFiles(c *ui.Context) {
 		rows := gitworkbench.Flatten(gitworkbench.FilterTree(
 			gitworkbench.BuildTree(snap.Files, true), s.gitCommitFilesFilter), s.git.collapsedDirs)
 		list := s.gdChangedTreeList(c, gdPaletteFor(t), rows, &s.changesList, &s.changesSelected,
-			nil, gdViewCombined, func(row gitworkbench.FlatRow) {
+			nil, gdViewCombined, s.gitCommitFilesFilter, func(row gitworkbench.FlatRow) {
 				if row.Node.Dir {
 					s.toggleChangesDir(row.Node.Path)
 				} else {

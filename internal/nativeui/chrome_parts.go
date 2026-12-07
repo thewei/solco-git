@@ -46,8 +46,9 @@ func switcherSearch(c *ui.Context, text *string, label string) (submitted bool) 
 	return field.Submitted()
 }
 
-// crumbItemRow is one switcher row: glyph, label, selected tint.
-func crumbItemRow(c *ui.Context, glyph *ui.SVG, label string, selected bool) ui.Element {
+// crumbItemRow is one switcher row: glyph, label (marks are the byte ranges the
+// filter matched in it), selected tint.
+func crumbItemRow(c *ui.Context, glyph *ui.SVG, label string, selected bool, marks [][2]int) ui.Element {
 	t := c.Theme()
 	tokens := designTokens(t.Dark)
 	var row ui.Element
@@ -64,7 +65,7 @@ func crumbItemRow(c *ui.Context, glyph *ui.SVG, label string, selected bool) ui.
 		}
 		row.Children(func() {
 			ui.Icon(c, glyph).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0)
-			ui.Text(c, label).FontSize(Typography().Body).Grow(1).SingleLine()
+			highlightedText(c, label, marks).FontSize(Typography().Body).Grow(1)
 		})
 	})
 	return row

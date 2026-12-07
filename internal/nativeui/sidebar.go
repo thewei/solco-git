@@ -70,7 +70,7 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 				T(c, "Stage"), gdActionPaths(&s.unstagedChoice, unstagedFiles), s.stageFiles)
 			if s.unstagedOpen && len(unstagedRows) > 0 {
 				s.gdChangedTreeList(c, pal, unstagedRows, &s.unstagedList, &s.unstagedSelected,
-					&s.unstagedChoice, gdViewUnstaged, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewUnstaged) })
+					&s.unstagedChoice, gdViewUnstaged, s.changes.filter, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewUnstaged) })
 			}
 
 			if s.unstagedOpen && s.stagedOpen && len(stagedFiles) > 0 && len(unstagedFiles) > 0 {
@@ -82,7 +82,7 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 				T(c, "Unstage"), gdActionPaths(&s.stagedChoice, stagedFiles), s.unstageFiles)
 			if s.stagedOpen && len(stagedRows) > 0 {
 				list := s.gdChangedTreeList(c, pal, stagedRows, &s.stagedList, &s.stagedSelected,
-					&s.stagedChoice, gdViewStaged, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewStaged) })
+					&s.stagedChoice, gdViewStaged, s.changes.filter, func(row gitworkbench.FlatRow) { s.changesClickSide(row, gdViewStaged) })
 				if s.unstagedOpen && len(unstagedFiles) > 0 {
 					// Basis, not Height: the list's Grow(1) gave it a 0% basis that
 					// Height does not override, so both lists shared the room equally

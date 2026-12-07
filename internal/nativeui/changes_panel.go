@@ -21,7 +21,7 @@ type changesPanelState struct {
 // hold their own list state over the same tree data). onClick receives the
 // activated row. choice, when not nil, lets Cmd-click and Shift-click choose
 // several rows, held by path in the caller's selection.
-func (s *Shell) gdChangedTreeList(c *ui.Context, pal *gdPalette, rows []gitworkbench.FlatRow, state *ui.ListState, selected *int, choice *ui.Selection[string], pane gdViewSide, onClick func(gitworkbench.FlatRow)) ui.Element {
+func (s *Shell) gdChangedTreeList(c *ui.Context, pal *gdPalette, rows []gitworkbench.FlatRow, state *ui.ListState, selected *int, choice *ui.Selection[string], pane gdViewSide, filter string, onClick func(gitworkbench.FlatRow)) ui.Element {
 	if choice != nil {
 		// Rows identified by path: the choice and the list's place follow
 		// their files as rows come and go.
@@ -51,7 +51,7 @@ func (s *Shell) gdChangedTreeList(c *ui.Context, pal *gdPalette, rows []gitworkb
 		if i < 0 || i >= len(rows) {
 			return
 		}
-		s.renderChangesRow(c, pal, rows[i], state, pane, choice, onClick)
+		s.renderChangesRow(c, pal, rows[i], state, pane, choice, filter, onClick)
 	}).Grow(1).MinHeight(0).Padding(3, sidebarGutter)
 	c.SetTheme(real)
 	// SetTheme also resets the window root's background to the theme canvas,
@@ -126,7 +126,7 @@ func (s *Shell) currentChangesTree(snap *gitworkbench.ChangesSnapshot) *gitworkb
 // columns, and guides run through the ancestors' chevron slots.
 // state is the owning list, for the focused-selection tint. choice is the
 // pane's multi-selection, whose rows tint like an extended selection.
-func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench.FlatRow, state *ui.ListState, pane gdViewSide, choice *ui.Selection[string], onClick func(gitworkbench.FlatRow)) {
+func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench.FlatRow, state *ui.ListState, pane gdViewSide, choice *ui.Selection[string], filter string, onClick func(gitworkbench.FlatRow)) {
 	t := c.Theme()
 	node := row.Node
 
@@ -178,7 +178,7 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 		if node.Dir {
 			ui.Icon(c, iconFolder).FontSize(treeGlyphW).TextColor(muted).Shrink(0)
 			ui.Box(c).Width(treeTitleGap).Shrink(0).PassThrough()
-			tipped(c, highlightedText(c, node.Name, nameMatchRanges(node.Name, s.changes.filter)).FontSize(Typography().Body).FontWeight(WeightMedium).Grow(1).Shrink(1).MinWidth(0), node.Path)
+			tipped(c, highlightedText(c, node.Name, nameMatchRanges(node.Name, filter)).FontSize(Typography().Body).FontWeight(WeightMedium).Grow(1).Shrink(1).MinWidth(0), node.Path)
 			if !s.gdReviewingCommit() && (pane == gdViewUnstaged || pane == gdViewStaged) {
 				paths := gitDirectoryPaths(s.gitSnapshot(), node.Path, pane)
 				if len(paths) > 0 {
@@ -205,7 +205,7 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 		ui.Box(c).Width(treeTitleGap).Shrink(0).PassThrough()
 		// Full path on hover (F113): the 250px pane truncates names so
 		// service_index.go and service_index_test.go read as the same row.
-		name := fileNameLabel(c, node.Name, node.Path, nameMatchRanges(node.Name, s.changes.filter))
+		name := fileNameLabel(c, node.Name, node.Path, nameMatchRanges(node.Name, filter))
 		if viewed && !(selected && focused) {
 			name.TextColor(t.TextMuted)
 		}
