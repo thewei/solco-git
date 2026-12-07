@@ -133,24 +133,24 @@ func (s *Shell) commitBatchMenu(m *ui.Menu, chosen []string) {
 		}
 		m.Separator()
 	}
-	if m.Item("Squash " + n + " Commits into the One Below…").Disabled(busy).Chosen() {
+	if m.Item(tNowf("Squash {0} Commits into the One Below…", n)).Disabled(busy).Chosen() {
 		s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistorySquash, Hashes: chosen})
 	}
-	if m.Item("Fixup " + n + " Commits into the One Below…").Disabled(busy).Chosen() {
+	if m.Item(tNowf("Fixup {0} Commits into the One Below…", n)).Disabled(busy).Chosen() {
 		s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryFixup, Hashes: chosen})
 	}
-	if m.Item("Drop " + n + " Commits…").Disabled(busy).Chosen() {
+	if m.Item(tNowf("Drop {0} Commits…", n)).Disabled(busy).Chosen() {
 		s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryDrop, Hashes: chosen})
 	}
 	m.Separator()
-	if m.Item("Move " + n + " Commits Up").Disabled(busy).Chosen() {
+	if m.Item(tNowf("Move {0} Commits Up", n)).Disabled(busy).Chosen() {
 		s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryMove, Hashes: chosen, Offset: -1})
 	}
-	if m.Item("Move " + n + " Commits Down").Disabled(busy).Chosen() {
+	if m.Item(tNowf("Move {0} Commits Down", n)).Disabled(busy).Chosen() {
 		s.openHistoryRewrite(gitworkbench.HistoryOp{Action: gitworkbench.HistoryMove, Hashes: chosen, Offset: 1})
 	}
 	m.Separator()
-	if m.Item("Cherry-pick " + n + " Commits…").Disabled(busy).Chosen() {
+	if m.Item(tNowf("Cherry-pick {0} Commits…", n)).Disabled(busy).Chosen() {
 		s.openCherryPickMany(chosen)
 	}
 	m.Separator()
@@ -188,12 +188,12 @@ func (s *Shell) commitRewriteMenu(m *ui.Menu, cm gitworkbench.CommitInfo) {
 			s.openAmendInto(cm)
 		}
 		if sub.Item(tNow("Create Fixup Commit…")).Disabled(busy || !s.hasStagedChanges()).Chosen() {
-			s.openConfirm("git-fixup", cm.Hash, "Create a Fixup Commit?",
-				"Commits the staged changes as “fixup! "+cm.Subject+"”. Squash Fixups From Here… folds it into that commit later.")
+			s.openConfirm("git-fixup", cm.Hash, tNow("Create a Fixup Commit?"),
+				tNowf("Commits the staged changes as “fixup! {0}”. Squash Fixups From Here… folds it into that commit later.", cm.Subject))
 		}
 		if sub.Item(tNow("Squash Fixups From Here…")).Disabled(busy).Chosen() {
-			s.openConfirm("git-squash-fixups", cm.Hash, "Squash Fixup Commits?",
-				"Folds every “fixup!” commit from “"+cm.Subject+"” up into the commit it names and rewrites those commits. If anything conflicts, the rebase is cancelled and nothing changes. Undo (⌥⌘Z) takes it back. Requires a clean working tree.")
+			s.openConfirm("git-squash-fixups", cm.Hash, tNow("Squash Fixup Commits?"),
+				tNowf("Folds every “fixup!” commit from “{0}” up into the commit it names and rewrites those commits. If anything conflicts, the rebase is cancelled and nothing changes. Undo (⌥⌘Z) takes it back. Requires a clean working tree.", cm.Subject))
 		}
 	})
 }
@@ -351,7 +351,7 @@ func (s *Shell) openReword(cm gitworkbench.CommitInfo) {
 		return
 	}
 	if _, err := gitworkbench.PreviewHistory(s.git.commits, gitworkbench.HistoryOp{Action: gitworkbench.HistoryReword, Hashes: []string{cm.Hash}, Message: "x"}); err != nil {
-		s.pendingToast = "Reword Commit: " + gitFailureText(err)
+		s.pendingToast = tNowf("Reword Commit: {0}", gitFailureText(err))
 		return
 	}
 	s.readHistory("Reword Commit", func(ctx context.Context, root string) (historySheetState, error) {
@@ -433,7 +433,7 @@ func (s *Shell) openCherryPickMany(chosen []string) {
 			continue
 		}
 		if len(c.Parents) > 1 {
-			s.pendingToast = "Cherry-pick: " + c.Short + " is a merge commit; pick its changes with Revert or Merge instead"
+			s.pendingToast = tNowf("Cherry-pick: {0} is a merge commit; pick its changes with Revert or Merge instead", c.Short)
 			return
 		}
 		oldestFirst = append(oldestFirst, c.Hash)
@@ -484,7 +484,7 @@ func (s *Shell) historySheet(c *ui.Context) {
 				ui.Text(c, h.warn).FontSize(Typography().BodySmall).TextColor(t.Warning).MaxWidth(620)
 			}
 			if h.above > 0 {
-				quietNote(c, "… "+itoa(h.above)+" newer commit"+pluralS(h.above)+", replayed on top")
+				quietNote(c, Tf(c, "… {0:newer commit|newer commits}, replayed on top", h.above))
 			}
 			ui.List(c, &h.list, len(h.lines), func(i int) {
 				if i < 0 || i >= len(h.lines) {

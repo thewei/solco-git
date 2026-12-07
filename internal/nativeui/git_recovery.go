@@ -161,19 +161,19 @@ func (s *Shell) recoverOperation(op gitworkbench.Operation) {
 		}
 		switch op.Kind {
 		case gitworkbench.OpKindBranchDelete:
-			return "Recovered branch " + op.Name, nil
+			return tNowf("Recovered branch {0}", op.Name), nil
 		case gitworkbench.OpKindStashDrop:
-			return "Recovered the stash", nil
+			return tNow("Recovered the stash"), nil
 		case gitworkbench.OpKindStashClear:
-			return "Recovered " + op.Name, nil
+			return tNowf("Recovered {0}", op.Name), nil
 		case gitworkbench.OpKindApplyPatch:
-			return "Took back " + op.Name, nil
+			return tNowf("Took back {0}", op.Name), nil
 		case gitworkbench.OpKindResolveConflict:
 			if len(op.Paths) > 0 {
-				return "Reopened the conflict in " + op.Paths[0], nil
+				return tNowf("Reopened the conflict in {0}", op.Paths[0]), nil
 			}
-			return "Reopened the conflict", nil
+			return tNow("Reopened the conflict"), nil
 		}
-		return "Recovered " + pluralFiles(len(op.Paths)), nil
+		return tNowf("Recovered {0:file|files}", len(op.Paths)), nil
 	})
 }

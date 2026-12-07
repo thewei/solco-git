@@ -254,10 +254,10 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 					choice.Add(path)
 				}
 			}
-			if pane == gdViewUnstaged && m.Item("Stage Folder ("+itoa(len(paths))+" Files)").Disabled(len(paths) == 0 || s.git.opBusy).Chosen() {
+			if pane == gdViewUnstaged && m.Item(Tf(c, "Stage Folder ({0} Files)", itoa(len(paths)))).Disabled(len(paths) == 0 || s.git.opBusy).Chosen() {
 				s.stageFiles(paths)
 			}
-			if pane == gdViewStaged && m.Item("Unstage Folder ("+itoa(len(paths))+" Files)").Disabled(len(paths) == 0 || s.git.opBusy).Chosen() {
+			if pane == gdViewStaged && m.Item(Tf(c, "Unstage Folder ({0} Files)", itoa(len(paths)))).Disabled(len(paths) == 0 || s.git.opBusy).Chosen() {
 				s.unstageFiles(paths)
 			}
 		})
@@ -294,7 +294,7 @@ func (s *Shell) selectionItems(m *ui.Menu, pane gdViewSide, choice *ui.Selection
 	if len(paths) < 2 {
 		return
 	}
-	if m.Item(verb + " " + pluralFiles(len(paths))).Disabled(s.git.opBusy).Chosen() {
+	if m.Item(tNowf("{0} {1:file|files}", tNow(verb), len(paths))).Disabled(s.git.opBusy).Chosen() {
 		action(paths)
 	}
 	m.Separator()

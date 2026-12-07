@@ -76,7 +76,7 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 		// The buttons dim while an op runs, but a click can still land
 		// (stale frame, menu entry). Swallowing it silently is what made
 		// Push feel dead; say what is happening instead.
-		s.pendingToast = "Another Git operation is still running."
+		s.pendingToast = tNow("Another Git operation is still running.")
 		return
 	}
 	root := s.git.root
@@ -112,7 +112,7 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 			s.git.opCancel = nil
 			switch {
 			case err != nil && errors.Is(err, context.Canceled):
-				s.pendingToast = name + " cancelled"
+				s.pendingToast = tNowf("{0} cancelled", tNow(name))
 			case err != nil && offerAutostash && len(conflictPaths) == 0 && !mergePaused:
 				// Local changes stand in the way: say so, and offer Fork's
 				// "Stash and reapply" as the way through.
@@ -123,15 +123,15 @@ func (s *Shell) runGitOpFlow(name string, budget time.Duration, run func(ctx con
 			case err != nil && checkoutOps[name] && len(checkoutBlockedPaths(err)) > 0:
 				s.openGitNotice(name, err, checkoutBlockedPaths(err), false)
 			case err != nil:
-				s.pendingToast = name + " failed: " + gitFailureText(err)
+				s.pendingToast = tNowf("{0} failed: {1}", tNow(name), gitFailureText(err))
 				// A raw git exit line tells a user nothing here; the one
 				// refusal a sync button can produce on purpose deserves its
 				// own sentence (device E2E 2026-11-03).
 				if name == "Pull" && s.git.upstream.OK && s.git.upstream.Ahead > 0 && s.git.upstream.Behind > 0 {
-					s.pendingToast = "Pull failed: local and " + s.git.upstream.Branch + " have diverged — merge or rebase first"
+					s.pendingToast = tNowf("Pull failed: local and {0} have diverged — merge or rebase first", s.git.upstream.Branch)
 				}
 				if name == "Revert Commit" || name == "Merge Commit" || name == "Cherry-pick Commit" {
-					s.pendingToast += " If conflicts occurred, open Local Changes to resolve or abort the operation."
+					s.pendingToast += tNow(" If conflicts occurred, open Local Changes to resolve or abort the operation.")
 				}
 				// A failed Git mutation can leave MERGE_HEAD/REVERT_HEAD and
 				// conflict markers: the re-read below shows them rather than a
@@ -200,7 +200,7 @@ func (s *Shell) stageFiles(paths []string) {
 		if err := s.git.runner.Stage(ctx, root, paths); err != nil {
 			return "", err
 		}
-		return "Staged " + pluralFiles(len(paths)), nil
+		return tNowf("Staged {0:file|files}", len(paths)), nil
 	})
 }
 
@@ -237,9 +237,9 @@ func (s *Shell) ignorePaths(paths []string, scope gitworkbench.IgnoreScope) {
 		}
 		s.applyOnUI(s.refreshFiles)
 		if n == 0 {
-			return "Already in " + where, nil
+			return tNowf("Already in {0}", where), nil
 		}
-		return "Added " + pluralFiles(n) + " to " + where, nil
+		return tNowf("Added {0:file|files} to {1}", n, where), nil
 	})
 }
 
@@ -253,7 +253,7 @@ func (s *Shell) unstageFiles(paths []string) {
 		if err := s.git.runner.Unstage(ctx, root, noHead, paths); err != nil {
 			return "", err
 		}
-		return "Unstaged " + pluralFiles(len(paths)), nil
+		return tNowf("Unstaged {0:file|files}", len(paths)), nil
 	})
 }
 
@@ -265,16 +265,16 @@ func (s *Shell) discardChanges(paths []string) {
 	switch {
 	case len(tracked) > 0 && len(untracked) > 0:
 		s.openConfirm("git-discard-mixed", joinPathsTarget(tracked)+"\x01"+joinPathsTarget(untracked),
-			"Discard "+pluralFiles(len(tracked))+" & Delete "+pluralFiles(len(untracked))+"?",
-			"Tracked changes are discarded and untracked files are deleted. Solco Git keeps a recovery point: Repository ▸ Recovery… puts them back.")
+			tNowf("Discard {0:file|files} & Delete {1:file|files}?", len(tracked), len(untracked)),
+			tNow("Tracked changes are discarded and untracked files are deleted. Solco Git keeps a recovery point: Repository ▸ Recovery… puts them back."))
 	case len(tracked) > 0:
 		s.openConfirm("git-discard", joinPathsTarget(tracked),
-			"Discard Changes in "+pluralFiles(len(tracked))+"?",
-			"Solco Git keeps a recovery point: Repository ▸ Recovery… puts the edits back.")
+			tNowf("Discard Changes in {0:file|files}?", len(tracked)),
+			tNow("Solco Git keeps a recovery point: Repository ▸ Recovery… puts the edits back."))
 	case len(untracked) > 0:
 		s.openConfirm("git-delete-untracked", joinPathsTarget(untracked),
-			"Delete "+pluralFiles(len(untracked))+"?",
-			"Solco Git keeps a recovery point: Repository ▸ Recovery… puts the files back.")
+			tNowf("Delete {0:file|files}?", len(untracked)),
+			tNow("Solco Git keeps a recovery point: Repository ▸ Recovery… puts the files back."))
 	}
 }
 
@@ -284,7 +284,7 @@ func (s *Shell) fetchRepo() {
 		if err := s.git.runner.Fetch(ctx, root, remote); err != nil {
 			return "", err
 		}
-		return "Fetched " + remote, nil
+		return tNowf("Fetched {0}", remote), nil
 	})
 }
 
@@ -321,7 +321,7 @@ func (s *Shell) stashChanges() {
 		if err := s.git.runner.StashPush(ctx, root, ""); err != nil {
 			return "", err
 		}
-		return "Changes stashed", nil
+		return tNow("Changes stashed"), nil
 	})
 }
 
@@ -333,9 +333,9 @@ func (s *Shell) stashMode(mode gitworkbench.StashMode) {
 			return "", err
 		}
 		if mode == gitworkbench.StashStaged {
-			return "Staged changes stashed", nil
+			return tNow("Staged changes stashed"), nil
 		}
-		return "Changes stashed; the staged ones stay", nil
+		return tNow("Changes stashed; the staged ones stay"), nil
 	})
 }
 
@@ -344,7 +344,7 @@ func (s *Shell) popStash(ref string) {
 		if err := s.git.runner.StashPop(ctx, root, ref); err != nil {
 			return "", err
 		}
-		return "Stash applied", nil
+		return tNow("Stash applied"), nil
 	})
 }
 
@@ -355,13 +355,13 @@ func (s *Shell) dropStash(ref string) {
 			name = stashTitle(st.Subject)
 		}
 	}
-	s.openConfirm("git-drop-stash", ref, "Delete Stash “"+name+"”?",
-		"Solco Git keeps a recovery point: Repository ▸ Recovery… puts the stash back.")
+	s.openConfirm("git-drop-stash", ref, tNowf("Delete Stash “{0}”?", name),
+		tNow("Solco Git keeps a recovery point: Repository ▸ Recovery… puts the stash back."))
 }
 
 func (s *Shell) deleteBranch(name string) {
-	s.openConfirm("git-delete-branch", name, "Delete Branch “"+name+"”?",
-		"Git refuses if it has unmerged commits. Repository ▸ Recovery… can make the branch again.")
+	s.openConfirm("git-delete-branch", name, tNowf("Delete Branch “{0}”?", name),
+		tNow("Git refuses if it has unmerged commits. Repository ▸ Recovery… can make the branch again."))
 }
 
 // confirmMergeBranch only offers a non-rewriting, fast-forward-only merge.
@@ -370,8 +370,8 @@ func (s *Shell) confirmMergeBranch(target string) {
 	if s.git == nil || s.git.root == "" || target == "" || target == s.currentBranchName() {
 		return
 	}
-	s.openConfirm("git-merge-ff", target, "Fast-Forward Merge “"+target+"”?",
-		"Moves the current branch forward to "+target+". Refused if the branches have diverged or the working tree is dirty.")
+	s.openConfirm("git-merge-ff", target, tNowf("Fast-Forward Merge “{0}”?", target),
+		tNowf("Moves the current branch forward to {0}. Refused if the branches have diverged or the working tree is dirty.", target))
 }
 
 // openMergeDialog lets one branch-menu action explain both strategies
@@ -393,8 +393,8 @@ func (s *Shell) confirmMergeNoFFBranch(target string) {
 	if s.git == nil || s.git.root == "" || target == "" || target == s.currentBranchName() {
 		return
 	}
-	s.openConfirm("git-merge-no-ff", target, "Create Merge Commit With “"+target+"”?",
-		"Merges "+target+" into the current branch. If files conflict, resolve them in Local Changes, then continue or abort.")
+	s.openConfirm("git-merge-no-ff", target, tNowf("Create Merge Commit With “{0}”?", target),
+		tNowf("Merges {0} into the current branch. If files conflict, resolve them in Local Changes, then continue or abort.", target))
 }
 
 // confirmRebaseOnto replays the current branch on top of target. A rebase that
@@ -404,8 +404,8 @@ func (s *Shell) confirmRebaseOnto(target string) {
 	if s.git == nil || s.git.root == "" || target == "" || target == s.currentBranchName() || s.git.opBusy {
 		return
 	}
-	s.openConfirm("git-rebase", target, "Rebase Current Branch Onto “"+target+"”?",
-		"Replays the current branch's commits on top of "+target+" and rewrites them. If anything conflicts, the rebase is cancelled and nothing changes. Requires a clean working tree.")
+	s.openConfirm("git-rebase", target, tNowf("Rebase Current Branch Onto “{0}”?", target),
+		tNowf("Replays the current branch's commits on top of {0} and rewrites them. If anything conflicts, the rebase is cancelled and nothing changes. Requires a clean working tree.", target))
 }
 
 // rebaseFromMenu is the three-argument rebase (`--onto target commit`): the
@@ -435,16 +435,16 @@ func (s *Shell) confirmRebaseFrom(target string, cm gitworkbench.CommitInfo) {
 	if s.git == nil || s.git.root == "" || s.git.opBusy || !gitworkbenchFullHash(cm.Hash) {
 		return
 	}
-	s.openConfirm("git-rebase-from", target+"\x00"+cm.Hash, "Move Commits Onto “"+target+"”?",
-		"Replays the commits after “"+cm.Subject+"” on top of "+target+" and rewrites them. That commit and everything before it are left out of this branch (Undo, ⌥⌘Z, brings them back). If anything conflicts, the rebase is cancelled and nothing changes. Requires a clean working tree.")
+	s.openConfirm("git-rebase-from", target+"\x00"+cm.Hash, tNowf("Move Commits Onto “{0}”?", target),
+		tNowf("Replays the commits after “{0}” on top of {1} and rewrites them. That commit and everything before it are left out of this branch (Undo, ⌥⌘Z, brings them back). If anything conflicts, the rebase is cancelled and nothing changes. Requires a clean working tree.", cm.Subject, target))
 }
 
 func (s *Shell) confirmCherryPickCommit(hash, subject string) {
 	if s.git == nil || s.git.root == "" || !gitworkbenchFullHash(hash) {
 		return
 	}
-	s.openConfirm("git-cherry-pick", hash, "Cherry-pick Commit?",
-		"Applies "+subject+" to the current branch. Requires a clean working tree.")
+	s.openConfirm("git-cherry-pick", hash, tNow("Cherry-pick Commit?"),
+		tNowf("Applies {0} to the current branch. Requires a clean working tree.", subject))
 }
 
 func (s *Shell) continueSequencer() {
@@ -459,7 +459,7 @@ func (s *Shell) continueSequencer() {
 		if err := s.git.runner.FinishSequencer(ctx, root, kind, false); err != nil {
 			return "", err
 		}
-		return "Completed " + string(kind), nil
+		return tNowf("Completed {0}", tNow(string(kind))), nil
 	})
 }
 
@@ -481,16 +481,16 @@ func (s *Shell) confirmAbortSequencer() {
 	if kind == gitworkbench.SequencerNone || kind == gitworkbench.SequencerUnsupported {
 		return
 	}
-	s.openConfirm("git-sequencer-abort", string(kind), "Abort "+sequencerTitle(kind)+"?",
-		"Returns to the state before the operation. Edits made while resolving conflicts are lost.")
+	s.openConfirm("git-sequencer-abort", string(kind), tNowf("Abort {0}?", tNow(sequencerTitle(kind))),
+		tNow("Returns to the state before the operation. Edits made while resolving conflicts are lost."))
 }
 
 func (s *Shell) confirmRevertCommit(hash, subject string) {
 	if s.git == nil || s.git.root == "" || !gitworkbenchFullHash(hash) {
 		return
 	}
-	s.openConfirm("git-revert-commit", hash, "Revert Commit?",
-		"Creates a commit that reverses: "+subject+". Requires a clean working tree.")
+	s.openConfirm("git-revert-commit", hash, tNow("Revert Commit?"),
+		tNowf("Creates a commit that reverses: {0}. Requires a clean working tree.", subject))
 }
 
 // gitworkbenchFullHash keeps the UI's command identity exact, not the
@@ -509,14 +509,14 @@ func gitworkbenchFullHash(hash string) bool {
 }
 
 func (s *Shell) undoLastCommit() {
-	s.openConfirm("git-undo-commit", "", "Undo Last Commit?",
-		"Its changes stay staged. Nothing is discarded.")
+	s.openConfirm("git-undo-commit", "", tNow("Undo Last Commit?"),
+		tNow("Its changes stay staged. Nothing is discarded."))
 }
 
 // deleteTagConfirm removes a tag after confirmation.
 func (s *Shell) deleteTagConfirm(name string) {
-	s.openConfirm("git-delete-tag", name, "Delete Tag “"+name+"”?",
-		"Commits are not affected.")
+	s.openConfirm("git-delete-tag", name, tNowf("Delete Tag “{0}”?", name),
+		tNow("Commits are not affected."))
 }
 
 // addWorktree checks out a new work tree at an absolute path.
@@ -528,7 +528,7 @@ func (s *Shell) addWorktree(path string) {
 		if err := s.git.runner.AddWorktree(ctx, root, path); err != nil {
 			return "", err
 		}
-		return "Worktree added at " + path, nil
+		return tNowf("Worktree added at {0}", path), nil
 	})
 }
 
@@ -607,7 +607,7 @@ func (s *Shell) reviewCommitVs(hash string, compare bool, base string) {
 				return
 			}
 			if err != nil {
-				s.pendingToast = "Could not read commit: " + firstErrLine(err)
+				s.pendingToast = tNowf("Could not read commit: {0}", firstErrLine(err))
 				s.reviewLocalChanges()
 				return
 			}
@@ -662,7 +662,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.Discard(ctx, root, paths); err != nil {
 				return "", err
 			}
-			return "Discarded changes in " + pluralFiles(len(paths)), nil
+			return tNowf("Discarded changes in {0:file|files}", len(paths)), nil
 		})
 	case "git-delete-untracked":
 		s.runGitOp("Delete", func(ctx context.Context, root string) (string, error) {
@@ -670,7 +670,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.DeleteUntracked(root, paths); err != nil {
 				return "", err
 			}
-			return "Deleted " + pluralFiles(len(paths)), nil
+			return tNowf("Deleted {0:file|files}", len(paths)), nil
 		})
 	case "git-discard-mixed":
 		trackedPart, untrackedPart, _ := strings.Cut(target, "\x01")
@@ -687,35 +687,35 @@ func (s *Shell) runGitConfirm(kind, target string) {
 					return "", err
 				}
 			}
-			return "Discarded " + pluralFiles(len(tracked)) + " and deleted " + pluralFiles(len(untracked)), nil
+			return tNowf("Discarded {0:file|files} and deleted {1:file|files}", len(tracked), len(untracked)), nil
 		})
 	case "git-delete-branch":
 		s.runGitOp("Delete Branch", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.DeleteBranch(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Deleted branch " + target, nil
+			return tNowf("Deleted branch {0}", target), nil
 		})
 	case "git-drop-stash":
 		s.runGitOp("Drop Stash", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.StashDrop(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Dropped " + target, nil
+			return tNowf("Dropped {0}", target), nil
 		})
 	case "git-merge-ff":
 		s.runGitOp("Fast-forward Merge", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.MergeFastForward(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Fast-forwarded current branch to " + target, nil
+			return tNowf("Fast-forwarded current branch to {0}", target), nil
 		})
 	case "git-merge-no-ff":
 		s.runGitOp("Merge Commit", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.MergeNoFastForward(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Merged branch " + target, nil
+			return tNowf("Merged branch {0}", target), nil
 		})
 	case "git-checkout-remote":
 		s.runCheckoutRemote(target)
@@ -732,21 +732,21 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.RemoveRemote(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Removed remote " + target, nil
+			return tNowf("Removed remote {0}", target), nil
 		})
 	case "git-rebase":
 		s.runGitOp("Rebase", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.RebaseOnto(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Rebased current branch onto " + target, nil
+			return tNowf("Rebased current branch onto {0}", target), nil
 		})
 	case "git-fixup":
 		s.runGitOp("Fixup Commit", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.CreateFixup(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Created a fixup! commit for " + shortHash(target), nil
+			return tNowf("Created a fixup! commit for {0}", shortHash(target)), nil
 		})
 	case "git-squash-fixups":
 		s.runGitOp("Squash Fixups", func(ctx context.Context, root string) (string, error) {
@@ -754,7 +754,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err != nil {
 				return "", err
 			}
-			return "Folded " + itoa(n) + " fixup commit" + pluralS(n), nil
+			return tNowf("Folded {0:fixup commit|fixup commits}", n), nil
 		})
 	case "git-rebase-from":
 		branch, hash, _ := strings.Cut(target, "\x00")
@@ -762,28 +762,28 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.RebaseOntoFrom(ctx, root, branch, hash); err != nil {
 				return "", err
 			}
-			return "Moved the commits after " + shortHash(hash) + " onto " + branch, nil
+			return tNowf("Moved the commits after {0} onto {1}", shortHash(hash), branch), nil
 		})
 	case "git-cherry-pick":
 		s.runGitOp("Cherry-pick Commit", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.CherryPickCommit(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Cherry-picked " + shortHash(target), nil
+			return tNowf("Cherry-picked {0}", shortHash(target)), nil
 		})
 	case "git-sequencer-abort":
 		s.runGitOp("Abort "+target, func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.FinishSequencer(ctx, root, gitworkbench.SequencerKind(target), true); err != nil {
 				return "", err
 			}
-			return "Aborted " + target, nil
+			return tNowf("Aborted {0}", tNow(target)), nil
 		})
 	case "git-revert-commit":
 		s.runGitOp("Revert Commit", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.RevertCommit(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Reverted commit " + shortHash(target), nil
+			return tNowf("Reverted commit {0}", shortHash(target)), nil
 		})
 	case confirmUndo:
 		s.runReplay(false, target)
@@ -794,21 +794,21 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.UndoLastCommit(ctx, root); err != nil {
 				return "", err
 			}
-			return "Last commit undone (changes kept staged)", nil
+			return tNow("Last commit undone (changes kept staged)"), nil
 		})
 	case "git-merge-squash":
 		s.runGitOp("Squash Merge", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.MergeSquash(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Squashed " + target + " into the working tree — review and Commit", nil
+			return tNowf("Squashed {0} into the working tree — review and Commit", target), nil
 		})
 	case "git-checkout-detached":
 		s.runGitOp("Check Out Commit", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.CheckoutDetached(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "HEAD is detached at " + shortHash(target), nil
+			return tNowf("HEAD is detached at {0}", shortHash(target)), nil
 		})
 	case "git-restore-file":
 		hash, path, _ := strings.Cut(target, "\x00")
@@ -816,7 +816,7 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.RestoreFile(ctx, root, hash, path); err != nil {
 				return "", err
 			}
-			return "Restored " + path + " from " + shortHash(hash), nil
+			return tNowf("Restored {0} from {1}", path, shortHash(hash)), nil
 		})
 	case "git-delete-remote-tag":
 		remote, name, _ := strings.Cut(target, "\x00")
@@ -824,28 +824,28 @@ func (s *Shell) runGitConfirm(kind, target string) {
 			if err := s.git.runner.DeleteRemoteTag(ctx, root, remote, name); err != nil {
 				return "", err
 			}
-			return "Deleted " + name + " on " + remote, nil
+			return tNowf("Deleted {0} on {1}", name, remote), nil
 		})
 	case "git-stash-clear":
 		s.runGitOp("Drop All Stashes", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.StashClear(ctx, root); err != nil {
 				return "", err
 			}
-			return "Dropped all stashes", nil
+			return tNow("Dropped all stashes"), nil
 		})
 	case "git-remove-submodule":
 		s.runGitOp("Remove Submodule", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.RemoveSubmodule(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Removed submodule " + target + " — Commit to record it", nil
+			return tNowf("Removed submodule {0} — Commit to record it", target), nil
 		})
 	case "git-delete-tag":
 		s.runGitOp("Delete Tag", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.DeleteTag(ctx, root, target); err != nil {
 				return "", err
 			}
-			return "Deleted tag " + target, nil
+			return tNowf("Deleted tag {0}", target), nil
 		})
 	}
 }

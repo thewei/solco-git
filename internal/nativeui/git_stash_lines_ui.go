@@ -72,7 +72,7 @@ func (s *Shell) submitStashLines(root, message string) {
 	st := s.gitMore.stashPick
 	s.gitMore.stashPick = stashLinesState{}
 	if s.git == nil || s.git.root == "" || s.git.root != root || st.root != root || st.n == 0 {
-		s.pendingToast = "Repository changed. Reopen the dialog to continue."
+		s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 		return
 	}
 	s.git.gdPick = gdLinePick{}
@@ -81,6 +81,6 @@ func (s *Shell) submitStashLines(root, message string) {
 		if err := runner.StashLines(ctx, root, st.src, message); err != nil {
 			return "", err
 		}
-		return "Stashed " + gdCountOf(st.n, "line") + " of " + st.src.Path, nil
+		return tNowf("Stashed {0} of {1}", gdCountOf(st.n, "line"), st.src.Path), nil
 	})
 }

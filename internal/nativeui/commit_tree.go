@@ -80,7 +80,7 @@ func (s *Shell) loadTreeDir(dir string) {
 					ts.err = gitFailureText(err)
 				} else {
 					delete(ts.open, dir)
-					s.pendingToast = "Can't read folder " + dir + ": " + gitFailureText(err)
+					s.pendingToast = tNowf("Can't read folder {0}: {1}", dir, gitFailureText(err))
 				}
 				return
 			}
@@ -258,7 +258,7 @@ func (s *Shell) commitTreeFileView(c *ui.Context) {
 			if ts.file.size > 0 {
 				ui.Text(c, filesview.FormatFileSize(ts.file.size)).FontSize(typ.Caption).TextColor(t.TextMuted)
 			}
-			statusPill(c, "At "+short, ToneNeutral)
+			statusPill(c, Tf(c, "At {0}", short), ToneNeutral)
 		})
 		switch {
 		case ts.file.loading:

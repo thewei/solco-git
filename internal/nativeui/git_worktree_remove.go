@@ -43,7 +43,7 @@ func (s *Shell) openWorktreeRemove(path string) {
 				return
 			}
 			if err != nil {
-				s.pendingToast = "Remove Worktree failed: " + gitFailureText(err)
+				s.pendingToast = tNowf("Remove Worktree failed: {0}", gitFailureText(err))
 				return
 			}
 			s.wtRemove = worktreeRemoveState{open: true, root: root, info: info}
@@ -135,8 +135,8 @@ func (s *Shell) removeWorktree(info gitworkbench.WorktreeRemoval, mode gitworkbe
 		}
 		name := filepath.Base(info.Path)
 		if mode == gitworkbench.WorktreeRemoveStash && info.Dirty() {
-			return "Stashed " + plural(info.Modified+info.Untracked, "change", "changes") + " and removed worktree " + name, nil
+			return tNowf("Stashed {0:change|changes} and removed worktree {1}", info.Modified+info.Untracked, name), nil
 		}
-		return "Removed worktree " + name, nil
+		return tNowf("Removed worktree {0}", name), nil
 	})
 }

@@ -133,23 +133,23 @@ func (s *Shell) save(quiet bool) bool {
 	}
 	name := filepath.Base(e.path)
 	if e.gone || e.diskChanged {
-		s.pendingToast = name + " changed on disk — Reload from disk or Keep mine first."
+		s.pendingToast = tNowf("{0} changed on disk — Reload from disk or Keep mine first.", name)
 		return false
 	}
 	// The file may have been rewritten since the last look: never write over
 	// text the user has not seen.
 	if sig, ok := sigOf(e.path); !ok {
 		e.gone = true
-		s.pendingToast = name + " is gone from disk — it was not saved."
+		s.pendingToast = tNowf("{0} is gone from disk — it was not saved.", name)
 		return false
 	} else if sig != e.sig {
 		e.diskChanged = true
-		s.pendingToast = name + " changed on disk — Reload from disk or Keep mine first."
+		s.pendingToast = tNowf("{0} changed on disk — Reload from disk or Keep mine first.", name)
 		return false
 	}
 	if err := writeFileAtomic(e.path, st.currentRoot, st.nativeCode.Buffer.Snapshot()); err != nil {
 		slog.Warn("file save failed", "err_class", errClass(err))
-		s.pendingToast = "Couldn't save " + name + ": " + err.Error()
+		s.pendingToast = tNowf("Couldn't save {0}: {1}", name, err.Error())
 		return false
 	}
 	st.nativeCode.Buffer.MarkSaved()
@@ -161,7 +161,7 @@ func (s *Shell) save(quiet bool) bool {
 	s.afterWrite()
 	slog.Info("file saved")
 	if !quiet {
-		s.pendingToast = "Saved " + name
+		s.pendingToast = tNowf("Saved {0}", name)
 	}
 	return true
 }
@@ -276,7 +276,7 @@ func (s *Shell) reloadFromDisk() {
 	preview, err := filesview.ReadText(e.path, st.currentRoot)
 	if err != nil {
 		e.gone = true
-		s.pendingToast = filepath.Base(e.path) + " is gone from disk."
+		s.pendingToast = tNowf("{0} is gone from disk.", filepath.Base(e.path))
 		return
 	}
 	if preview.IsBinary || preview.Truncated || strings.ContainsRune(preview.Content, '\uFFFD') {

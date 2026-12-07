@@ -470,7 +470,7 @@ func (s *Shell) gdSectionHeader(c *ui.Context, title string, count int, open *bo
 	spec := sidebarSectionSpec{Key: "changes:" + title, Title: title, Count: count, Closed: !*open}
 	if count > 0 && !s.git.opBusy {
 		spec.Trailing = func() {
-			if sectionTextAction(c, actionLabel, actionLabel+" ("+pluralFiles(len(paths))+")").Clicked() {
+			if sectionTextAction(c, actionLabel, Tf(c, "{0} ({1:file|files})", actionLabel, len(paths))).Clicked() {
 				action(paths)
 			}
 		}

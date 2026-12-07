@@ -201,7 +201,7 @@ func (s *Shell) locateRef(full string) {
 		return
 	}
 	if s.graphHiddenSet()[full] {
-		s.pendingToast = "Hidden from the graph. Click its eye to show it."
+		s.pendingToast = tNow("Hidden from the graph. Click its eye to show it.")
 		return
 	}
 	s.commitsMode = true
@@ -216,7 +216,7 @@ func (s *Shell) locateRef(full string) {
 				return
 			}
 			if err != nil {
-				s.pendingToast = "That reference no longer exists."
+				s.pendingToast = tNow("That reference no longer exists.")
 				return
 			}
 			s.revealCommit(hash)
@@ -245,7 +245,7 @@ func (s *Shell) reveal(hash, review string, widened bool) {
 	s.clearCommitFilter()
 	if !slices.ContainsFunc(s.git.commits, func(cm gitworkbench.CommitInfo) bool { return cm.Hash == hash }) {
 		if widened {
-			s.pendingToast = "That commit is not in the graph."
+			s.pendingToast = tNow("That commit is not in the graph.")
 			return
 		}
 		s.widenGraphTo(hash, func() { s.reveal(hash, review, true) })
@@ -270,9 +270,9 @@ func (s *Shell) widenGraphTo(hash string, after func()) {
 			}
 			switch {
 			case err != nil || pos < 0:
-				s.pendingToast = "That commit is not in the graph."
+				s.pendingToast = tNow("That commit is not in the graph.")
 			case pos >= gitworkbench.MaxGraphLimit:
-				s.pendingToast = "That commit is older than the graph's reach (" + itoa(gitworkbench.MaxGraphLimit) + " commits)."
+				s.pendingToast = tNowf("That commit is older than the graph's reach ({0} commits).", itoa(gitworkbench.MaxGraphLimit))
 			default:
 				s.git.graphLimit = min(max(pos+gitGraphMargin, s.graphWindow()), gitworkbench.MaxGraphLimit)
 				s.loadCommitGraph(after)

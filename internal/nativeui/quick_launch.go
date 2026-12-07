@@ -295,7 +295,7 @@ func (w *Window) quickRow(c *ui.Context, k *gorexColors, item quickItem, query s
 			ui.Text(c, detail).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
 				Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
 			if item.Changed > 0 {
-				ui.Text(c, itoa(item.Changed)+" changed").FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
+				ui.Text(c, Tf(c, "{0} changed", itoa(item.Changed))).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
 			}
 			if item.Ahead > 0 {
 				ui.Text(c, "↑"+itoa(item.Ahead)).FontSize(Typography().Caption).FontWeight(WeightSemibold).TextColor(t.Accent).SingleLine().Shrink(0).PassThrough()

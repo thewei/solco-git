@@ -36,7 +36,7 @@ func (s *Shell) cleanStateAction(c *ui.Context) func() {
 			case st.Diverged():
 				// Push is refused for sure and a fast-forward pull too: the one
 				// way forward is to bring the remote's work in.
-				if compactPrimaryButton(c, "Merge "+st.Remote+"/"+st.Branch+"…").Disabled(busy).Clicked() {
+				if compactPrimaryButton(c, Tf(c, "Merge {0}/{1}…", st.Remote, st.Branch)).Disabled(busy).Clicked() {
 					s.openMergeDialog(st.Remote + "/" + st.Branch)
 				}
 			case !st.OK:
@@ -44,11 +44,11 @@ func (s *Shell) cleanStateAction(c *ui.Context) func() {
 					s.pushRepo()
 				}
 			case st.Ahead > 0:
-				if compactPrimaryButton(c, "Push "+itoa(st.Ahead)+" commit"+pluralS(st.Ahead)).Disabled(busy).Clicked() {
+				if compactPrimaryButton(c, Tf(c, "Push {0:commit|commits}", st.Ahead)).Disabled(busy).Clicked() {
 					s.pushRepo()
 				}
 			case st.Behind > 0:
-				if compactPrimaryButton(c, "Pull "+itoa(st.Behind)+" commit"+pluralS(st.Behind)).Disabled(busy).Clicked() {
+				if compactPrimaryButton(c, Tf(c, "Pull {0:commit|commits}", st.Behind)).Disabled(busy).Clicked() {
 					s.pullRepo()
 				}
 			default:

@@ -76,7 +76,7 @@ func confirmActionText(kind string) string {
 func (s *Shell) dialogs(c *ui.Context) {
 	if s.mergeDialogOpen && (s.git == nil || s.mergeRepoRoot == "" || s.mergeRepoRoot != s.git.root) {
 		s.mergeDialogOpen = false
-		s.pendingToast = "Repository changed. Reopen Merge for the current repository."
+		s.pendingToast = tNow("Repository changed. Reopen Merge for the current repository.")
 	}
 	if s.mergeDialogOpen {
 		ui.Modal(c, &s.mergeDialogOpen, func() {
@@ -201,7 +201,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 		// button: AlertDialog focuses and Enter-clicks its LAST button, so
 		// Cancel goes last (Enter dismisses safely; Escape still cancels by
 		// label) and Confirm is index 0 (2026-10-06 F69).
-		if ui.AlertDialog(c, &s.confirmOpen, s.confirmTitle, s.confirmMessage, confirmActionText(s.confirmKind), "Cancel") == 0 {
+		if ui.AlertDialog(c, &s.confirmOpen, s.confirmTitle, s.confirmMessage, T(c, confirmActionText(s.confirmKind)), T(c, "Cancel")) == 0 {
 			kind, target := s.confirmKind, s.confirmTarget
 			s.confirmOpen = false
 			s.submitConfirm(kind, target)
@@ -215,13 +215,13 @@ func (s *Shell) submitTextDialog(kind, target, value string) {
 	switch kind {
 	case "git-add-worktree":
 		if target != "" && (s.git == nil || s.git.root != target) {
-			s.pendingToast = "Repository changed. Reopen the dialog to continue."
+			s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 			return
 		}
 		s.addWorktree(value)
 	case "git-create-branch":
 		if s.git == nil || s.git.root == "" || s.git.root != target {
-			s.pendingToast = "Repository changed. Reopen the dialog to continue."
+			s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 			return
 		}
 		s.createBranch(value)
@@ -240,7 +240,7 @@ func (s *Shell) submitTextDialog(kind, target, value string) {
 // the repository changed since it was asked.
 func (s *Shell) submitConfirm(kind, target string) {
 	if strings.HasPrefix(kind, "git-") && (s.git == nil || s.confirmRepoRoot == "" || s.git.root != s.confirmRepoRoot) {
-		s.pendingToast = "Repository changed. Reopen the dialog to continue."
+		s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 		return
 	}
 	switch kind {

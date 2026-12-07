@@ -68,7 +68,7 @@ func (s *Shell) commandLogSheet(c *ui.Context) {
 				ui.Spacer(c)
 				if regularButton(c, T(c, "Copy All")).Disabled(len(entries) == 0).Clicked() {
 					s.copyTextToClipboard(commandLogText(entries))
-					s.pendingToast = "Copied " + plural(len(entries), "command", "commands")
+					s.pendingToast = tNowf("Copied {0:command|commands}", len(entries))
 				}
 				if regularButton(c, T(c, "Clear")).Disabled(len(entries) == 0).Clicked() {
 					sharedCommandLog().Clear(root)
@@ -90,7 +90,7 @@ func (s *Shell) commandLogRow(c *ui.Context, e gitworkbench.CommandEntry) {
 	}
 	if row.Clicked() {
 		s.copyTextToClipboard(line)
-		s.pendingToast = "Copied command"
+		s.pendingToast = tNow("Copied command")
 	}
 	tipped(c, row, commandLogTip(e))
 	row.Children(func() {

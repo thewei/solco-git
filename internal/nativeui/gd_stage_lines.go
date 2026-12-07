@@ -304,7 +304,7 @@ func (s *Shell) gdHunkRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow) {
 				return
 			}
 			tip := verb + " every change in this hunk. Click line numbers to pick lines (⇧ for a range, ⌘ to add)"
-			if tipped(c, compactButton(c, verb+" Hunk").Disabled(busy), tip).Clicked() {
+			if tipped(c, compactButton(c, Tf(c, "{0} Hunk", T(c, verb))).Disabled(busy), tip).Clicked() {
 				s.gdMoveLines(f, int(r.hunk), gdChangedLines(h), unstage)
 			}
 		})

@@ -19,7 +19,7 @@ var (
 // locale and turns CJK text into mojibake.
 func (s *Shell) copyTextToClipboard(text string) {
 	if err := writeClipboard(text); err != nil {
-		s.status = "Clipboard unavailable"
+		s.status = tNow("Clipboard unavailable")
 	}
 }
 
@@ -28,7 +28,7 @@ func (s *Shell) copyTextToClipboard(text string) {
 // silently doing nothing (F175).
 func (s *Shell) openExternalPathParent(path string) {
 	if _, err := os.Lstat(path); err != nil {
-		s.status = "Could not reveal the file in Finder"
+		s.status = tNow("Could not reveal the file in Finder")
 		return
 	}
 	revealInFinder(path)

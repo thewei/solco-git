@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: msgids/{zh-Hans,zh-Hant}.json、locales/{en,zh-Hans,zh-Hant}.json（ARB 风格 JSON + ICU 消息，embed 进二进制）、MyGo 的 i18n.Catalog、settings.General.Language（"" 跟随系统 / en / zh-Hans / zh-Hant）
- * [OUTPUT]: T / tNow（英文即 msgid 的静态界面文字，译文在 msgids/*.json，缺译显示英文）、appCatalog（已 Register：MyGo 的控件与菜单文案随同一语言）、tr / trNow（按当前语言格式化一条消息，缺键时原样返回键名，一眼可见）、uiLanguages / languageTag（设置里的语言菜单）、normalizeLanguage、Window.syncLanguage（把偏好交给 MyGo 的 App.SetLocale：立即重绘、不用重启）
+ * [OUTPUT]: T / tNow（英文即 msgid 的静态界面文字，译文在 msgids/*.json，缺译显示英文）、Tf / tNowf（带 {i} 占位与英文单复数的句子）、dynamicMsgids（经变量到达 T 的文字的登记）、appCatalog（已 Register：MyGo 的控件与菜单文案随同一语言）、tr / trNow（按当前语言格式化一条消息，缺键时原样返回键名，一眼可见）、uiLanguages / languageTag（设置里的语言菜单）、normalizeLanguage、Window.syncLanguage（把偏好交给 MyGo 的 App.SetLocale：立即重绘、不用重启）
  * [POS]: 2026-12-07 UI v2 的国际化目录。源语言 en；Git 自己的输出、提交说明、文件名、代码、用户数据一律不翻译。一条字符串进目录要三种语言都有（i18n_test.go 校验键齐全、占位符一致、术语表）；术语以设计稿 i18n 页「术语表」为准（已对照 Git 官方 zh_CN / zh_TW 翻译核对）。尚未迁移的界面仍是英文字面量，逐面迁移，未迁的清单在 CLAUDE.md
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,7 +10,9 @@ package nativeui
 import (
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io/fs"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -68,6 +70,98 @@ func mustMsgids() map[string]map[string]string {
 	return out
 }
 
+// dynamicMsgids are English texts that reach T through a variable rather than
+// a literal at the call: Git operation names (they are also the keys of
+// autostashOps, integrationOps…, so the code keeps them in English and says
+// them with tNow(name)), sequencer kinds, confirm-button labels, reset-mode
+// texts. The source scan cannot see them, so they are listed here; the test
+// checks each has a translation and that no other entry is dead.
+var dynamicMsgids = []string{
+	"Abort",
+	"Abort cherry-pick",
+	"Abort merge",
+	"Abort rebase",
+	"Abort revert",
+	"Add Remote",
+	"Add Worktree",
+	"Amend",
+	"Apply Patch",
+	"Check Out",
+	"Check Out Branch",
+	"Check Out Commit",
+	"Cherry-pick",
+	"Cherry-pick Commit",
+	"Cherry-pick Commits",
+	"Confirm",
+	"Continue",
+	"Continue cherry-pick",
+	"Continue merge",
+	"Continue rebase",
+	"Continue revert",
+	"Create Fixup",
+	"Create Tag",
+	"Delete",
+	"Delete Branch",
+	"Delete Remote Branch",
+	"Delete Remote Tag",
+	"Delete Tag",
+	"Discard",
+	"Discard & Delete",
+	"Drop All",
+	"Drop All Stashes",
+	"Drop Stash",
+	"Edit Remote",
+	"Fast-forward Merge",
+	"Fixup Commit",
+	"Git operation",
+	"Hard",
+	"Ignore",
+	"Merge",
+	"Merge Commit",
+	"Mixed",
+	"Move to Worktree",
+	"Moves the current branch to this commit and rewrites the files to match. Needs a clean working tree; the dropped commits stay in Git's reflog.",
+	"Moves the current branch to this commit. The commits after it become staged changes.",
+	"Moves the current branch to this commit. The commits after it become unstaged changes; nothing is deleted.",
+	"New Branch",
+	"Pull",
+	"Recover",
+	"Redo",
+	"Remove",
+	"Remove Remote",
+	"Remove Submodule",
+	"Remove Worktree",
+	"Rename Branch",
+	"Rename Remote",
+	"Rename Stash",
+	"Reset",
+	"Resolve Conflict",
+	"Restore",
+	"Restore File",
+	"Revert Commit",
+	"Reword Commit",
+	"Send to Worktree",
+	"Set Upstream",
+	"Soft",
+	"Squash Fixups",
+	"Squash Merge",
+	"Stage Lines",
+	"Stash Apply",
+	"Stash Lines",
+	"Stash Pop",
+	"Undo",
+	"Undo Commit",
+	"Unset Upstream",
+	"Unstage Lines",
+	"Update Submodule",
+	"cherry-pick",
+	"merge",
+	"rebase",
+	"redo",
+	"revert",
+	"undo",
+}
+
 // msgLangs caches which translated language a locale resolves to.
 var msgLangs sync.Map // locale -> language tag ("" = English)
 
@@ -103,6 +197,62 @@ func T(c *ui.Context, english string) string {
 // tNow is T for code with no frame at hand (a toast, a menu).
 func tNow(english string) string {
 	return translate(i18n.Locale(), english)
+}
+
+// expand fills a message's {i} places with args. {i:one|other} is English's
+// counted noun: the count, then the singular for 1 and the plural otherwise;
+// a translation just says {i} and writes its own unit.
+func expand(msg string, args []any) string {
+	if !strings.Contains(msg, "{") {
+		return msg
+	}
+	var out strings.Builder
+	for i := 0; i < len(msg); i++ {
+		if msg[i] != '{' {
+			out.WriteByte(msg[i])
+			continue
+		}
+		end := strings.IndexByte(msg[i:], '}')
+		if end < 0 {
+			out.WriteString(msg[i:])
+			break
+		}
+		body := msg[i+1 : i+end]
+		idx, forms, counted := body, "", false
+		if colon := strings.IndexByte(body, ':'); colon >= 0 {
+			idx, forms, counted = body[:colon], body[colon+1:], true
+		}
+		n, err := strconv.Atoi(idx)
+		if err != nil || n < 0 || n >= len(args) {
+			out.WriteString(msg[i : i+end+1])
+			i += end
+			continue
+		}
+		if counted {
+			one, many, _ := strings.Cut(forms, "|")
+			count, _ := strconv.Atoi(fmt.Sprint(args[n]))
+			noun := many
+			if count == 1 {
+				noun = one
+			}
+			fmt.Fprintf(&out, "%v %s", args[n], noun)
+		} else {
+			fmt.Fprint(&out, args[n])
+		}
+		i += end
+	}
+	return out.String()
+}
+
+// Tf is T for a sentence with places: Tf(c, "Saved {0}", name). Places hold
+// text that is not translated (file names, Git's own words, counts).
+func Tf(c *ui.Context, english string, args ...any) string {
+	return expand(translate(c.Locale(), english), args)
+}
+
+// tNowf is tNow for a sentence with places (a toast).
+func tNowf(english string, args ...any) string {
+	return expand(translate(i18n.Locale(), english), args)
 }
 
 // msgArgs turns alternating names and values into a message's arguments:

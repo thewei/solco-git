@@ -244,7 +244,7 @@ func (s *Shell) tableHeader(c *ui.Context, l tableLayout, pad, gap float32) tabl
 	muted := t.TextMuted
 	sort := l.sort
 	head := ui.Row(c).FillWidth().Height(tableHeadHeight).Shrink(0).Padding(0, pad).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(tokens.BorderSubtle).Label(l.spec.Name + " columns")
+		BorderWidth(0, 0, 1, 0).BorderColor(tokens.BorderSubtle).Label(Tf(c, "{0} columns", l.spec.Name))
 	head.ContextMenu(func(m *ui.Menu) { s.tableMenu(c, m, l) })
 	head.Children(func() {
 		for _, col := range l.spec.Cols {
@@ -272,7 +272,7 @@ func (s *Shell) tableHeader(c *ui.Context, l tableLayout, pad, gap float32) tabl
 				cell.Width(l.width(col)).Shrink(0)
 			}
 			if col.Sortable {
-				cell.Cursor(ui.CursorPointer).Label("Sort by " + strings.ToLower(col.Title))
+				cell.Cursor(ui.CursorPointer).Label(Tf(c, "Sort by {0}", strings.ToLower(columnTitle(c, col))))
 			}
 			cell.Children(func() {
 				ink := muted
@@ -308,7 +308,7 @@ func columnTitle(c *ui.Context, col tableColumn) string {
 // tableHandle is a column's drag handle: a strip as wide as the rows' gap with
 // a hairline in the middle that comes forward under the pointer.
 func tableHandle(c *ui.Context, tokens DesignTokens, width float32, label string) splitDrag {
-	strip := ui.Row(c).Width(width).Height(tableHeadHeight).Shrink(0).Center().Cursor(ui.CursorResizeEW).Label("Resize " + label + " column")
+	strip := ui.Row(c).Width(width).Height(tableHeadHeight).Shrink(0).Center().Cursor(ui.CursorResizeEW).Label(Tf(c, "Resize {0} column", label))
 	line := tokens.BorderSubtle
 	if strip.Hovered() || strip.Pressed() {
 		line = designRoles(c.Theme().Dark).LineStrong

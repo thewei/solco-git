@@ -302,7 +302,7 @@ func (s *Shell) filesPreviewBar(c *ui.Context, selected string) {
 				FontSize(typ.Caption).TextColor(t.TextMuted)
 		}
 		if st.nativeText != nil && st.nativeText.Truncated {
-			statusPill(c, "Showing the first "+filesview.FormatFileSize(filesview.TextPreviewCap), ToneAttention)
+			statusPill(c, Tf(c, "Showing the first {0}", filesview.FormatFileSize(filesview.TextPreviewCap)), ToneAttention)
 		}
 		if st.previewNote != "" {
 			statusPill(c, st.previewNote, ToneAttention)

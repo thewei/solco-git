@@ -49,13 +49,13 @@ func (s *Shell) checkoutCommitRow(cm gitworkbench.CommitInfo) {
 	plan := planCommitCheckout(cm)
 	switch plan.kind {
 	case "here":
-		s.pendingToast = "Already on " + plan.target
+		s.pendingToast = tNowf("Already on {0}", plan.target)
 	case "branch":
 		s.runGitOp("Check Out Branch", func(ctx context.Context, root string) (string, error) {
 			if _, err := s.git.runner.SwitchBranch(ctx, root, plan.target); err != nil {
 				return "", err
 			}
-			return "Switched to " + plan.target, nil
+			return tNowf("Switched to {0}", plan.target), nil
 		})
 	case "remote":
 		s.runCheckoutRemote(plan.target)
@@ -64,7 +64,7 @@ func (s *Shell) checkoutCommitRow(cm gitworkbench.CommitInfo) {
 			if err := s.git.runner.CheckoutDetached(ctx, root, plan.target); err != nil {
 				return "", err
 			}
-			return "HEAD is detached at " + shortHash(plan.target), nil
+			return tNowf("HEAD is detached at {0}", shortHash(plan.target)), nil
 		})
 	}
 }

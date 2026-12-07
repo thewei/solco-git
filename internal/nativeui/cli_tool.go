@@ -26,20 +26,20 @@ func (w *Window) installCLITool() {
 	src, err := bundledCLI()
 	if err != nil {
 		slog.Warn("command line tool not found", "err_class", "not_packaged")
-		w.notice("The command line tool is part of the packaged Solco Git app")
+		w.notice(tNow("The command line tool is part of the packaged Solco Git app"))
 		return
 	}
 	st, err := linkCLI(src)
 	if err != nil {
 		slog.Warn("command line tool install failed", "err_class", "other")
-		w.notice("Could not install the command line tool: " + err.Error())
+		w.notice(tNowf("Could not install the command line tool: {0}", err.Error()))
 		return
 	}
 	slog.Info("command line tool installed", "on_path", st.InPath)
 	dir := filepath.Dir(st.InstallPath)
 	if st.InPath {
-		w.notice("Installed solco-git in " + dir + ". Try: solco-git .")
+		w.notice(tNowf("Installed solco-git in {0}. Try: solco-git .", dir))
 		return
 	}
-	w.notice("Installed solco-git in " + dir + ", which is not on your PATH yet; add it to your shell profile")
+	w.notice(tNowf("Installed solco-git in {0}, which is not on your PATH yet; add it to your shell profile", dir))
 }

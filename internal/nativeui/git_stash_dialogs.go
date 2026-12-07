@@ -151,7 +151,7 @@ func (s *Shell) saveStashDialog(c *ui.Context, d *stashDialogState) {
 
 func (s *Shell) submitSaveStash(root, message string, paths []string, whole bool) {
 	if s.git == nil || s.git.root != root {
-		s.pendingToast = "Repository changed. Reopen the dialog to continue."
+		s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 		return
 	}
 	s.runGitOp("Stash", func(ctx context.Context, root string) (string, error) {
@@ -159,12 +159,12 @@ func (s *Shell) submitSaveStash(root, message string, paths []string, whole bool
 			if err := s.git.runner.StashPush(ctx, root, message); err != nil {
 				return "", err
 			}
-			return "Changes stashed", nil
+			return tNow("Changes stashed"), nil
 		}
 		if err := s.git.runner.StashPushPaths(ctx, root, message, paths); err != nil {
 			return "", err
 		}
-		return "Stashed " + pluralFiles(len(paths)), nil
+		return tNowf("Stashed {0:file|files}", len(paths)), nil
 	})
 }
 
@@ -200,12 +200,12 @@ func (s *Shell) applyStashDialog(c *ui.Context, d *stashDialogState) {
 	root, hash, drop := d.root, d.hash, d.deleteAfter
 	d.open = false
 	if s.git == nil || s.git.root != root {
-		s.pendingToast = "Repository changed. Reopen the dialog to continue."
+		s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 		return
 	}
 	i := slices.IndexFunc(s.git.stashes, func(st gitworkbench.Stash) bool { return st.Hash == hash })
 	if i < 0 {
-		s.pendingToast = "That stash no longer exists."
+		s.pendingToast = tNow("That stash no longer exists.")
 		return
 	}
 	if drop {
@@ -221,7 +221,7 @@ func (s *Shell) renameStash(hash, message string) {
 		if err := s.git.runner.StashRename(ctx, root, hash, message); err != nil {
 			return "", err
 		}
-		return "Stash renamed", nil
+		return tNow("Stash renamed"), nil
 	})
 }
 

@@ -158,7 +158,7 @@ func (s *Shell) commitSurface(c *ui.Context) {
 					}
 					ui.Row(c).FillWidth().Padding(sp.S, sp.M).Background(t.Warning.Alpha(0.12)).
 						Radius(Radius().Control).Children(func() {
-						ui.Text(c, "Check before committing: "+msg).FontSize(Typography().Caption).TextColor(t.Warning).Grow(1)
+						ui.Text(c, Tf(c, "Check before committing: {0}", msg)).FontSize(Typography().Caption).TextColor(t.Warning).Grow(1)
 					})
 				}
 

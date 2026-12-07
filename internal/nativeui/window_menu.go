@@ -249,10 +249,10 @@ func (w *Window) fetchAllOpenRepositories() {
 		}
 	}
 	if len(targets) == 0 {
-		w.notice("No idle repositories to fetch")
+		w.notice(tNow("No idle repositories to fetch"))
 		return
 	}
-	w.notice("Fetching " + plural(len(targets), "repository", "repositories") + "…")
+	w.notice(tNowf("Fetching {0:repository|repositories}…", len(targets)))
 	go func() {
 		const maxConcurrentFetch = 3
 		sem := make(chan struct{}, maxConcurrentFetch)
@@ -291,13 +291,13 @@ func (w *Window) fetchAllOpenRepositories() {
 		w.onUI(func() {
 			switch {
 			case failN > 0 && okN > 0:
-				w.notice("Fetched " + plural(okN, "repository", "repositories") + ", " + itoa(failN) + " failed")
+				w.notice(tNowf("Fetched {0:repository|repositories}, {1} failed", okN, itoa(failN)))
 			case failN > 0:
-				w.notice("Fetch failed for " + plural(failN, "repository", "repositories"))
+				w.notice(tNowf("Fetch failed for {0:repository|repositories}", failN))
 			case okN > 0:
-				w.notice("Fetched " + plural(okN, "repository", "repositories"))
+				w.notice(tNowf("Fetched {0:repository|repositories}", okN))
 			default:
-				w.notice("No remotes configured to fetch")
+				w.notice(tNow("No remotes configured to fetch"))
 			}
 		})
 	}()

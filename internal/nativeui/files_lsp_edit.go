@@ -224,14 +224,14 @@ func (s *Shell) lspFormatThen(after func()) {
 				}
 				after()
 			case moved:
-				s.pendingToast = "The text changed while formatting — nothing was changed."
+				s.pendingToast = tNow("The text changed while formatting — nothing was changed.")
 			case err != nil:
-				s.pendingToast = "Format Document: " + lspFailure(err)
+				s.pendingToast = tNowf("Format Document: {0}", lspFailure(err))
 			case len(edits) == 0:
-				s.pendingToast = "Already formatted."
+				s.pendingToast = tNow("Already formatted.")
 			default:
 				s.applyServerEdits(buf, edits)
-				s.pendingToast = "Formatted."
+				s.pendingToast = tNow("Formatted.")
 			}
 		})
 	}()
@@ -305,7 +305,7 @@ func (s *Shell) lspRenameStart() {
 	s.lsp.renameAt = code.Cursor()
 	word := lspWordAt(code.Buffer, s.lsp.renameAt)
 	if word == "" {
-		s.pendingToast = "Put the caret on a name to rename it."
+		s.pendingToast = tNow("Put the caret on a name to rename it.")
 		return
 	}
 	s.openTextDialog("lsp-rename", s.lsp.doc.path, "Rename Symbol", "New name for “"+word+"”", word)
@@ -317,7 +317,7 @@ func (s *Shell) lspRename(path, newName string) {
 	caps, ok := s.lspWritable()
 	d := &s.lsp.doc
 	if !ok || !caps.Rename || d.path != path {
-		s.pendingToast = "The file changed. Start the rename again."
+		s.pendingToast = tNow("The file changed. Start the rename again.")
 		return
 	}
 	s.lspFlush()
@@ -329,11 +329,11 @@ func (s *Shell) lspRename(path, newName string) {
 		files, err := mgr.Rename(ctx, path, ver, off, newName)
 		s.applyOnUI(func() {
 			if s.lsp.doc.buf != buf || buf.Version() != version {
-				s.pendingToast = "The text changed while renaming — nothing was changed."
+				s.pendingToast = tNow("The text changed while renaming — nothing was changed.")
 				return
 			}
 			if err != nil {
-				s.pendingToast = "Rename Symbol: " + lspFailure(err)
+				s.pendingToast = tNowf("Rename Symbol: {0}", lspFailure(err))
 				return
 			}
 			s.lspRenamePlan(&lspRenameJob{files: files, newName: newName, buf: buf, version: version})
@@ -355,7 +355,7 @@ func samePath(a, b string) bool {
 // lspRenamePlan decides what a rename's answer needs before it is applied.
 func (s *Shell) lspRenamePlan(job *lspRenameJob) {
 	if len(job.files) == 0 {
-		s.pendingToast = "Nothing to rename."
+		s.pendingToast = tNow("Nothing to rename.")
 		return
 	}
 	outside := 0
@@ -369,7 +369,7 @@ func (s *Shell) lspRenamePlan(job *lspRenameJob) {
 		}
 	}
 	if outside > 0 {
-		s.pendingToast = "The rename would change " + itoa(outside) + " file(s) outside this repository — nothing was changed."
+		s.pendingToast = tNowf("The rename would change {0} file(s) outside this repository — nothing was changed.", itoa(outside))
 		return
 	}
 	if openTouched && s.fileDirty() {
@@ -387,7 +387,7 @@ func (s *Shell) lspRenamePlan(job *lspRenameJob) {
 func (s *Shell) lspRenameApply(job *lspRenameJob) {
 	d := &s.lsp.doc
 	if d.buf != job.buf || job.buf.Version() != job.version {
-		s.pendingToast = "The text changed while renaming — nothing was changed."
+		s.pendingToast = tNow("The text changed while renaming — nothing was changed.")
 		return
 	}
 	type closed struct {
@@ -430,7 +430,7 @@ func (s *Shell) lspRenameApply(job *lspRenameJob) {
 	finish := func(wrote, failed []string, readErr string) {
 		s.lsp.rename = nil
 		if readErr != "" {
-			s.pendingToast = "Couldn't read " + readErr + " — nothing was changed."
+			s.pendingToast = tNowf("Couldn't read {0} — nothing was changed.", readErr)
 			return
 		}
 		if len(open) > 0 && s.lsp.doc.buf == job.buf && job.buf.Version() == job.version {

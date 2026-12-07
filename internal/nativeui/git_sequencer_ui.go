@@ -35,7 +35,7 @@ func (s *Shell) gitSequencerActions(c *ui.Context) {
 			s.openTerminal()
 		}
 	} else {
-		continueButton := compactButton(c, "Continue "+gitOperationLabel(state.Kind))
+		continueButton := compactButton(c, Tf(c, "Continue {0}", T(c, gitOperationLabel(state.Kind))))
 		continueButton.Disabled(s.git.opBusy || state.Unmerged > 0)
 		if state.Unmerged > 0 {
 			tipped(c, continueButton, T(c, "Resolve and stage every conflicted file first"))
@@ -43,7 +43,7 @@ func (s *Shell) gitSequencerActions(c *ui.Context) {
 		if continueButton.Clicked() {
 			s.continueSequencer()
 		}
-		abortButton := compactButton(c, "Abort "+gitOperationLabel(state.Kind))
+		abortButton := compactButton(c, Tf(c, "Abort {0}", T(c, gitOperationLabel(state.Kind))))
 		abortButton.Disabled(s.git.opBusy)
 		if abortButton.Clicked() {
 			s.confirmAbortSequencer()
@@ -68,10 +68,10 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 	state := s.git.sequencer
 	ui.Column(c).FillWidth().Padding(Spacing().S, Spacing().L).Gap(Spacing().XS).
 		Background(c.Theme().Warning.Alpha(0.10)).Children(func() {
-		ui.Text(c, gitOperationLabel(state.Kind)+" needs attention").
+		ui.Text(c, Tf(c, "{0} needs attention", T(c, gitOperationLabel(state.Kind)))).
 			FontSize(Typography().Section).FontWeight(WeightSemibold)
 		if state.Unmerged > 0 {
-			ui.Text(c, pluralFiles(state.Unmerged)+" with conflicts. Resolve and stage each file, then continue.").
+			ui.Text(c, Tf(c, "{0:file|files} with conflicts. Resolve and stage each file, then continue.", state.Unmerged)).
 				FontSize(Typography().Caption)
 		} else {
 			ui.Text(c, T(c, "No conflicts left. Review the staged result, then continue.")).
@@ -100,7 +100,7 @@ func (s *Shell) gitSequencerBanner(c *ui.Context) {
 							ui.Row(c).FillWidth().Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 								link := tipped(c.Key("review-"+path), ui.ButtonBase(c.Key("review-"+path)).
 									Height(Controls().CompactHeight).Padding(0, 6).Radius(Radius().Control).
-									Grow(1).MinWidth(0).AlignItems(ui.Center).Label("Review Conflict: "+path), path)
+									Grow(1).MinWidth(0).AlignItems(ui.Center).Label(Tf(c, "Review Conflict: {0}", path)), path)
 								if link.Hovered() && index >= 0 {
 									link.Background(designTokens(c.Theme().Dark).SidebarHover)
 								}

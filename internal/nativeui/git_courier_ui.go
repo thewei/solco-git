@@ -85,7 +85,7 @@ func (s *Shell) openCourier(title string, srcs []gitworkbench.CourierSource, mov
 		return
 	}
 	if ok, why := s.canCourier(); !ok {
-		s.pendingToast = "Send to Worktree: " + why
+		s.pendingToast = tNowf("Send to Worktree: {0}", why)
 		return
 	}
 	s.closeTransientModals()
@@ -157,7 +157,7 @@ func (s *Shell) courierRemoveWhole(cf *gitworkbench.ChangeFile) func(ctx context
 // openCourierFile sends one file of the working tree (the file menu).
 func (s *Shell) openCourierFile(cf *gitworkbench.ChangeFile) {
 	if cf.Status == gitworkbench.StatusConflicted {
-		s.pendingToast = "Send to Worktree: resolve the conflicts in " + cf.Path + " first"
+		s.pendingToast = tNowf("Send to Worktree: resolve the conflicts in {0} first", cf.Path)
 		return
 	}
 	renamed := cf.OldPath != "" && cf.OldPath != cf.Path
@@ -262,9 +262,9 @@ func (s *Shell) courierDeliver() {
 			if err := remove(ctx, root); err != nil {
 				return "", fmt.Errorf("the changes arrived in %s, but they could not be taken out here: %s", courierLabel(dest), gitFailureText(err))
 			}
-			return "Moved to " + courierLabel(dest), nil
+			return tNowf("Moved to {0}", courierLabel(dest)), nil
 		}
-		return "Sent to " + courierLabel(dest) + " — unstaged there, and unchanged here", nil
+		return tNowf("Sent to {0} — unstaged there, and unchanged here", courierLabel(dest)), nil
 	})
 }
 
@@ -292,7 +292,7 @@ func (s *Shell) courierSheet(c *ui.Context) {
 				if st.moveOK {
 					ui.Checkbox(c, &st.move, "Move: take these changes out of here once they have arrived")
 				} else if st.moveWhy != "" {
-					quietNote(c, "Move is off: "+st.moveWhy)
+					quietNote(c, Tf(c, "Move is off: {0}", st.moveWhy))
 				}
 			}
 			ui.Row(c).FillWidth().Gap(Spacing().M).Justify(ui.End).Children(func() {
@@ -355,7 +355,7 @@ func (s *Shell) courierPreviewPane(c *ui.Context, st *courierState) {
 			ui.Text(c, st.preview.Problem).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(580)
 		})
 	default:
-		ui.Text(c, "Fits cleanly — "+pluralFiles(len(st.preview.Files))).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.Success)
+		ui.Text(c, Tf(c, "Fits cleanly — {0:file|files}", len(st.preview.Files))).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(t.Success)
 		ui.Scroll(c).FillWidth().MaxHeight(previewMax).MinHeight(0).Children(func() {
 			ui.Column(c).FillWidth().Gap(2).Children(func() {
 				for _, f := range st.preview.Files {

@@ -314,7 +314,7 @@ func (s *Shell) conflictRowView(c *ui.Context, row conflictRow) {
 		s.conflictHunkCard(c, row.hunk)
 	case row.gap > 0:
 		ui.Row(c).FillWidth().Padding(Spacing().XS, Spacing().M).Background(pal.gapBg).Children(func() {
-			ui.Text(c, itoa(row.gap)+" unchanged lines").FontSize(Typography().Caption).TextColor(pal.gapText)
+			ui.Text(c, Tf(c, "{0} unchanged lines", itoa(row.gap))).FontSize(Typography().Caption).TextColor(pal.gapText)
 		})
 	default:
 		ui.Column(c).FillWidth().Padding(0, Spacing().M).Children(func() {
@@ -336,11 +336,11 @@ func conflictCodeCap(c *ui.Context, text string, color, bg ui.Color, limit int, 
 	ui.Column(c).FillWidth().Background(bg).Padding(2, Spacing().S).Children(func() {
 		ui.Text(c, strings.TrimSuffix(shown, "\n")).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(color)
 		if more > 0 && onToggle != nil {
-			if sectionTextAction(c, "Show "+itoa(more)+" more lines", T(c, "Expand full conflict hunk")).Clicked() {
+			if sectionTextAction(c, Tf(c, "Show {0} more lines", itoa(more)), T(c, "Expand full conflict hunk")).Clicked() {
 				onToggle()
 			}
 		} else if more > 0 {
-			ui.Text(c, "… "+itoa(more)+" more lines").FontSize(Typography().Caption).TextColor(color)
+			ui.Text(c, Tf(c, "… {0} more lines", itoa(more))).FontSize(Typography().Caption).TextColor(color)
 		} else if limit == 0 && onToggle != nil {
 			if sectionTextAction(c, T(c, "Show fewer lines"), T(c, "Collapse conflict hunk")).Clicked() {
 				onToggle()
@@ -371,7 +371,7 @@ func (s *Shell) conflictHunkCard(c *ui.Context, n int) {
 	key := "conflict-" + itoa(n) + "-"
 	ui.Column(c).FillWidth().Radius(Radius().Row).Border(1, pal.cardBorder).Clip().Children(func() {
 		ui.Row(c).FillWidth().Gap(Spacing().S).Padding(Spacing().XS, Spacing().M).AlignItems(ui.Center).Background(pal.headerBg).Children(func() {
-			ui.Text(c, "Conflict "+itoa(n)+" of "+itoa(len(cs.hunks))).FontSize(Typography().BodySmall).FontWeight(WeightMedium)
+			ui.Text(c, Tf(c, "Conflict {0} of {1}", itoa(n), itoa(len(cs.hunks)))).FontSize(Typography().BodySmall).FontWeight(WeightMedium)
 			label, tone := conflictChoiceLabel(choice)
 			statusPill(c, label, tone)
 			ui.Spacer(c)
@@ -467,7 +467,7 @@ func (s *Shell) applyConflictResult(content string) {
 		if err != nil {
 			return "", err
 		}
-		return "Resolved " + path + " and staged it", nil
+		return tNowf("Resolved {0} and staged it", path), nil
 	})
 }
 

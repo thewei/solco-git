@@ -142,7 +142,7 @@ func NewWindow(store settings.Store) *Window {
 	if err != nil {
 		slog.Warn("load settings failed; starting from defaults", "err_class", errClass(err))
 		cfg = settings.Default()
-		w.toast = "Settings could not be loaded — using defaults (a backup was saved)."
+		w.toast = tNow("Settings could not be loaded — using defaults (a backup was saved).")
 	}
 	w.settings = normalizeSettings(cfg)
 	highContrast.Store(w.settings.General.HighContrast)
@@ -525,18 +525,18 @@ func (w *Window) addRepositoryPath(path string) { w.openPath(path, "", "", false
 func (w *Window) openPath(path string, view viewKind, file string, show bool) {
 	path = expandHome(path)
 	if path == "" || !filepath.IsAbs(path) {
-		w.notice("Choose a folder to open")
+		w.notice(tNow("Choose a folder to open"))
 		return
 	}
 	info, statErr := os.Stat(path)
 	if statErr != nil {
 		switch {
 		case errors.Is(statErr, os.ErrNotExist):
-			w.notice("“" + filepath.Base(path) + "” no longer exists on disk")
+			w.notice(tNowf("“{0}” no longer exists on disk", filepath.Base(path)))
 		case errors.Is(statErr, os.ErrPermission):
-			w.notice("Permission denied opening “" + filepath.Base(path) + "”")
+			w.notice(tNowf("Permission denied opening “{0}”", filepath.Base(path)))
 		default:
-			w.notice("Could not open “" + filepath.Base(path) + "”")
+			w.notice(tNowf("Could not open “{0}”", filepath.Base(path)))
 		}
 		return
 	}
@@ -550,9 +550,9 @@ func (w *Window) openPath(path string, view viewKind, file string, show bool) {
 		w.onUI(func() {
 			if err != nil || root == "" {
 				if errors.Is(err, context.DeadlineExceeded) {
-					w.notice("Timed out reading “" + filepath.Base(path) + "”")
+					w.notice(tNowf("Timed out reading “{0}”", filepath.Base(path)))
 				} else {
-					w.notice("“" + filepath.Base(path) + "” is not a Git repository")
+					w.notice(tNowf("“{0}” is not a Git repository", filepath.Base(path)))
 				}
 				return
 			}
@@ -580,11 +580,11 @@ func (w *Window) openRepository(path string, view viewKind, file string) {
 // nothing.
 func (w *Window) addResolved(root string) {
 	if i := w.indexOfRoot(root); i >= 0 {
-		w.notice("“" + filepath.Base(root) + "” is already open")
+		w.notice(tNowf("“{0}” is already open", filepath.Base(root)))
 		return
 	}
 	if len(w.repositories) >= maxRepositories {
-		w.notice("Remove a repository before adding another")
+		w.notice(tNow("Remove a repository before adding another"))
 		return
 	}
 	ws := w.addRepository(root, "", false)
@@ -606,7 +606,7 @@ func (w *Window) openResolved(root string, view viewKind, file string) {
 		w.selectRepository(i)
 	} else {
 		if len(w.repositories) >= maxRepositories {
-			w.notice("Remove a repository before opening another repository")
+			w.notice(tNow("Remove a repository before opening another repository"))
 			return
 		}
 		if w.hasProtectedModal() {
@@ -614,7 +614,7 @@ func (w *Window) openResolved(root string, view viewKind, file string) {
 			w.noteRecent(root)
 			w.saveState()
 			w.refreshMenu()
-			w.notice("Added “" + filepath.Base(root) + "” — finish or cancel the open dialog to switch")
+			w.notice(tNowf("Added “{0}” — finish or cancel the open dialog to switch", filepath.Base(root)))
 			return
 		}
 		w.addRepository(root, view, true)
@@ -731,7 +731,7 @@ func (w *Window) restoreRepositories() {
 		w.addRepository(root, parseView(saved.View), false)
 	}
 	if skipped > 0 && w.toast == "" {
-		w.toast = "Skipped " + plural(skipped, "unavailable repository", "unavailable repositories") + "."
+		w.toast = tNowf("Skipped {0:unavailable repository|unavailable repositories}.", skipped)
 	}
 	if len(w.repositories) > 0 {
 		w.active = clamp(cfg.Active, 0, len(w.repositories)-1)

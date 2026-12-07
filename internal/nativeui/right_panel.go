@@ -115,10 +115,10 @@ func newPreviewManager() *previewManager {
 func (s *Shell) openLocalPreviewURL(targetURL string) {
 	controller := s.previews.controllerFor(targetURL)
 	if _, err := controller.OpenPreviewWindow(targetURL); err != nil {
-		s.status = "Preview window unavailable"
+		s.status = tNow("Preview window unavailable")
 		return
 	}
-	s.status = "Opened preview: " + targetURL
+	s.status = tNowf("Opened preview: {0}", targetURL)
 }
 
 func (m *previewManager) controllerFor(targetURL string) *preview.WindowController {

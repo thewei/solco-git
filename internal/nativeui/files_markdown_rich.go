@@ -307,7 +307,7 @@ func (mp *markdownPreview) mermaidBlock(c *ui.Context, cb *markdown.CodeBlockVie
 		})
 	case d.err != "":
 		ui.Column(c).AlignSelf(ui.Stretch).Gap(th.FontSize * 0.35).Children(func() {
-			ui.Text(c, "Mermaid: "+d.err).TextColor(th.Muted).FontSize(th.FontSize * 0.8125)
+			ui.Text(c, Tf(c, "Mermaid: {0}", d.err)).TextColor(th.Muted).FontSize(th.FontSize * 0.8125)
 			markdown.DefaultCodeBlock(c, cb)
 		})
 	default:

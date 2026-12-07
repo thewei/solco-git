@@ -223,7 +223,7 @@ func (s *Shell) openCommitSurface() {
 // requestCancelCommit protects message edits and in-flight Git mutations.
 func (s *Shell) requestCancelCommit() {
 	if s.surface.commit.InFlight || s.git != nil && s.git.committing {
-		s.pendingToast = "Commit in progress; wait for it to finish."
+		s.pendingToast = tNow("Commit in progress; wait for it to finish.")
 		return
 	}
 	if s.surface.commit.Subject != "" || s.surface.commit.Body != "" {

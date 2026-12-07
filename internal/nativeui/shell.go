@@ -338,7 +338,7 @@ func (s *Shell) openExternalURL(rawURL string) {
 	go func() {
 		if err := mygo.Shell.OpenExternal(rawURL); err != nil {
 			slog.Warn("open external URL failed", "err_class", errClass(err))
-			s.applyOnUI(func() { s.pendingToast = "Could not open link in browser" })
+			s.applyOnUI(func() { s.pendingToast = tNow("Could not open link in browser") })
 		}
 	}()
 }

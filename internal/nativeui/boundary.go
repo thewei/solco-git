@@ -47,8 +47,8 @@ func (s *Shell) confirmSwitchBranch(name string) {
 		s.switchBranch(name)
 		return
 	}
-	s.openConfirm("git-switch-branch", name, "Switch Branch With Local Changes?",
-		"Your uncommitted changes come along to "+name+". Git refuses if they conflict.")
+	s.openConfirm("git-switch-branch", name, tNow("Switch Branch With Local Changes?"),
+		tNowf("Your uncommitted changes come along to {0}. Git refuses if they conflict.", name))
 }
 
 // agentAgo is the short "last worked" tag: "<1m", "7m", "3h", "2d"; empty

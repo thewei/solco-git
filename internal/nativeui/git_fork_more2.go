@@ -27,7 +27,7 @@ func (s *Shell) pullWith(mode gitworkbench.PullMode, op string) {
 		if err := s.git.runner.Pull(ctx, root, remote, theirs, mode); err != nil {
 			return "", err
 		}
-		return "Pulled " + remote + "/" + theirs, nil
+		return tNowf("Pulled {0}/{1}", remote, theirs), nil
 	})
 }
 
@@ -37,9 +37,9 @@ func (s *Shell) fetchAll(prune bool) {
 			return "", err
 		}
 		if prune {
-			return "Fetched all remotes and removed stale branches", nil
+			return tNow("Fetched all remotes and removed stale branches"), nil
 		}
-		return "Fetched all remotes", nil
+		return tNow("Fetched all remotes"), nil
 	})
 }
 
@@ -48,24 +48,24 @@ func (s *Shell) confirmMergeSquash(target string) {
 	if s.git == nil || s.git.root == "" || target == "" || target == s.currentBranchName() || s.git.opBusy {
 		return
 	}
-	s.openConfirm("git-merge-squash", target, "Squash “"+target+"” Into the Working Tree?",
-		"All of its changes arrive as staged changes and no commit is made — review them, then Commit. Needs a clean working tree. If files conflict, the merge is cancelled and nothing changes.")
+	s.openConfirm("git-merge-squash", target, tNowf("Squash “{0}” Into the Working Tree?", target),
+		tNow("All of its changes arrive as staged changes and no commit is made — review them, then Commit. Needs a clean working tree. If files conflict, the merge is cancelled and nothing changes."))
 }
 
 func (s *Shell) confirmCheckoutCommit(hash, subject string) {
 	if s.git == nil || s.git.root == "" || s.git.opBusy || !gitworkbenchFullHash(hash) {
 		return
 	}
-	s.openConfirm("git-checkout-detached", hash, "Check Out Commit “"+hash[:8]+"”?",
-		"HEAD becomes detached at this commit. Commits made there belong to no branch until you create one. Git refuses if your local changes would be overwritten.\n\n"+subject)
+	s.openConfirm("git-checkout-detached", hash, tNowf("Check Out Commit “{0}”?", hash[:8]),
+		tNowf("HEAD becomes detached at this commit. Commits made there belong to no branch until you create one. Git refuses if your local changes would be overwritten.\n\n{0}", subject))
 }
 
 func (s *Shell) confirmRestoreFile(hash, path string) {
 	if s.git == nil || s.git.root == "" || s.git.opBusy || !gitworkbenchFullHash(hash) {
 		return
 	}
-	s.openConfirm("git-restore-file", hash+"\x00"+path, "Restore “"+filepath.Base(path)+"” From "+hash[:8]+"?",
-		"Overwrites your working copy of "+path+" with that commit's version. It stays unstaged, so you can still review or discard it.")
+	s.openConfirm("git-restore-file", hash+"\x00"+path, tNowf("Restore “{0}” From {1}?", filepath.Base(path), hash[:8]),
+		tNowf("Overwrites your working copy of {0} with that commit's version. It stays unstaged, so you can still review or discard it.", path))
 }
 
 // applyPatchFile asks for a patch file and applies it to the working tree.
@@ -84,7 +84,7 @@ func (s *Shell) applyPatchFile() {
 				return
 			}
 			if s.git == nil || s.git.root != root {
-				s.pendingToast = "Repository changed. Reopen Apply Patch to continue."
+				s.pendingToast = tNow("Repository changed. Reopen Apply Patch to continue.")
 				return
 			}
 			if s.git.opBusy {
@@ -95,7 +95,7 @@ func (s *Shell) applyPatchFile() {
 				if err := s.git.runner.ApplyPatch(ctx, root, file); err != nil {
 					return "", err
 				}
-				return "Applied " + filepath.Base(file) + " to the working tree", nil
+				return tNowf("Applied {0} to the working tree", filepath.Base(file)), nil
 			})
 		})
 	}()
@@ -161,14 +161,14 @@ func (s *Shell) tagDialog(c *ui.Context) {
 // submit after the context moved on is refused rather than applied elsewhere.
 func (s *Shell) createTagAt(root, hash, name, message string) {
 	if s.git == nil || s.git.root != root {
-		s.pendingToast = "Repository changed. Reopen the dialog to continue."
+		s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 		return
 	}
 	s.runGitOp("Create Tag", func(ctx context.Context, root string) (string, error) {
 		if err := s.git.runner.CreateTagAnnotated(ctx, root, name, hash, message); err != nil {
 			return "", err
 		}
-		return "Created tag " + name, nil
+		return tNowf("Created tag {0}", name), nil
 	})
 }
 
@@ -196,11 +196,11 @@ func (s *Shell) confirmDeleteRemoteTag(name string) {
 	}
 	remote := s.tagRemote()
 	if remote == "" {
-		s.pendingToast = "This repository has no remote."
+		s.pendingToast = tNow("This repository has no remote.")
 		return
 	}
-	s.openConfirm("git-delete-remote-tag", remote+"\x00"+name, "Delete Tag “"+name+"” From "+remote+"?",
-		"Removes the tag from the remote server for everyone. Your local tag stays.")
+	s.openConfirm("git-delete-remote-tag", remote+"\x00"+name, tNowf("Delete Tag “{0}” From {1}?", name, remote),
+		tNow("Removes the tag from the remote server for everyone. Your local tag stays."))
 }
 
 func (s *Shell) worktreeMenu(m *ui.Menu, wt gitworkbench.Worktree, main bool) {
@@ -245,7 +245,7 @@ func (s *Shell) stashFile(path string) {
 		if err := s.git.runner.StashPushPaths(ctx, root, "", []string{path}); err != nil {
 			return "", err
 		}
-		return "Stashed " + path, nil
+		return tNowf("Stashed {0}", path), nil
 	})
 }
 
@@ -253,8 +253,8 @@ func (s *Shell) confirmDropAllStashes() {
 	if s.git == nil || s.git.root == "" || s.git.opBusy || len(s.git.stashes) == 0 {
 		return
 	}
-	s.openConfirm("git-stash-clear", "", "Drop All "+itoa(len(s.git.stashes))+" Stashes?",
-		"Solco Git keeps a recovery point: Repository ▸ Recovery… puts all of them back.")
+	s.openConfirm("git-stash-clear", "", tNowf("Drop All {0} Stashes?", itoa(len(s.git.stashes))),
+		tNow("Solco Git keeps a recovery point: Repository ▸ Recovery… puts all of them back."))
 }
 
 type reflogSheetState struct {
@@ -463,14 +463,14 @@ func (s *Shell) submoduleDialog(c *ui.Context) {
 		root := d.root
 		d.open = false
 		if s.git == nil || s.git.root != root {
-			s.pendingToast = "Repository changed. Reopen the dialog to continue."
+			s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 			return
 		}
 		s.runGitNetworkOp("Add Submodule", func(ctx context.Context, root string) (string, error) {
 			if err := s.git.runner.AddSubmodule(ctx, root, address, folder); err != nil {
 				return "", err
 			}
-			return "Added submodule " + folder + " — Commit to record it", nil
+			return tNowf("Added submodule {0} — Commit to record it", folder), nil
 		})
 	})
 }
@@ -479,8 +479,8 @@ func (s *Shell) confirmRemoveSubmodule(path string) {
 	if s.git == nil || s.git.root == "" || s.git.opBusy {
 		return
 	}
-	s.openConfirm("git-remove-submodule", path, "Remove Submodule “"+path+"”?",
-		"Unregisters it and deletes its folder; the removal is staged for the next Commit. Git refuses if the submodule has local changes.")
+	s.openConfirm("git-remove-submodule", path, tNowf("Remove Submodule “{0}”?", path),
+		tNow("Unregisters it and deletes its folder; the removal is staged for the next Commit. Git refuses if the submodule has local changes."))
 }
 
 // commitWebRepo reads the remote a commit link points at: the branch's own
@@ -507,7 +507,7 @@ func (s *Shell) commitLinkItems(m *ui.Menu, hash string) {
 	if m.Item(tNow("Copy Commit Link")).Chosen() {
 		s.copyToClipboard(link)
 	}
-	if m.Item("Open on " + web.Name()).Chosen() {
+	if m.Item(tNowf("Open on {0}", web.Name())).Chosen() {
 		s.openExternalURL(link)
 	}
 }

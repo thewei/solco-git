@@ -214,7 +214,7 @@ func (s *Shell) renderChangedTree(c *ui.Context, nodes []*changedNode, level int
 		}
 		if _, clicked := s.sidebarTreeRow(c, spec); clicked {
 			if gone {
-				s.pendingToast = "A deleted file has nothing to open; its change is in Changes."
+				s.pendingToast = tNow("A deleted file has nothing to open; its change is in Changes.")
 			} else {
 				s.openFilePreview(n.path)
 			}

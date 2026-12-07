@@ -229,7 +229,7 @@ func (s *Shell) lspBind(code *editor.State, path string) {
 			return
 		}
 		if st := s.lspManager().Status(path); st.State == lsp.StateMissing {
-			s.pendingToast = st.Name + ": no language server is installed, so there is no go to definition."
+			s.pendingToast = tNowf("{0}: no language server is installed, so there is no go to definition.", st.Name)
 			return
 		}
 		mgr, buf, version := s.lspManager(), d.buf, buf0(d)
@@ -272,22 +272,22 @@ func (s *Shell) lspGoTo(locs []lsp.Location, err error) {
 
 func (s *Shell) lspGoToAt(locs []lsp.Location, err error, line, col, length int) {
 	if err != nil {
-		s.pendingToast = "Go to definition didn't get an answer."
+		s.pendingToast = tNow("Go to definition didn't get an answer.")
 		return
 	}
 	if len(locs) == 0 {
-		s.pendingToast = "No definition found."
+		s.pendingToast = tNow("No definition found.")
 		return
 	}
 	loc := locs[0]
 	if rel, ok := s.underRoot(loc.Path); ok {
 		s.revealFileAt(filepath.Join(s.dir, rel), line, col, length)
 		if len(locs) > 1 {
-			s.pendingToast = itoa(len(locs)) + " definitions — showing the first."
+			s.pendingToast = tNowf("{0} definitions — showing the first.", itoa(len(locs)))
 		}
 		return
 	}
-	s.pendingToast = "The definition is outside this repository: " + shortPath(loc.Path)
+	s.pendingToast = tNowf("The definition is outside this repository: {0}", shortPath(loc.Path))
 }
 
 // lspTargetBytes turns a location's UTF-16 range into the byte line, column
@@ -395,10 +395,10 @@ func (s *Shell) lspFoot(c *ui.Context) {
 	}
 	switch st.State {
 	case lsp.StateMissing:
-		tipped(c, ui.Text(c, st.Name+": no language server").FontSize(typ.Caption).TextColor(muted).SingleLine(),
-			"Install the language server for "+st.Name+" to get problems, hover and go to definition (Settings lists what was found).")
+		tipped(c, ui.Text(c, Tf(c, "{0}: no language server", st.Name)).FontSize(typ.Caption).TextColor(muted).SingleLine(),
+			Tf(c, "Install the language server for {0} to get problems, hover and go to definition (Settings lists what was found).", st.Name))
 	case lsp.StateIdle, lsp.StateStarting:
-		ui.Text(c, st.Name+" starting…").FontSize(typ.Caption).TextColor(muted).SingleLine()
+		ui.Text(c, Tf(c, "{0} starting…", st.Name)).FontSize(typ.Caption).TextColor(muted).SingleLine()
 	case lsp.StateOff:
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			tipped(c, ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {

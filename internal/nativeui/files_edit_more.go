@@ -74,11 +74,11 @@ func (s *Shell) compareWithDisk() {
 	preview, err := filesview.ReadText(e.path, st.currentRoot)
 	if err != nil {
 		e.gone = true
-		s.pendingToast = filepath.Base(e.path) + " is gone from disk."
+		s.pendingToast = tNowf("{0} is gone from disk.", filepath.Base(e.path))
 		return
 	}
 	if preview.IsBinary || preview.Truncated || strings.ContainsRune(preview.Content, '\uFFFD') {
-		s.pendingToast = filepath.Base(e.path) + " on disk can't be compared here."
+		s.pendingToast = tNowf("{0} on disk can't be compared here.", filepath.Base(e.path))
 		return
 	}
 	if !e.comparing {
@@ -118,7 +118,7 @@ func (s *Shell) saveAs() {
 		}
 		s.applyOnWindow(func() {
 			if s.edit.path != origPath || s.rightPanel.nativeCode == nil || s.rightPanel.nativeCode.Buffer != origBuf {
-				s.pendingToast = "Active file changed — Save As cancelled."
+				s.pendingToast = tNow("Active file changed — Save As cancelled.")
 				return
 			}
 			s.saveAsTo(path)
@@ -139,7 +139,7 @@ func (s *Shell) saveAsTo(path string) {
 	snap := st.nativeCode.Buffer.Snapshot()
 	if err := writeAtomicOpt(path, "", true, func(w io.Writer) error { _, err := snap.WriteTo(w); return err }); err != nil {
 		slog.Warn("file save as failed", "err_class", errClass(err))
-		s.pendingToast = "Couldn't save " + filepath.Base(path) + ": " + err.Error()
+		s.pendingToast = tNowf("Couldn't save {0}: {1}", filepath.Base(path), err.Error())
 		return
 	}
 	slog.Info("file saved as")
@@ -154,15 +154,15 @@ func (s *Shell) saveAsTo(path string) {
 		}
 		s.refreshDerivedViews()
 		s.afterWrite()
-		s.pendingToast = "Saved " + filepath.Base(path)
+		s.pendingToast = tNowf("Saved {0}", filepath.Base(path))
 	case inside:
 		st.nativeCode.Buffer.MarkSaved()
 		s.afterWrite()
 		s.refreshFiles()                        // the Files tree lists the new file
 		s.revealFile(filepath.Join(s.dir, rel)) // the panel's path may come by a symlink the root does not name
-		s.pendingToast = "Saved as " + filepath.Base(path)
+		s.pendingToast = tNowf("Saved as {0}", filepath.Base(path))
 	default:
-		s.pendingToast = "Saved a copy as " + filepath.Base(path) + ". " + filepath.Base(e.path) + " is unchanged."
+		s.pendingToast = tNowf("Saved a copy as {0}. {1} is unchanged.", filepath.Base(path), filepath.Base(e.path))
 	}
 }
 

@@ -196,7 +196,7 @@ func (s *Shell) switchBranch(name string) {
 				return
 			}
 			if err != nil {
-				s.status = "Branch switch refused"
+				s.status = tNow("Branch switch refused")
 				s.errText = err.Error()
 				return
 			}
@@ -229,7 +229,7 @@ func (s *Shell) createBranch(name string) {
 			}
 			s.git.branchBusy = false
 			if err != nil {
-				s.status = "Branch creation failed"
+				s.status = tNow("Branch creation failed")
 				s.errText = err.Error()
 				return
 			}

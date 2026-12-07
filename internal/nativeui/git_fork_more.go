@@ -44,8 +44,8 @@ func (s *Shell) confirmDeleteRemoteBranch(ref string) {
 	if s.git == nil || s.git.root == "" || s.git.opBusy {
 		return
 	}
-	s.openConfirm("git-delete-remote-branch", ref, "Delete Remote Branch “"+ref+"”?",
-		"Removes the branch from the remote server for everyone. Local branches are not touched.")
+	s.openConfirm("git-delete-remote-branch", ref, tNowf("Delete Remote Branch “{0}”?", ref),
+		tNow("Removes the branch from the remote server for everyone. Local branches are not touched."))
 }
 
 var resetModeText = map[gitworkbench.ResetMode][2]string{
@@ -59,8 +59,8 @@ func (s *Shell) confirmResetTo(hash, subject string, mode gitworkbench.ResetMode
 		return
 	}
 	text := resetModeText[mode]
-	s.openConfirm("git-reset-"+string(mode), hash, "Reset Current Branch to Here ("+text[0]+")?",
-		text[1]+"\n\n"+subject)
+	s.openConfirm("git-reset-"+string(mode), hash, tNowf("Reset Current Branch to Here ({0})?", tNow(text[0])),
+		tNow(text[1])+"\n\n"+subject)
 }
 
 func (s *Shell) runReset(hash string, mode gitworkbench.ResetMode) {
@@ -86,7 +86,7 @@ func (s *Shell) runDeleteRemoteBranch(ref string) {
 		if err := s.git.runner.DeleteRemoteBranch(ctx, root, remote, name); err != nil {
 			return "", err
 		}
-		return "Deleted " + ref + " on the server", nil
+		return tNowf("Deleted {0} on the server", ref), nil
 	})
 }
 
@@ -117,7 +117,7 @@ func (s *Shell) trackingMenu(m *ui.Menu, branch string) {
 				if err := s.git.runner.UnsetUpstream(ctx, root, branch); err != nil {
 					return "", err
 				}
-				return branch + " no longer tracks anything", nil
+				return tNowf("{0} no longer tracks anything", branch), nil
 			})
 		}
 	})
@@ -128,7 +128,7 @@ func (s *Shell) setUpstream(branch, ref string) {
 		if err := s.git.runner.SetUpstream(ctx, root, branch, ref); err != nil {
 			return "", err
 		}
-		return branch + " now tracks " + ref, nil
+		return tNowf("{0} now tracks {1}", branch, ref), nil
 	})
 }
 
@@ -187,7 +187,7 @@ func (s *Shell) savePatchFile(title, stem string, produce func(ctx context.Conte
 		patch, err := produce(ctx, root)
 		s.applyOnUI(func() {
 			if err != nil {
-				s.pendingToast = "Save as Patch failed: " + gitFailureText(err)
+				s.pendingToast = tNowf("Save as Patch failed: {0}", gitFailureText(err))
 				return
 			}
 			path, derr := mygo.Dialog.Save(mygo.SaveDialogOptions{
@@ -197,10 +197,10 @@ func (s *Shell) savePatchFile(title, stem string, produce func(ctx context.Conte
 				return
 			}
 			if werr := os.WriteFile(path, patch, 0o644); werr != nil {
-				s.pendingToast = "Could not write the patch: " + werr.Error()
+				s.pendingToast = tNowf("Could not write the patch: {0}", werr.Error())
 				return
 			}
-			s.pendingToast = "Patch saved to " + filepath.Base(path)
+			s.pendingToast = tNowf("Patch saved to {0}", filepath.Base(path))
 		})
 	}()
 }
@@ -250,7 +250,7 @@ func (s *Shell) fetchRemote(remote string) {
 		if err := s.git.runner.Fetch(ctx, root, remote); err != nil {
 			return "", err
 		}
-		return "Fetched " + remote, nil
+		return tNowf("Fetched {0}", remote), nil
 	})
 }
 
@@ -267,7 +267,7 @@ func (s *Shell) remoteMenu(m *ui.Menu, remote string) {
 	if rawURL != "" {
 		if m.Item(tNow("Copy Remote URL")).Chosen() {
 			s.copyToClipboard(rawURL)
-			s.pendingToast = "Copied remote URL"
+			s.pendingToast = tNow("Copied remote URL")
 		}
 	}
 	m.Separator()
@@ -278,8 +278,8 @@ func (s *Shell) remoteMenu(m *ui.Menu, remote string) {
 		s.openRemoteDialog("rename", remote)
 	}
 	if m.Item(tNow("Remove Remote…")).Disabled(s.git.opBusy).Chosen() {
-		s.openConfirm("git-remove-remote", remote, "Remove Remote “"+remote+"”?",
-			"Forgets the remote and its remote-tracking branches. Nothing changes on the server.")
+		s.openConfirm("git-remove-remote", remote, tNowf("Remove Remote “{0}”?", remote),
+			tNow("Forgets the remote and its remote-tracking branches. Nothing changes on the server."))
 	}
 }
 
@@ -376,8 +376,8 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 					submit = u.Submitted()
 				})
 			case "rename":
-				captionedField(c, "New name for "+d.original, "", func() {
-					f := textField(c.Key("remote-new"), &d.newName).Label("New name for " + d.original).AutoFocus().Width(380)
+				captionedField(c, Tf(c, "New name for {0}", d.original), "", func() {
+					f := textField(c.Key("remote-new"), &d.newName).Label(Tf(c, "New name for {0}", d.original)).AutoFocus().Width(380)
 					submit = f.Submitted()
 				})
 			}
@@ -415,7 +415,7 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 		}
 		d.open = false
 		if s.git == nil || s.git.root != root {
-			s.pendingToast = "Repository changed. Reopen the dialog to continue."
+			s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 			return
 		}
 		switch mode {
@@ -424,21 +424,21 @@ func (s *Shell) remoteDialog(c *ui.Context) {
 				if err := s.git.runner.AddRemote(ctx, root, name, url); err != nil {
 					return "", err
 				}
-				return "Added remote " + name + " — Fetch it to see its branches", nil
+				return tNowf("Added remote {0} — Fetch it to see its branches", name), nil
 			})
 		case "url":
 			s.runGitOp("Edit Remote", func(ctx context.Context, root string) (string, error) {
 				if err := s.git.runner.SetRemoteURL(ctx, root, original, url); err != nil {
 					return "", err
 				}
-				return "Updated " + original, nil
+				return tNowf("Updated {0}", original), nil
 			})
 		case "rename":
 			s.runGitOp("Rename Remote", func(ctx context.Context, root string) (string, error) {
 				if err := s.git.runner.RenameRemote(ctx, root, original, newName); err != nil {
 					return "", err
 				}
-				return "Renamed " + original + " to " + newName, nil
+				return tNowf("Renamed {0} to {1}", original, newName), nil
 			})
 		}
 	})
@@ -480,7 +480,7 @@ func (s *Shell) submodulesSection(c *ui.Context) {
 							if err := s.git.runner.UpdateSubmodule(ctx, root, sub.Path); err != nil {
 								return "", err
 							}
-							return sub.Path + " is at the commit this repository records", nil
+							return tNowf("{0} is at the commit this repository records", sub.Path), nil
 						})
 					}
 					if m.Item(T(c, "Show in Finder")).Disabled(sub.State == gitworkbench.SubmoduleUninitialized).Chosen() {
@@ -685,7 +685,7 @@ func (s *Shell) openRebaseSheet(base, short string) {
 			r.loading = false
 			if err != nil {
 				r.open = false
-				s.pendingToast = "Interactive Rebase: " + gitFailureText(err)
+				s.pendingToast = tNowf("Interactive Rebase: {0}", gitFailureText(err))
 				return
 			}
 			for _, c := range plan {
@@ -732,7 +732,7 @@ func (s *Shell) rebaseSheet(c *ui.Context) {
 				})
 				return
 			}
-			ui.Text(c, itoa(len(r.rows))+" commits after "+r.baseShort+", oldest first. Pick an action for each; ↑ ↓ reorder. If anything conflicts, the rebase is cancelled and nothing changes.").
+			ui.Text(c, Tf(c, "{0} commits after {1}, oldest first. Pick an action for each; ↑ ↓ reorder. If anything conflicts, the rebase is cancelled and nothing changes.", itoa(len(r.rows)), r.baseShort)).
 				FontSize(Typography().BodySmall).TextColor(t.TextMuted).MaxWidth(680)
 			published := 0
 			for _, row := range r.rows {
@@ -741,7 +741,7 @@ func (s *Shell) rebaseSheet(c *ui.Context) {
 				}
 			}
 			if published > 0 {
-				ui.Text(c, itoa(published)+" of these commits are already on a remote. Rewriting them means the branch can no longer be pushed without forcing, which Solco does not do.").
+				ui.Text(c, Tf(c, "{0} of these commits are already on a remote. Rewriting them means the branch can no longer be pushed without forcing, which Solco does not do.", itoa(published))).
 					FontSize(Typography().BodySmall).TextColor(t.Warning).MaxWidth(680)
 			}
 			ui.List(c, &r.list, len(r.rows), func(i int) {
@@ -762,7 +762,7 @@ func (s *Shell) rebaseSheet(c *ui.Context) {
 						if err := s.git.runner.InteractiveRebase(ctx, root, base, steps); err != nil {
 							return "", err
 						}
-						return "Rebase done", nil
+						return tNow("Rebase done"), nil
 					})
 				}
 			})
@@ -809,7 +809,7 @@ func (s *Shell) rebaseRowView(c *ui.Context, r *rebaseSheetState, i int) {
 			} else if gorexIconButton(c, k, iconChevronDown, "Move Down", "Move Down", false, gorexRowBtn, gorexRowGlyph).Clicked() {
 				r.move(i, 1)
 			}
-			selectField(c, &row.action, rebaseActions).Width(96).Label("Action for " + row.commit.Short)
+			selectField(c, &row.action, rebaseActions).Width(96).Label(Tf(c, "Action for {0}", row.commit.Short))
 			ui.Text(c, row.commit.Short).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Width(62).SingleLine()
 			subject := ui.Text(c, row.commit.Subject).FontSize(Typography().Body).Grow(1).MinWidth(0).SingleLine()
 			if row.action == "drop" {
@@ -817,7 +817,7 @@ func (s *Shell) rebaseRowView(c *ui.Context, r *rebaseSheetState, i int) {
 			}
 		})
 		if row.action == "reword" {
-			textArea(c, &row.message).FillWidth().Height(76).Label("New message for " + row.commit.Short)
+			textArea(c, &row.message).FillWidth().Height(76).Label(Tf(c, "New message for {0}", row.commit.Short))
 		}
 	})
 }

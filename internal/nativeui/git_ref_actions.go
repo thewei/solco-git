@@ -13,8 +13,8 @@ func (s *Shell) checkoutRemoteBranch(ref string) {
 		return
 	}
 	if s.dirtyWorktree() {
-		s.openConfirm("git-checkout-remote", ref, "Check Out With Local Changes?",
-			"Your uncommitted changes come along to "+ref+". Git refuses if they conflict.")
+		s.openConfirm("git-checkout-remote", ref, tNow("Check Out With Local Changes?"),
+			tNowf("Your uncommitted changes come along to {0}. Git refuses if they conflict.", ref))
 		return
 	}
 	s.runCheckoutRemote(ref)
@@ -27,9 +27,9 @@ func (s *Shell) runCheckoutRemote(ref string) {
 			return "", err
 		}
 		if res.Created {
-			return "Checked out " + res.Branch + " (tracking " + ref + ")", nil
+			return tNowf("Checked out {0} (tracking {1})", res.Branch, ref), nil
 		}
-		return "Switched to " + res.Branch, nil
+		return tNowf("Switched to {0}", res.Branch), nil
 	})
 }
 
@@ -59,7 +59,7 @@ func (s *Shell) openCreateAt(kind, hash string) {
 func (s *Shell) submitRefDialog(kind, target, value string) {
 	root, subject, _ := strings.Cut(target, "\x00")
 	if s.git == nil || s.git.root == "" || s.git.root != root {
-		s.pendingToast = "Repository changed. Reopen the dialog to continue."
+		s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 		return
 	}
 	switch kind {
@@ -71,7 +71,7 @@ func (s *Shell) submitRefDialog(kind, target, value string) {
 			if err := s.git.runner.RenameBranch(ctx, root, subject, value); err != nil {
 				return "", err
 			}
-			return "Renamed " + subject + " to " + value, nil
+			return tNowf("Renamed {0} to {1}", subject, value), nil
 		})
 	case "git-rename-stash":
 		s.renameStash(subject, value)
@@ -80,7 +80,7 @@ func (s *Shell) submitRefDialog(kind, target, value string) {
 			if _, err := s.git.runner.CreateBranchAt(ctx, root, value, subject); err != nil {
 				return "", err
 			}
-			return "Created and switched to " + value, nil
+			return tNowf("Created and switched to {0}", value), nil
 		})
 	}
 }
@@ -95,7 +95,7 @@ func (s *Shell) pushTag(name string) {
 		if err := s.git.runner.PushTag(ctx, root, remote, name); err != nil {
 			return "", err
 		}
-		return "Pushed tag " + name + " to " + remote, nil
+		return tNowf("Pushed tag {0} to {1}", name, remote), nil
 	})
 }
 
@@ -105,7 +105,7 @@ func (s *Shell) applyStash(ref string) {
 		if err := s.git.runner.StashApply(ctx, root, ref); err != nil {
 			return "", err
 		}
-		return "Stash applied (kept)", nil
+		return tNow("Stash applied (kept)"), nil
 	})
 }
 

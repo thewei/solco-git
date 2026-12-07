@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"fmt"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -62,7 +61,7 @@ func (s *Shell) filesDelete(path string, isDir bool) {
 	if isDir {
 		message = "The folder and everything inside it will be permanently deleted."
 	}
-	s.openConfirm("files-delete", path, fmt.Sprintf("Delete “%s”?", name), message)
+	s.openConfirm("files-delete", path, tNowf("Delete “{0}”?", name), message)
 }
 
 // filesRowMenu is a tree row's right-click menu: creation inside folders,
@@ -135,7 +134,7 @@ func (s *Shell) filesPathItems(m *ui.Menu, path string, file bool) {
 // repository root.
 func (s *Shell) filesDialogLive() bool {
 	if !s.filesView {
-		s.pendingToast = "The Files view closed. Reopen the action there."
+		s.pendingToast = tNow("The Files view closed. Reopen the action there.")
 		return false
 	}
 	return true
@@ -154,7 +153,7 @@ func (s *Shell) runFilesMutation(kind, target, value string) {
 		return
 	}
 	if !s.filesTargetInRoot(target) {
-		s.pendingToast = "The folder changed. Try again in the new folder."
+		s.pendingToast = tNow("The folder changed. Try again in the new folder.")
 		return
 	}
 	rel, err := filepath.Rel(root, target)
@@ -175,7 +174,7 @@ func (s *Shell) runFilesMutation(kind, target, value string) {
 			return // nothing to do; close quietly
 		}
 		if s.editUnder(target) && s.fileDirty() {
-			s.pendingToast = "Save or discard the edits in “" + filepath.Base(s.edit.path) + "” first."
+			s.pendingToast = tNowf("Save or discard the edits in “{0}” first.", filepath.Base(s.edit.path))
 			return
 		}
 		parent := filepath.Dir(target)
@@ -193,7 +192,7 @@ func (s *Shell) runFilesDelete(target string) {
 	}
 	root := s.rightPanel.currentRoot
 	if !s.filesTargetInRoot(target) {
-		s.pendingToast = "The folder changed. Try again in the new folder."
+		s.pendingToast = tNow("The folder changed. Try again in the new folder.")
 		return
 	}
 	rel, err := filepath.Rel(root, target)
@@ -201,11 +200,11 @@ func (s *Shell) runFilesDelete(target string) {
 		return
 	}
 	if s.editUnder(target) && s.fileDirty() {
-		s.pendingToast = "Save or discard the edits in “" + filepath.Base(s.edit.path) + "” first."
+		s.pendingToast = tNowf("Save or discard the edits in “{0}” first.", filepath.Base(s.edit.path))
 		return
 	}
 	name := filepath.Base(target)
-	s.status = fmt.Sprintf("Deleting “%s”…", name)
+	s.status = tNowf("Deleting “{0}”…", name)
 	s.runFilesOp("delete", func() (string, error) {
 		_, err := filesview.Delete(root, rel)
 		return "", err // deleted: no path survives for the selection to follow

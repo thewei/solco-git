@@ -374,7 +374,7 @@ func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 				s.clearCommitFilter()
 			}
 			if n := s.graphHiddenCount(); n > 0 {
-				if sectionTextAction(c, itoa(n)+" hidden · Show All", T(c, "Show every branch in the graph")).Clicked() {
+				if sectionTextAction(c, Tf(c, "{0} hidden · Show All", itoa(n)), T(c, "Show every branch in the graph")).Clicked() {
 					s.showAllInGraph()
 				}
 			}
@@ -494,8 +494,8 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 		if s.git.compare && s.git.pairBase != "" {
 			base := s.git.pairBase
 			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "Compared "+shortHash(base)+" → "+cm.Short).FontSize(Typography().Body).FontWeight(WeightSemibold).Shrink(0).SingleLine()
-				tipped(c, ui.Text(c, "What changes from "+s.commitLabel(base)+" to "+s.commitLabel(cm.Hash)+".").
+				ui.Text(c, Tf(c, "Compared {0} → {1}", shortHash(base), cm.Short)).FontSize(Typography().Body).FontWeight(WeightSemibold).Shrink(0).SingleLine()
+				tipped(c, ui.Text(c, Tf(c, "What changes from {0} to {1}.", s.commitLabel(base), s.commitLabel(cm.Hash))).
 					FontSize(Typography().BodySmall).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine(), cm.Subject)
 				if compactButton(c, T(c, "Back to Commit")).Clicked() {
 					s.reviewCommitAs(cm.Hash, false)
@@ -505,7 +505,7 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 		}
 		if s.git.compare {
 			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "Working tree compared with "+cm.Short).FontSize(Typography().Body).FontWeight(WeightSemibold).Shrink(0).SingleLine()
+				ui.Text(c, Tf(c, "Working tree compared with {0}", cm.Short)).FontSize(Typography().Body).FontWeight(WeightSemibold).Shrink(0).SingleLine()
 				tipped(c, ui.Text(c, T(c, "What changed between that commit and the files on disk now — staged and unstaged, untracked files not included.")).
 					FontSize(Typography().BodySmall).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine(), cm.Subject)
 				if compactButton(c, T(c, "Back to Commit")).Clicked() {
@@ -537,7 +537,7 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 				}
 				if m.Item(T(c, "Copy Message")).Chosen() {
 					s.copyToClipboard(message)
-					s.pendingToast = "Copied commit message"
+					s.pendingToast = tNow("Copied commit message")
 				}
 				m.Separator()
 				if m.Item(T(c, "Cherry-pick…")).Chosen() {

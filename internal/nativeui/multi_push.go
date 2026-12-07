@@ -44,7 +44,7 @@ func (s *Shell) openMultiPush() {
 		return
 	}
 	if s.git.opBusy {
-		s.pendingToast = "Another Git operation is still running."
+		s.pendingToast = tNow("Another Git operation is still running.")
 		return
 	}
 	var remotes []string
@@ -52,7 +52,7 @@ func (s *Shell) openMultiPush() {
 		remotes = append(remotes, r.Name)
 	}
 	if len(remotes) == 0 {
-		s.pendingToast = "This repository has no remote to push to."
+		s.pendingToast = tNow("This repository has no remote to push to.")
 		return
 	}
 	remote := remotes[0]
@@ -287,7 +287,7 @@ func (s *Shell) pushChosen() {
 	d := &s.gitMore.push
 	refs, nb, nt := d.chosenRefs()
 	if len(refs) == 0 || s.git == nil || s.git.root != d.root {
-		s.pendingToast = "Repository changed. Reopen the dialog to continue."
+		s.pendingToast = tNow("Repository changed. Reopen the dialog to continue.")
 		d.open = false
 		return
 	}
@@ -304,6 +304,6 @@ func (s *Shell) pushChosen() {
 		if nt > 0 {
 			parts = append(parts, plural(nt, "tag", "tags"))
 		}
-		return "Pushed " + strings.Join(parts, " and ") + " to " + remote, nil
+		return tNowf("Pushed {0} to {1}", strings.Join(parts, " and "), remote), nil
 	})
 }

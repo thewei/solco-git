@@ -87,7 +87,7 @@ func (w *Window) repositorySwitcher(c *ui.Context, k *gorexColors) {
 	var chip ui.Element
 	ui.Box(c).Grow(1).MinWidth(0).Children(func() {
 		chip = ui.ButtonBase(c.Key("foot-repository")).FillWidth().Height(Controls().RegularHeight).
-			Radius(Radius().Row).Padding(0, 8).Gap(6).AlignItems(ui.Center).Label("Repository: " + label)
+			Radius(Radius().Row).Padding(0, 8).Gap(6).AlignItems(ui.Center).Label(Tf(c, "Repository: {0}", label))
 		tipped(c, chip, tildePath(front.sh.dir))
 		tokens := designTokens(t.Dark)
 		switch {
@@ -131,7 +131,7 @@ func (w *Window) repositoryChip(c *ui.Context, k *gorexColors) {
 	label := w.repositoryLabels()[w.active]
 	chip := tipped(c, ui.ButtonBase(c.Key("band-repository")).Height(Controls().RegularHeight).
 		Padding(0, Spacing().S, 0, 10).Gap(7).Radius(Radius().Row).AlignItems(ui.Center).
-		Shrink(1).MinWidth(0).MaxWidth(repositoryChipMax).Label("Repository: "+label), tildePath(front.sh.dir))
+		Shrink(1).MinWidth(0).MaxWidth(repositoryChipMax).Label(Tf(c, "Repository: {0}", label)), tildePath(front.sh.dir))
 	gorexToggleFace(chip, k, true)
 	chip.Children(func() {
 		if w.repositoryNeedsConfirm(front) {

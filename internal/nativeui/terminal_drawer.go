@@ -77,13 +77,13 @@ func (s *Shell) openTerminal() {
 	}
 	link := s.solcoLink()
 	if !link.Available() {
-		s.pendingToast = "Solco isn't installed — choose In Solco Git in Settings to use this app's terminal"
+		s.pendingToast = tNow("Solco isn't installed — choose In Solco Git in Settings to use this app's terminal")
 		return
 	}
 	go func() {
 		if err := link.OpenTerminal(s.dir); err != nil {
 			slog.Warn("open terminal in Solco failed", "err_class", errClass(err))
-			s.applyOnUI(func() { s.pendingToast = "Couldn't hand the terminal to Solco" })
+			s.applyOnUI(func() { s.pendingToast = tNow("Couldn't hand the terminal to Solco") })
 		}
 	}()
 }

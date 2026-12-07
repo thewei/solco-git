@@ -494,7 +494,7 @@ func (s *Shell) openPatchDest() {
 		}
 	}
 	if len(cands) == 0 {
-		s.pendingToast = "Move to Commit: there is no other commit on this branch"
+		s.pendingToast = tNow("Move to Commit: there is no other commit on this branch")
 		return
 	}
 	s.closeTransientModals()

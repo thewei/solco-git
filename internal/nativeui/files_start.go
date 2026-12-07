@@ -128,7 +128,7 @@ func (s *Shell) filesStartRow(c *ui.Context, key, abs, name, detail, status stri
 	t := c.Theme()
 	sp := Spacing()
 	row := ui.ButtonBase(c.Key(key)).FillWidth().Height(30).Radius(Radius().Control).
-		Padding(0, sp.M).Label("Open " + name)
+		Padding(0, sp.M).Label(Tf(c, "Open {0}", name))
 	if tint, ok := rowTint(designTokens(t.Dark), false, row.Hovered()); ok {
 		row.Background(tint)
 	}

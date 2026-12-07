@@ -82,7 +82,7 @@ func (s *Shell) reloadCommitFilter() {
 			f.loading = false
 			if err != nil {
 				f.err = gitFailureText(err)
-				s.pendingToast = "Commit filter failed: " + f.err
+				s.pendingToast = tNowf("Commit filter failed: {0}", f.err)
 				return
 			}
 			f.commits = commits
@@ -229,7 +229,7 @@ func commitFilterChipView(c *ui.Context, chip commitFilterChip) ui.Element {
 	r := designRoles(t.Dark)
 	b := tipped(c, ui.ButtonBase(c.Key("cfchip:"+chip.kind)).Height(20).Padding(0, 4, 0, 8).Gap(3).Radius(Radius().Pill).
 		AlignItems(ui.Center).Shrink(1).MinWidth(0).MaxWidth(220).Background(r.AccentSoft).FocusRing(false).
-		Label("Remove filter "+chip.text), T(c, "Remove this filter"))
+		Label(Tf(c, "Remove filter {0}", chip.text)), T(c, "Remove this filter"))
 	b.Children(func() {
 		ui.Text(c, chip.text).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(r.AccentText).
 			SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).PassThrough()

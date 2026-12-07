@@ -25,7 +25,7 @@ func (s *Shell) requestReplay(redo bool) {
 		return
 	}
 	if s.git.opBusy {
-		s.pendingToast = "Another Git operation is still running."
+		s.pendingToast = tNow("Another Git operation is still running.")
 		return
 	}
 	s.closeTransientModals()
@@ -47,7 +47,7 @@ func (s *Shell) requestReplay(redo bool) {
 			case err != nil:
 				s.openGitNotice(verb, err, nil, false)
 			case !ok:
-				s.pendingToast = "Nothing to " + verb + "."
+				s.pendingToast = tNowf("Nothing to {0}.", tNow(verb))
 			default:
 				title, message := replayConfirmText(plan)
 				kind := confirmUndo
@@ -75,17 +75,17 @@ func replayConfirmText(plan gitworkbench.ReplayPlan) (title, message string) {
 	}
 	switch {
 	case !plan.Redo && plan.Kind == gitworkbench.ReplayCheckout:
-		return "Undo Checkout?", what + "\n\nSwitches back to " + plan.From + "."
+		return tNow("Undo Checkout?"), tNowf("{0}\n\nSwitches back to {1}.", what, plan.From)
 	case plan.Redo && plan.Kind == gitworkbench.ReplayCheckout:
-		return "Redo Checkout?", what + "\n\nSwitches to " + plan.To + " again."
+		return tNow("Redo Checkout?"), tNowf("{0}\n\nSwitches to {1} again.", what, plan.To)
 	case !plan.Redo && plan.Kind == gitworkbench.ReplayCommit:
-		return "Undo Commit, Reset or Pull?", what + "\n\nMoves the branch back to " + short(plan.From) + ". The changes it brought in stay staged."
+		return tNow("Undo Commit, Reset or Pull?"), tNowf("{0}\n\nMoves the branch back to {1}. The changes it brought in stay staged.", what, short(plan.From))
 	case plan.Redo && plan.Kind == gitworkbench.ReplayCommit:
-		return "Redo Commit, Reset or Pull?", what + "\n\nResets the branch to " + short(plan.To) + ". Edits to tracked files are set aside and put back."
+		return tNow("Redo Commit, Reset or Pull?"), tNowf("{0}\n\nResets the branch to {1}. Edits to tracked files are set aside and put back.", what, short(plan.To))
 	case !plan.Redo:
-		return "Undo Rebase?", "Resets the branch to " + short(plan.From) + ", where it was before the rebase. Edits to tracked files are set aside and put back."
+		return tNow("Undo Rebase?"), tNowf("Resets the branch to {0}, where it was before the rebase. Edits to tracked files are set aside and put back.", short(plan.From))
 	default:
-		return "Redo Rebase?", "Resets the branch to " + short(plan.To) + ", the result of the rebase. Edits to tracked files are set aside and put back."
+		return tNow("Redo Rebase?"), tNowf("Resets the branch to {0}, the result of the rebase. Edits to tracked files are set aside and put back.", short(plan.To))
 	}
 }
 
@@ -100,6 +100,6 @@ func (s *Shell) runReplay(redo bool, identity string) {
 		if err := s.git.runner.Replay(ctx, root, redo, identity); err != nil {
 			return "", err
 		}
-		return name + " done", nil
+		return tNowf("{0} done", tNow(name)), nil
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -298,7 +299,7 @@ func readMsgids(t *testing.T, tag string) map[string]string {
 	return m
 }
 
-var msgidCallRE = regexp.MustCompile(`\b(?:T\(c|tNow)(?:, |\()"((?:[^"\\\n])+)"`)
+var msgidCallRE = regexp.MustCompile(`\b(?:Tf?\(c|tNowf?)(?:, |\()"((?:[^"\\\n]|\\.)+)"`)
 
 // sourceMsgids is every English literal the source hands to T / tNow.
 func sourceMsgids(t *testing.T) map[string]string {
@@ -317,7 +318,11 @@ func sourceMsgids(t *testing.T) map[string]string {
 			t.Fatal(err)
 		}
 		for _, m := range msgidCallRE.FindAllStringSubmatch(string(data), -1) {
-			out[m[1]] = f
+			text, err := strconv.Unquote(`"` + m[1] + `"`)
+			if err != nil {
+				text = m[1]
+			}
+			out[text] = f
 		}
 	}
 	return out
@@ -335,8 +340,15 @@ func TestMsgidsCoverTheSourceBothWays(t *testing.T) {
 				t.Errorf("%s: %q (%s) has no translation", tag, text, file)
 			}
 		}
+		dynamic := map[string]bool{}
+		for _, d := range dynamicMsgids {
+			dynamic[d] = true
+			if v, ok := got[d]; !ok || strings.TrimSpace(v) == "" {
+				t.Errorf("%s: dynamic text %q has no translation", tag, d)
+			}
+		}
 		for text := range got {
-			if _, ok := src[text]; !ok {
+			if _, ok := src[text]; !ok && !dynamic[text] {
 				t.Errorf("%s: %q is translated but no source says it", tag, text)
 			}
 		}
@@ -420,6 +432,57 @@ func TestSettingsTerminalPageSpeaksEveryLanguage(t *testing.T) {
 		}
 		if tt.HasText("Where Open Terminal goes") {
 			t.Errorf("%s: the English row still shows", c.locale)
+		}
+	}
+}
+
+var msgPlaceRE = regexp.MustCompile(`\{(\d+)(?::[^}]*)?\}`)
+
+func msgPlaces(s string) []string {
+	seen := map[string]bool{}
+	for _, m := range msgPlaceRE.FindAllStringSubmatch(s, -1) {
+		seen[m[1]] = true
+	}
+	out := make([]string, 0, len(seen))
+	for k := range seen {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func TestMsgidTranslationsKeepEveryPlace(t *testing.T) {
+	for _, tag := range []string{"zh-Hans", "zh-Hant"} {
+		for english, zh := range readMsgids(t, tag) {
+			if !slices.Equal(msgPlaces(english), msgPlaces(zh)) {
+				t.Errorf("%s: %q has places %v, its translation %q has %v", tag, english, msgPlaces(english), zh, msgPlaces(zh))
+			}
+			if strings.Contains(zh, "{") && strings.Contains(zh, ":") && msgPlaceRE.MatchString(zh) && strings.Contains(zh, "|") {
+				t.Errorf("%s: %q: a translation writes {i}, not English's {i:one|other}", tag, english)
+			}
+		}
+	}
+}
+
+func TestSentencesFillTheirPlacesInEveryLanguage(t *testing.T) {
+	for _, c := range []struct {
+		locale, english string
+		args            []any
+		want            string
+	}{
+		{"en", "Fetched {0:repository|repositories}", []any{1}, "Fetched 1 repository"},
+		{"en", "Fetched {0:repository|repositories}", []any{2}, "Fetched 2 repositories"},
+		{"en", "Fetched {0:repository|repositories}", []any{0}, "Fetched 0 repositories"},
+		{"en", "Fetched {0:repository|repositories}, {1} failed", []any{3, "1"}, "Fetched 3 repositories, 1 failed"},
+		{"zh-Hans", "Fetched {0:repository|repositories}", []any{2}, "已获取 2 个仓库"},
+		{"zh-Hant", "Fetched {0:repository|repositories}", []any{2}, "已抓取 2 個版本庫"},
+		{"zh-Hans", "{0} failed: {1}", []any{translate("zh-Hans", "Pull"), "fatal: x"}, "拉取失败：fatal: x"},
+		{"zh-Hans", "Saved {0}", []any{"a {b}.txt"}, "已保存 a {b}.txt"}, // a name with braces stays as it is
+		{"zh-Hans", "A sentence nobody translated {0}", []any{"x"}, "A sentence nobody translated x"},
+		{"en", "Missing {1}", []any{"x"}, "Missing {1}"}, // a place with no argument is left visible
+	} {
+		if got := expand(translate(c.locale, c.english), c.args); got != c.want {
+			t.Errorf("%s %q %v = %q, want %q", c.locale, c.english, c.args, got, c.want)
 		}
 	}
 }

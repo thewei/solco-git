@@ -271,7 +271,7 @@ func (s *Shell) sidebarSectionHeader(c *ui.Context, spec sidebarSectionSpec) (ui
 	ui.Box(c).Height(4).Shrink(0)
 	row := tipped(c, ui.ButtonBase(c.Key(spec.Key)).FillWidth().Height(s.treeRowHeight()+2).
 		Padding(0, treeRowPad).Radius(treeRowRadius).FocusRing(true).FocusRingOffset(treeRowRingInset).AlignItems(ui.Center).
-		Label("Toggle "+spec.Title), spec.Tooltip)
+		Label(Tf(c, "Toggle {0}", spec.Title)), spec.Tooltip)
 	switch {
 	case spec.Nav.showsCursor(row):
 		row.Background(designTokens(t.Dark).SidebarSelect)

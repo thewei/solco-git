@@ -429,7 +429,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 					nameText()
 				}
 				if renamed {
-					ui.Text(c, "from "+cf.OldPath).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, Tf(c, "from {0}", cf.OldPath)).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine()
 				} else if !roomy && dir != "" {
 					ui.Text(c, dir).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
 						SingleLine().Ellipsis("…").MinWidth(0)

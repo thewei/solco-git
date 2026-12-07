@@ -111,16 +111,16 @@ func (s *Shell) openGitNotice(op string, err error, paths []string, paused bool)
 	reason := gitFailureText(err)
 	switch {
 	case op == "Squash Merge" && len(paths) > 0:
-		n.title = "Squash Merge Cancelled"
-		n.body = "These files conflict, so the squash was cancelled and nothing changed. Merge with a merge commit instead to resolve them in Local Changes."
+		n.title = tNow("Squash Merge Cancelled")
+		n.body = tNow("These files conflict, so the squash was cancelled and nothing changed. Merge with a merge commit instead to resolve them in Local Changes.")
 	case (op == "Rebase" || op == "Interactive Rebase" || op == "Pull and Rebase") && len(paths) > 0:
-		n.title = "Rebase Stopped on Conflicts"
-		n.body = "The rebase was cancelled and nothing changed. Merge instead, or rebase in the Terminal and resolve the conflicts there."
-		n.retryLabel = "Open Terminal"
+		n.title = tNow("Rebase Stopped on Conflicts")
+		n.body = tNow("The rebase was cancelled and nothing changed. Merge instead, or rebase in the Terminal and resolve the conflicts there.")
+		n.retryLabel = tNow("Open Terminal")
 		n.retry = s.openTerminal
 	case checkoutOps[op] && len(paths) > 0:
-		n.title = "Can't Switch Yet"
-		n.body = "These files have local changes that the checkout would overwrite. Commit, stash or discard them first, or let Solco Git stash them, switch and reapply them. Nothing was changed."
+		n.title = tNow("Can't Switch Yet")
+		n.body = tNow("These files have local changes that the checkout would overwrite. Commit, stash or discard them first, or let Solco Git stash them, switch and reapply them. Nothing was changed.")
 	case paused:
 		opName := "Merge"
 		switch op {
@@ -129,17 +129,17 @@ func (s *Shell) openGitNotice(op string, err error, paths []string, paused bool)
 		case "Revert Commit":
 			opName = "Revert"
 		}
-		n.title = opName + " Needs Your Help"
-		n.body = "These files conflict. The " + strings.ToLower(opName) + " is paused in your working tree: resolve them in Local Changes, then continue — or abort to go back."
+		n.title = tNowf("{0} Needs Your Help", tNow(opName))
+		n.body = tNowf("These files conflict. The {0} is paused in your working tree: resolve them in Local Changes, then continue — or abort to go back.", tNow(strings.ToLower(opName)))
 		if s.currentView() != viewChanges {
-			n.retryLabel = "Open Local Changes"
+			n.retryLabel = tNow("Open Local Changes")
 			n.retry = func() { s.showView(viewChanges) }
 		}
 	case op == "Fast-forward Merge":
-		n.title = "Can't Fast-Forward"
+		n.title = tNow("Can't Fast-Forward")
 		n.body = capitalizeFirst(reason)
 	default:
-		n.title = op + " Didn't Happen"
+		n.title = tNowf("{0} Didn't Happen", tNow(op))
 		n.body = capitalizeFirst(reason)
 	}
 	n.open = true
@@ -170,7 +170,7 @@ func (s *Shell) gitNoticeDialog(c *ui.Context) {
 					ui.Column(c).FillWidth().Gap(Spacing().XS).Children(func() {
 						for i, path := range n.paths {
 							if i == gitNoticeMaxPaths {
-								ui.Text(c, "and "+itoa(len(n.paths)-i)+" more").FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
+								ui.Text(c, Tf(c, "and {0} more", len(n.paths)-i)).FontSize(Typography().Caption).TextColor(c.Theme().TextMuted)
 								break
 							}
 							ui.Text(c, path).FontSize(Typography().BodySmall).Font(gdCodeFont()).SingleLine().Ellipsis("…")

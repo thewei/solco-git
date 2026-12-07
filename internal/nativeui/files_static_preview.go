@@ -37,14 +37,14 @@ func (s *Shell) filesStaticURL(path string) (string, bool) {
 	root := st.currentRoot
 	rel, err := filepath.Rel(root, path)
 	if root == "" || err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		s.status = "The file is outside the project folder"
+		s.status = tNow("The file is outside the project folder")
 		return "", false
 	}
 	if s.staticPreview == nil || s.staticPreviewRoot != root {
 		s.closeStaticPreview()
 		srv, err := preview.StartStatic(root)
 		if err != nil {
-			s.status = "Could not start the preview server"
+			s.status = tNow("Could not start the preview server")
 			return "", false
 		}
 		s.staticPreview, s.staticPreviewRoot = srv, root
@@ -76,10 +76,10 @@ func (s *Shell) openStaticPreview(path string) {
 		return
 	}
 	if err := showStaticPreview(s, url); err != nil {
-		s.status = "Preview window unavailable"
+		s.status = tNow("Preview window unavailable")
 		return
 	}
-	s.status = "Serving " + filepath.Base(s.staticPreviewRoot) + " at " + s.staticPreview.Origin()
+	s.status = tNowf("Serving {0} at {1}", filepath.Base(s.staticPreviewRoot), s.staticPreview.Origin())
 }
 
 // openStaticInBrowser hands the served page to the system browser.
@@ -89,6 +89,6 @@ func (s *Shell) openStaticInBrowser(path string) {
 		return
 	}
 	if err := openInBrowser(url); err != nil {
-		s.status = "Could not open the browser"
+		s.status = tNow("Could not open the browser")
 	}
 }

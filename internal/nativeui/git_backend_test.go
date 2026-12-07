@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/egoist/mygo/i18n"
+
 	"github.com/thewei/solco-git/internal/lsp/lsptest"
 	"github.com/thewei/solco-gitkit/engine"
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -15,6 +17,9 @@ func TestMain(m *testing.M) {
 	if engine.RunDaemon() || lsptest.Serve() {
 		return
 	}
+	// Toasts and menus say the app's language (tNow); the tests read English
+	// whatever the developer's system language is.
+	i18n.SetLocaleFunc(func() string { return "en" })
 	os.Exit(m.Run())
 }
 

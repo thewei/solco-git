@@ -16,7 +16,7 @@ var timeNow = time.Now
 // openExternalPath opens one path through platform openers — never a shell string (plan §38).
 func (s *Shell) openExternalPath(path string) {
 	if err := platform.OpenFile(path); err != nil {
-		s.status = "Open in editor failed"
+		s.status = tNow("Open in editor failed")
 	}
 }
 
