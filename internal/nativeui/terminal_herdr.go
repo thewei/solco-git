@@ -27,7 +27,12 @@ type herdrTab struct {
 	active int    // index of the pane that has the keyboard
 	zoomed string // id of the pane shown alone (our own zoom; Herdr's is untouched)
 	tree   *herdr.Node
-	byUs   bool // the tab was made by Solco Git (the menu says so), not found in the workspace
+	// A split being dragged: the node, the share it had when the drag began, and
+	// until when Herdr's own reading must not overwrite what the pointer made.
+	dragNode  *herdr.Node
+	dragFrom  float64
+	holdUntil time.Time
+	byUs      bool // the tab was made by Solco Git (the menu says so), not found in the workspace
 }
 
 // herdrPane is one pane of a Herdr tab and the client attached to it.
@@ -697,7 +702,7 @@ func (s *Shell) pollTermBusy() {
 // useLayout takes Herdr's reading of the splits — when it is about the panes
 // this tab has now (a reading made before a split, or a close, is not).
 func (h *herdrTab) useLayout(l herdr.Layout) {
-	if len(l.Panes) == 0 {
+	if len(l.Panes) == 0 || h.dragNode != nil || time.Now().Before(h.holdUntil) {
 		return
 	}
 	tree := l.Tree()

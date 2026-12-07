@@ -160,11 +160,14 @@ type Shell struct {
 	gitFilePaneWidth  float32
 	gitCommitBodyOpen bool // the commit card shows the whole body
 	// ai is the composer's AI draft (ai_commit.go).
-	ai                   aiDraftState
-	gitQuickSubject      string
-	gitQuickBody         string
-	gitQuickAmend        bool
-	gitCommitFilesFilter string
+	ai              aiDraftState
+	gitQuickSubject string
+	gitQuickBody    string
+	gitQuickAmend   bool
+	gitQuickSignOff bool
+	// commitPillOpen names the Commits head's value pill whose field shows ("author" or "path"), commitPillText what it holds.
+	commitPillOpen, commitPillText string
+	gitCommitFilesFilter           string
 	// The file navigator closes by itself in a narrow center; the user's say
 	// over it is kept per width class (see gitFilePaneOpen).
 	gitFilePaneOpenNarrow bool

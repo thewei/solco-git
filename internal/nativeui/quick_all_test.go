@@ -128,3 +128,137 @@ func TestQuickScopeKeysJumpToTheSourceAndKeepTheQuery(t *testing.T) {
 		t.Error("on Repos ⌘2 is the menu's")
 	}
 }
+
+// The scope switch sits under the query field with each source's hit count and
+// the # / @ syntax hints beside it; the commit preview lists the commit's files
+// and carries Show in Commits / Copy hash; ⇥ walks the scopes and keeps the
+// query; the footer says how many results there are (design: app-search).
+func TestQuickSearchWearsTheDesignsFieldScopeBarPreviewAndFooter(t *testing.T) {
+	w, pump, _, tt, _ := quickGraphShell(t)
+	w.openQuickTab(quickTabAll)
+	settle(tt, pump, 3)
+	if !tt.HasText("esc") {
+		t.Errorf("the empty field shows its esc keycap: %q", tt.Texts())
+	}
+	tt.Type("main")
+	pump.until(t, "every source answered", func() bool {
+		settle(tt, pump, 1)
+		n := allKidRows(w.quick.qo)
+		return n[0] >= 1 && n[1] >= 1 && n[2] >= 1 && n[3] >= 1
+	})
+	settle(tt, pump, 2)
+
+	field, ok := tt.Access("Quick open")
+	if !ok {
+		t.Fatalf("no query field: %q", tt.Texts())
+	}
+	all, ok := tt.Find("All")
+	if !ok || all.Y <= field.Bounds.Y {
+		t.Errorf("the scope switch is under the field: field y=%v, All y=%v (found %v)", field.Bounds.Y, all.Y, ok)
+	}
+	counts, known := w.quick.quickScopeCounts()
+	if !known[quickTabAll] || counts[quickTabAll] < 4 {
+		t.Errorf("All counts the four sources: %v %v", counts, known)
+	}
+	for _, hint := range []string{"commit", "author"} {
+		if !tt.HasText(hint) {
+			t.Errorf("syntax hint %q missing: %q", hint, tt.Texts())
+		}
+	}
+	for _, key := range []string{"↑↓ select", "↵ open", "⌘↵ reveal in tree", "⇥ next scope"} {
+		if !tt.HasText(key) {
+			t.Errorf("footer lacks %q: %q", key, tt.Texts())
+		}
+	}
+	if line := quickResultsLine(&w.quick); line == "" || !tt.HasText(line) {
+		t.Errorf("footer says how many results: %q", line)
+	}
+	pump.until(t, "the commit's files", func() bool {
+		settle(tt, pump, 1)
+		return len(w.quick.qo.files) > 0
+	})
+	settle(tt, pump, 2)
+	for _, want := range []string{"Show in Commits", "Copy hash"} {
+		if _, ok := tt.Access(want); !ok && !tt.HasText(want) {
+			t.Errorf("commit preview lacks %q: %q", want, tt.Texts())
+		}
+	}
+	saveEvidence(t, "quick-all-design", tt)
+
+	tt.Key(0, ui.KeyTab)
+	settle(tt, pump, 2)
+	if w.quick.tab != quickTabCommits || w.quick.query != "main" {
+		t.Errorf("⇥ moved to the next scope with the query kept: tab=%d query=%q", w.quick.tab, w.quick.query)
+	}
+}
+
+// A hash prefix goes straight to the commit: the field wears the "hash prefix"
+// pill, the row says "exact", the list says what happened, and the footer says
+// how long it took (the design's app-search-hash).
+func TestQuickSearchRecognisesAHashPrefix(t *testing.T) {
+	w, pump, sh, tt, _ := quickGraphShell(t)
+	short := sh.git.commits[0].Hash[:7]
+	w.openQuickTab(quickTabAll)
+	settle(tt, pump, 3)
+	tt.Type(short)
+	pump.until(t, "the commit by its hash", func() bool {
+		settle(tt, pump, 1)
+		return w.quick.hashHit()
+	})
+	settle(tt, pump, 2)
+	for _, want := range []string{"hash prefix", "exact", "A hash prefix goes straight to the commit. Type more characters to narrow it."} {
+		if !tt.HasText(want) {
+			t.Errorf("a hash prefix shows %q: %q", want, tt.Texts())
+		}
+	}
+	pump.until(t, "every source answered", func() bool { settle(tt, pump, 1); _, ok := w.quick.qo.answeredIn(); return ok })
+	if line := quickResultsLine(&w.quick); line == "" || !tt.HasText(line) || !containsText(tt, " ms") {
+		t.Errorf("the footer names the time the answer took: %q", line)
+	}
+	saveEvidence(t, "quick-hash", tt)
+
+	tt.Type("zz") // no longer a hash prefix
+	settle(tt, pump, 2)
+	if tt.HasText("hash prefix") {
+		t.Error("a query that is not a hash has no hash pill")
+	}
+}
+
+// "/" asks for a path (Files alone), ">" for an action (the menu's verbs, run
+// from the palette).
+func TestQuickSearchPathAndActionSyntax(t *testing.T) {
+	w, pump, _, tt, _ := quickGraphShell(t)
+	w.openQuickTab(quickTabAll)
+	settle(tt, pump, 3)
+	for _, hint := range []string{"path", "action"} {
+		if !tt.HasText(hint) {
+			t.Errorf("syntax hint %q missing: %q", hint, tt.Texts())
+		}
+	}
+
+	tt.Type("/main")
+	pump.until(t, "the files", func() bool { settle(tt, pump, 1); return w.quick.qo.kidCount(2) >= 1 })
+	n := allKidRows(w.quick.qo)
+	if n[0] != 0 || n[1] != 0 || n[3] != 0 {
+		t.Errorf("a path asks Files only: rows per source %v", n)
+	}
+	// a file's row is its name over its folder
+	name, ok1 := tt.Find("main.go")
+	dir, ok2 := tt.Find("src")
+	if !ok1 || !ok2 || dir.Y <= name.Y+10 || name.H < 36 {
+		t.Errorf("the file row is two lines, name over folder: %+v %+v", name, dir)
+	}
+	saveEvidence(t, "quick-path", tt)
+
+	w.quick.query = ">fetch"
+	settle(tt, pump, 3)
+	if !tt.HasText("Actions") || !tt.HasText("1 action") {
+		t.Errorf("'>fetch' lists the actions with that word only: %q", tt.Texts())
+	}
+	saveEvidence(t, "quick-actions", tt)
+	tt.Key(0, ui.KeyEnter)
+	settle(tt, pump, 3)
+	if w.quick.open {
+		t.Error("running an action closes the palette")
+	}
+}

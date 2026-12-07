@@ -60,8 +60,8 @@ func TestFiltersPopoverNarrowsTheListThroughGit(t *testing.T) {
 	if s := sh.commitFilterSummary(); s != "f2.txt" {
 		t.Errorf("summary = %q", s)
 	}
-	if _, ok := tt.Find("Remove filter f2.txt"); !ok {
-		t.Errorf("the active path is not a chip in the head: %q", tt.Texts())
+	if pill, ok := tt.Access("Path"); !ok || !tt.HasText("f2.txt") || pill.Bounds.W == 0 {
+		t.Errorf("the active path is not the Path pill's value in the head: %q", tt.Texts())
 	}
 	// the text search works inside the Git answer
 	sh.gitCommitFilter = "c3"
@@ -164,9 +164,9 @@ func TestFilterChipsDropOneCriterionAtATime(t *testing.T) {
 		t.Fatalf("chips = %+v", got)
 	}
 	saveEvidence(t, "commit-filter-chips", tt)
-	if err := tt.Click("Remove filter current branch"); err != nil {
-		t.Fatal(err)
-	}
+	// The head's Branch and Path are drop-downs now (not chips): taking the
+	// branch limit off is the Branch menu's "All branches", i.e. this call.
+	sh.dropCommitFilterPart("branch")
 	pump.until(t, "the branch limit is gone", func() bool {
 		settle(tt, pump, 1)
 		return !f.loading && len(sh.commitFilterChips()) == 1
@@ -174,10 +174,8 @@ func TestFilterChipsDropOneCriterionAtATime(t *testing.T) {
 	if c := sh.commitFilterChips(); c[0].kind != "path" || f.applied.CurrentBranchOnly {
 		t.Errorf("dropping the branch chip left %+v (applied %+v)", c, f.applied)
 	}
-	if err := tt.Click("Remove filter f2.txt"); err != nil {
-		t.Fatal(err)
-	}
-	settle(tt, pump, 2)
+	sh.dropCommitFilterPart("path")
+	pump.until(t, "the filter is off", func() bool { settle(tt, pump, 1); return !f.loading && !sh.commitFilterOn() })
 	if sh.commitFilterOn() {
 		t.Error("dropping the last chip must clear the filter")
 	}

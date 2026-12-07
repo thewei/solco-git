@@ -78,7 +78,7 @@ func (w *Window) aiGroups(c *ui.Context) {
 	hasKey := w.aiKeyPresent(cfg)
 	t := c.Theme()
 
-	settingsGroup(c, T(c, "AI Commit"),
+	settingsGroup(c, "",
 		row(T(c, "Write commit messages with AI"),
 			T(c, "Off by default. Nothing leaves this Mac until you turn it on and press ✦ in the commit box; the first time, you see what will be sent."), func() {
 				if on, changed := settingSwitch(c, T(c, "Write commit messages with AI"), cfg.Enabled); changed {
@@ -235,6 +235,7 @@ func (w *Window) aiKeyRow(c *ui.Context, cfg aicommit.Config, hasKey bool) setti
 		}
 		if hasKey {
 			ui.Row(c).Gap(Spacing().M).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, "••••••••••••••••••••").Font(gdCodeFont()).FontSize(Typography().Body).TextColor(c.Theme().TextMuted).SingleLine()
 				statusPill(c, T(c, "Saved"), ToneSuccess)
 				if compactButton(c, T(c, "Remove")).Disabled(a.keyBusy).Clicked() {
 					w.aiRemoveKey(cfg)
@@ -253,6 +254,15 @@ func (w *Window) aiKeyRow(c *ui.Context, cfg aicommit.Config, hasKey bool) setti
 	})
 }
 
+// aiTestVerdict is the Test connection result: an icon and one line in the
+// verdict's colour (green Connected · model · ms, or the failure in red).
+func aiTestVerdict(c *ui.Context, glyph *ui.SVG, text string, ink ui.Color) {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Icon(c, glyph).Size(16, 16).TextColor(ink).Shrink(0)
+		ui.Text(c, text).FontSize(Typography().Body).TextColor(ink)
+	})
+}
+
 // aiTestRow is Test connection and its verdict for the current endpoint+model.
 func (w *Window) aiTestRow(c *ui.Context, cfg aicommit.Config, hasKey bool) settingsRow {
 	a := w.ai
@@ -267,9 +277,9 @@ func (w *Window) aiTestRow(c *ui.Context, cfg aicommit.Config, hasKey bool) sett
 			case aiTestRunning:
 				ui.Spinner(c).Size(14, 14)
 			case aiTestOK:
-				statusPill(c, a.testText, ToneSuccess)
+				aiTestVerdict(c, iconCheck, a.testText, designRoles(c.Theme().Dark).Ok)
 			case aiTestFailed:
-				statusPill(c, a.testText, ToneError)
+				aiTestVerdict(c, iconInfo, a.testText, designRoles(c.Theme().Dark).Danger)
 			}
 			if compactButton(c, T(c, "Test")).Disabled(!usable || phase == aiTestRunning).Clicked() {
 				w.aiTest(cfg)

@@ -332,6 +332,10 @@ func TestAISettingsPageKeepsTheKeyOutOfSettings(t *testing.T) {
 	if !containsText(r.tt, "Connected") {
 		t.Fatalf("Test should connect: %q", r.tt.Texts())
 	}
+	if !containsText(r.tt, "test-model") {
+		t.Errorf("the verdict names the model it connected to (the design's Connected · model · ms): %q", r.tt.Texts())
+	}
+	saveEvidence(t, "ai-settings-tested", r.tt)
 	if r.fake.auth[len(r.fake.auth)-1] != "Bearer sk-live-abc" || strings.Contains(r.fake.lastBody(), "README") {
 		t.Fatalf("the probe carries the key in the header and no code: %s", r.fake.lastBody())
 	}

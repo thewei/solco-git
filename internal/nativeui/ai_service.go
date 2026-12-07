@@ -206,7 +206,7 @@ func (w *Window) aiTest(cfg aicommit.Config) {
 			return
 		}
 		a.testPhase = aiTestOK
-		a.testText = tNowf("Connected · {0} ms", int(took.Milliseconds()))
+		a.testText = tNowf("Connected · {0} · {1} ms", cfg.Model, int(took.Milliseconds()))
 	})
 }
 

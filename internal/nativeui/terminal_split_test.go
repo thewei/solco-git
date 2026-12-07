@@ -9,6 +9,8 @@ package nativeui
 
 import (
 	"context"
+	"math"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -297,11 +299,110 @@ func TestChangesGroupHeadIsTheDesignRowHeight(t *testing.T) {
 	openAndLoad(t, w, pump, root)
 	tt := newTester(w, 1280, 800, true)
 	settle(tt, pump, 4)
-	info, ok := tt.Access("Toggle Unstaged Files")
+	info, ok := tt.Access("Toggle Unstaged")
 	if !ok {
 		t.Fatalf("no Unstaged Files group head: %q", tt.Texts())
 	}
 	if info.Bounds.H != 28 {
 		t.Errorf("group head is %v high, the design says 28", info.Bounds.H)
 	}
+}
+
+// Dragging the line between two panes moves the share at once, and on letting
+// go Herdr has moved the same edge by the same amount (a double click puts it
+// back in the middle). Herdr's own layout is what is compared, not ours.
+func TestDraggingThePaneLineResizesTheSplitInHerdr(t *testing.T) {
+	_, pump, sh, tt, _, _ := herdrShell(t)
+	x := openHerdr(t, pump, tt, sh)
+	sh.splitTerminal("right")
+	pump.until(t, "two panes", func() bool { return len(x.hx.panes) == 2 && x.hx.panes[1].t != nil })
+	pump.until(t, "the layout", func() bool {
+		sh.term.busyAt = time.Time{}
+		settle(tt, pump, 1)
+		return x.hx.tree != nil && x.hx.tree.A != nil && x.hx.tree.Direction == "right"
+	})
+	settle(tt, pump, 3)
+
+	herdrRatio := func() float64 {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		c, err := sh.w.herdrClient(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lay, err := c.Layout(ctx, x.hx.panes[0].id)
+		if err != nil || len(lay.Splits) != 1 {
+			t.Fatalf("Herdr's layout: %+v %v", lay, err)
+		}
+		return lay.Splits[0].Ratio
+	}
+	if r := herdrRatio(); math.Abs(r-0.5) > 0.01 {
+		t.Fatalf("a fresh split is in the middle: %v", r)
+	}
+	grip, ok := tt.Access("Resize terminal panes")
+	if !ok || grip.Bounds.W == 0 {
+		t.Fatalf("no grip between the panes: %q", tt.Texts())
+	}
+	room := float64(grip.Bounds.X*2 + grip.Bounds.W) // the split's width, to a point (the line is in the middle)
+	px, py := grip.Bounds.X+grip.Bounds.W/2, grip.Bounds.Y+grip.Bounds.H/2
+	tt.Press(px, py)
+	tt.Move(px+30, py)
+	tt.Frame()
+	tt.Move(px+60, py)
+	tt.Frame()
+	if r := x.hx.tree.Ratio; r <= 0.52 {
+		t.Fatalf("the line follows the pointer at once: %v", r)
+	}
+	tt.Release(px+60, py)
+	want := 0.5 + 60/room
+	pump.until(t, "Herdr to have the new share", func() bool {
+		settle(tt, pump, 1)
+		return math.Abs(herdrRatio()-want) < 0.06
+	})
+	if r := x.hx.tree.Ratio; math.Abs(r-herdrRatio()) > 0.06 {
+		t.Errorf("we draw %v, Herdr has %v", r, herdrRatio())
+	}
+	saveEvidence(t, "terminal-split-dragged", tt)
+
+	grip, _ = tt.Access("Resize terminal panes")
+	tt.ClickAt(grip.Bounds.X+grip.Bounds.W/2, grip.Bounds.Y+grip.Bounds.H/2)
+	tt.ClickAt(grip.Bounds.X+grip.Bounds.W/2, grip.Bounds.Y+grip.Bounds.H/2)
+	pump.until(t, "the middle again", func() bool {
+		settle(tt, pump, 1)
+		return math.Abs(herdrRatio()-0.5) < 0.02
+	})
+}
+
+// The light of an agent comes from Herdr: an agent that reports in a pane (the
+// way Claude Code's hook does) shows as "agent" on the strip, and goes when it
+// is released. Run against a real Herdr, no field set by hand.
+func TestARealAgentReportLightsThePaneAndItsStripCount(t *testing.T) {
+	_, pump, sh, tt, _, c := herdrShell(t)
+	d := &sh.term
+	x := openHerdr(t, pump, tt, sh)
+	pane := x.hx.panes[0]
+	herdrCLI := func(args ...string) {
+		t.Helper()
+		a := append([]string{"--session", c.Session, "pane"}, args...)
+		if out, err := exec.Command(c.Bin, a...).CombinedOutput(); err != nil {
+			t.Fatalf("herdr %v: %v: %s", a, err, out)
+		}
+	}
+	herdrCLI("report-agent", pane.id, "--source", "solco-git-test", "--agent", "claude", "--state", "working")
+	pump.until(t, "the pane to know its agent", func() bool {
+		d.busyAt = time.Time{}
+		settle(tt, pump, 1)
+		return pane.agent == "claude"
+	})
+	sh.setTermMode(termMin)
+	pump.until(t, "the strip to count the agent", func() bool { settle(tt, pump, 1); return tt.HasText("1 agent") })
+	saveEvidence(t, "terminal-real-agent", tt)
+
+	herdrCLI("release-agent", pane.id, "--source", "solco-git-test", "--agent", "claude")
+	pump.until(t, "the light to go out", func() bool {
+		d.busyAt = time.Time{}
+		settle(tt, pump, 1)
+		return pane.agent == ""
+	})
 }

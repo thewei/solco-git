@@ -22,6 +22,7 @@ import (
 type commitFilterState struct {
 	open               bool
 	path, since, until string
+	author             string
 	currentOnly        bool
 	applied            gitworkbench.CommitFilter
 	commits            []gitworkbench.CommitInfo
@@ -47,7 +48,7 @@ func (s *Shell) applyCommitFilter() {
 	f := &s.gitMore.cfilter
 	next := gitworkbench.CommitFilter{
 		Path: strings.TrimSpace(f.path), Since: strings.TrimSpace(f.since), Until: strings.TrimSpace(f.until),
-		CurrentBranchOnly: f.currentOnly,
+		Author: strings.TrimSpace(f.author), CurrentBranchOnly: f.currentOnly,
 	}
 	if !next.Active() {
 		s.clearCommitFilter()
@@ -107,7 +108,7 @@ func (s *Shell) commitFilterButton(c *ui.Context) {
 		f.open = !f.open
 		if f.open { // the popover opens showing what is applied
 			a := f.applied
-			f.path, f.since, f.until, f.currentOnly = a.Path, a.Since, a.Until, a.CurrentBranchOnly
+			f.path, f.since, f.until, f.author, f.currentOnly = a.Path, a.Since, a.Until, a.Author, a.CurrentBranchOnly
 		}
 	}
 	if f.open {
@@ -141,7 +142,7 @@ func (s *Shell) commitFilterPanel(c *ui.Context) {
 			ui.Text(c, f.err).FontSize(Typography().Caption).TextColor(t.Danger)
 		}
 		ui.Row(c).FillWidth().Gap(sp.S).Justify(ui.End).Children(func() {
-			if compactButton(c, T(c, "Clear")).Disabled(!s.commitFilterOn() && f.path == "" && f.since == "" && f.until == "" && !f.currentOnly).Clicked() {
+			if compactButton(c, T(c, "Clear")).Disabled(!s.commitFilterOn() && f.path == "" && f.since == "" && f.until == "" && f.author == "" && !f.currentOnly).Clicked() {
 				s.clearCommitFilter()
 				f.open = false
 			}
@@ -160,6 +161,9 @@ func (s *Shell) commitFilterPanel(c *ui.Context) {
 func (s *Shell) commitFilterSummary() string {
 	a := s.gitMore.cfilter.applied
 	var parts []string
+	if a.Author != "" {
+		parts = append(parts, a.Author)
+	}
 	if a.Path != "" {
 		parts = append(parts, a.Path)
 	}
@@ -180,7 +184,7 @@ func (s *Shell) commitFilterSummary() string {
 // commitFilterChip is one active criterion of the Git-side filter, as the list
 // head draws it: kind names which field a click on its × drops.
 type commitFilterChip struct {
-	kind string // "path", "dates" or "branch"
+	kind string // "author", "path", "dates" or "branch"
 	text string
 }
 
@@ -189,6 +193,9 @@ type commitFilterChip struct {
 func (s *Shell) commitFilterChips() []commitFilterChip {
 	a := s.gitMore.cfilter.applied
 	var chips []commitFilterChip
+	if a.Author != "" {
+		chips = append(chips, commitFilterChip{"author", a.Author})
+	}
 	if a.Path != "" {
 		chips = append(chips, commitFilterChip{"path", a.Path})
 	}
@@ -211,8 +218,10 @@ func (s *Shell) commitFilterChips() []commitFilterChip {
 func (s *Shell) dropCommitFilterPart(kind string) {
 	f := &s.gitMore.cfilter
 	a := f.applied
-	f.path, f.since, f.until, f.currentOnly = a.Path, a.Since, a.Until, a.CurrentBranchOnly
+	f.path, f.since, f.until, f.author, f.currentOnly = a.Path, a.Since, a.Until, a.Author, a.CurrentBranchOnly
 	switch kind {
+	case "author":
+		f.author = ""
 	case "path":
 		f.path = ""
 	case "dates":

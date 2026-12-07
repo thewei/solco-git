@@ -62,6 +62,7 @@ func (w *Window) quickScope(n int) bool {
 
 // quickScopeShortcuts reads ⌘1–⌘4 on the query field.
 func (w *Window) quickScopeShortcuts(field ui.Element) {
+	w.quickNextScope(field)
 	for n, key := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4} {
 		if field.Shortcut(ui.Super, key) {
 			w.quickScope(n + 1)
@@ -110,14 +111,21 @@ func (w *Window) quickAllBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		ui.Text(c, T(c, "Open a repository first")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
 		return
 	}
-	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick open")).Placeholder(tNow("Search commits, branches, files and code"))
+	field := quickSearchBox(c, q, T(c, "Quick open"), tNow("Search commits, branches, files and code"))
 	w.quickOpenSync(sh, q)
 	qo := q.qo
+	if w.quickScopeBar(c, q) {
+		return
+	}
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
 	}
 	w.quickScopeShortcuts(field)
 	if q.tab != quickTabAll { // ⌘n moved the palette to a source's own tab
+		return
+	}
+	if mark, _ := quickScopeSplit(q.query); mark == ">" {
+		w.quickActionsBody(c, q, sh, field)
 		return
 	}
 	items := qo.allItems()
@@ -211,6 +219,9 @@ func (w *Window) quickAllBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 						flat++
 					}
 				}
+				if q.hashHit() {
+					quickHashHint(c)
+				}
 				if msg := qo.allMessage(q.query); msg != "" {
 					ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
 				}
@@ -233,7 +244,9 @@ func (w *Window) quickAllBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 			}
 		}
 	})
-	sheetFooter(c, true, []string{T(c, "↵ open"), T(c, "⌘1–⌘4 jump to a group"), T(c, "↑↓ move"), T(c, "esc close")}, func() {})
+	sheetFooter(c, true, []string{T(c, "↑↓ select"), T(c, "↵ open"), T(c, "⌘↵ reveal in tree"), T(c, "⇥ next scope")}, func() {
+		ui.Text(c, quickResultsLine(q)).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+	})
 }
 
 // allMessage is what the list says when no source has a row: why, or that

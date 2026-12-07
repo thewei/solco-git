@@ -219,15 +219,18 @@ func (s *Shell) gdMoveLines(f *gdFile, hunk int, sel map[int]bool, unstage bool)
 	}
 	h, path, n := hunks[hunk], f.cf.Path, len(sel)
 	s.git.gdPick = gdLinePick{}
-	verb, past := "Stage", tNow("Staged")
+	verb := "Stage"
 	if unstage {
-		verb, past = "Unstage", tNow("Unstaged")
+		verb = "Unstage"
 	}
 	s.runGitOp(verb+" Lines", func(ctx context.Context, root string) (string, error) {
 		if err := s.git.runner.ApplyLines(ctx, root, path, h, sel, unstage); err != nil {
 			return "", err
 		}
-		return tNowf("{0} {1:line|lines}", past, n), nil
+		if unstage {
+			return tNowf("Unstaged {0:line|lines}", n), nil
+		}
+		return tNowf("Staged {0:line|lines}", n), nil
 	})
 }
 

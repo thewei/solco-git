@@ -21,7 +21,7 @@ const (
 )
 
 // gitSplitReviewSurface intentionally has two different spatial hierarchies:
-// Changes: file navigator | (diff + compact commit composer)
+// Changes: (file navigator + commit composer) | diff
 // Commits: commit history above (commit message + changed files | read-only diff).
 func (s *Shell) gitSplitReviewSurface(c *ui.Context) {
 	t := c.Theme()
@@ -75,53 +75,76 @@ func (s *Shell) gitLocalChangesReview(c *ui.Context) {
 		// A clean worktree is this same view with nothing in it: the column
 		// stays, its sections empty, and the center says "Working tree clean"
 		// (2026-11-16; it used to drop the column for a page of its own).
-		s.gitFileNavigationColumn(c, func() { s.sidebarFilesView(c) })
+		// The commit composer lives under the file list, as in the design; with
+		// the list closed it falls back under the diff, so it is never lost.
+		windowW, _ := c.Size()
+		listOpen := s.gitFilePaneOpen(windowW)
+		s.gitFileNavigationColumn(c, func() {
+			s.sidebarFilesView(c)
+			s.gitQuickCommitComposer(c)
+		})
 		ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 			s.gitDiffHead(c)
 			ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 				s.gdDiffSurface(c)
 			})
-			s.gitQuickCommitComposer(c)
+			if !listOpen {
+				s.gitQuickCommitComposer(c)
+			}
 		})
 	})
 }
 
-// gitDiffHead is the slim head of the diff panel in Changes: what the diff is
-// of on the left, and the two switches that act on it — the file list and
-// Split | Unified — on the right (2026-12-06 S1: they used to sit in the title
-// band, which is for the repository, not for one panel).
+// gitDiffHeadHeight is the review head's height (the design's .ph.tall): a two
+// line title, so taller than a list head.
+const gitDiffHeadHeight float32 = 48
+
+// gitDiffHead is the head of the diff panel in Changes (the design's "Review"):
+// the title over how far the review has got with a thin bar beside it, and on
+// the right the two switches that act on the diff — the file list and
+// Split | Unified (2026-12-06 S1: they used to sit in the title band, which is
+// for the repository, not for one panel).
 func (s *Shell) gitDiffHead(c *ui.Context) {
 	if !s.gitHeaderToolsShown() {
 		return
 	}
 	t := c.Theme()
+	r := designRoles(t.Dark)
 	snap := s.gitSnapshot()
-	ui.Row(c).FillWidth().Shrink(0).Height(Controls().RegularHeight+6).Padding(0, 12).Gap(Spacing().XS).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(s.tokens(t.Dark).BorderSubtle).Children(func() {
-		viewed := 0
-		for _, f := range s.git.gdFiles {
-			if s.gdIsViewed(f) {
-				viewed++
-			}
+	total := len(snap.Files)
+	viewed := 0
+	for _, f := range s.git.gdFiles {
+		if s.gdIsViewed(f) {
+			viewed++
 		}
-		ui.Text(c, diffHeadSummary(len(snap.Files), viewed)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
-			Grow(1).MinWidth(0)
+	}
+	viewed = min(viewed, total)
+	ui.Row(c).FillWidth().Shrink(0).Height(gitDiffHeadHeight).Padding(0, 12, 0, 16).Gap(Spacing().XS).AlignItems(ui.Center).
+		BorderWidth(0, 0, 1, 0).BorderColor(s.tokens(t.Dark).BorderSubtle).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Text(c, T(c, "Review")).FontSize(Typography().Body).FontWeight(WeightSemibold).SingleLine()
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, diffHeadProgress(total, viewed)).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+				if total > 0 {
+					ui.Box(c).Width(90).Height(3).Radius(Radius().Pill).Background(r.Select).Shrink(0).Children(func() {
+						if viewed > 0 {
+							ui.Box(c).Width(90 * float32(viewed) / float32(total)).Height(3).Radius(Radius().Pill).Background(r.Accent)
+						}
+					})
+				}
+			})
+		})
 		s.gitFilePaneToggle(c)
 		s.gdLayoutControl(c)
 	})
 }
 
-// diffHeadSummary is the head's left text: how many files the diff spans and,
-// once some are marked Viewed, how far the review has got.
-func diffHeadSummary(files, viewed int) string {
+// diffHeadProgress is the line under "Review": how far the review has got.
+func diffHeadProgress(files, viewed int) string {
 	if files == 0 {
 		return tNow("No changes")
 	}
-	text := tNowf("{0:file|files} changed", files)
-	if viewed > 0 {
-		text += tNowf(" · {0} viewed", itoa(min(viewed, files)))
-	}
-	return text
+	return tNowf("{0} of {1} viewed", itoa(min(viewed, files)), itoa(files))
 }
 
 // gitFilePaneLimits is the navigator's width in a window this wide, and the
@@ -230,9 +253,9 @@ func (s *Shell) gitQuickCommitComposer(c *ui.Context) {
 }
 
 // gitQuickCommitForm is the composer's fields and actions; the caller bounds
-// its width so the inputs never run across a wide diff. Idle it is one line —
-// the subject and the Commit action; focusing it (or a draft, an amend, a
-// running draft) opens the description and the options row.
+// its width so the inputs never run across a wide diff. It is the design's
+// whole box at all times: subject, description, Amend / Sign off with the
+// branch, the full-width Commit button and the AI scope line.
 func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnapshot) {
 	t := c.Theme()
 	stagedCount := 0
@@ -246,7 +269,6 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 	form := ui.Column(c).FillWidth().Gap(5)
 	aiCfg := s.w.aiConfig()
 	s.aiSync(aiCfg)
-	open := s.gitQuickSubject != "" || s.gitQuickBody != "" || s.gitQuickAmend || form.FocusWithin() || s.ai.phase != aiIdle
 	if form.FocusWithin() && form.Shortcut(0, ui.KeyEscape) {
 		unstagedCount := len(snap.Files) - stagedCount
 		switch {
@@ -284,26 +306,19 @@ func (s *Shell) gitQuickCommitForm(c *ui.Context, snap *gitworkbench.ChangesSnap
 					s.aiSubjectButton(c, form)
 				})
 			})
-			if !open {
-				s.gitQuickCommitActions(c, blocked, stagedCount)
-			}
 		})
-		if !open {
-			return
-		}
 		s.aiBar(c)
-		textArea(c.Key("git-quick-body"), &s.gitQuickBody).FillWidth().Height(54).
+		textArea(c.Key("git-quick-body"), &s.gitQuickBody).FillWidth().Height(gitQuickBodyHeight).
 			Placeholder(T(c, "Description (optional)")).Label(T(c, "Commit description draft"))
-		ui.Row(c).FillWidth().Height(Controls().RegularHeight).AlignItems(ui.Center).Gap(6).Children(func() {
+		ui.Row(c).FillWidth().Height(Controls().RegularHeight).AlignItems(ui.Center).Gap(14).Children(func() {
 			ui.Checkbox(c, &s.gitQuickAmend, T(c, "Amend"))
+			ui.Checkbox(c, &s.gitQuickSignOff, T(c, "Sign off"))
 			ui.Spacer(c)
-			countLabel := tNowf("{0} staged", stagedCount)
-			if stagedCount == 0 {
-				countLabel = tNowf("{0:file|files} (0 staged)", len(snap.Files))
+			if branch := s.currentBranchName(); branch != "" {
+				ui.Text(c, Tf(c, "to {0}", branch)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 			}
-			ui.Text(c, countLabel).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
-			s.gitQuickCommitActions(c, blocked, stagedCount)
 		})
+		s.gitQuickCommitActions(c, blocked, stagedCount)
 		s.aiScopeLine(c, aiCfg, len(snap.Files), stagedCount)
 	})
 }
@@ -318,21 +333,18 @@ func quickCommitLabel(staged int) string {
 	return tNowf("Commit {0:file|files}", staged)
 }
 
-// gitQuickCommitActions is the Commit button and its options pull-down.
+// gitQuickBodyHeight is the description field: 52 points, the design's.
+const gitQuickBodyHeight float32 = 52
+
+// gitQuickCommitActions is the full-width Commit button with its options
+// segment. KeepFocus: a press must not move the focus onto the button — the
+// form's fields keep the caret, and Tab still reaches the buttons.
 func (s *Shell) gitQuickCommitActions(c *ui.Context, blocked bool, staged int) {
-	t := c.Theme()
-	// KeepFocus: a press must not move the focus onto the button. Focus in the
-	// form opens it and moves the buttons to the options row mid-click, and the
-	// release then lands on another button — the first click only opened the
-	// form (2026-11-08 run). Tab still reaches the buttons.
-	button := compactPrimaryButton(c, quickCommitLabel(staged)).KeepFocus()
-	button.Disabled(blocked)
-	if button.Clicked() {
+	act, more := primarySplitButton(c, "git-quick-commit", quickCommitLabel(staged), iconCommit, T(c, "Commit options"), T(c, "Commit options"), blocked)
+	if act.Clicked() {
 		s.openQuickCommit(false)
 	}
-	dropdown := gorexIconButton(c, gorexColorsOf(t.Dark), iconChevronDown, T(c, "Commit options"), T(c, "Commit options"),
-		false, gorexPaneBtn, gorexPaneGlyph).KeepFocus()
-	dropdown.Menu(func(m *ui.Menu) {
+	more.Menu(func(m *ui.Menu) {
 		if m.Item(T(c, "Commit and Push…")).Disabled(blocked).Chosen() {
 			s.openQuickCommit(true)
 		}
@@ -346,6 +358,7 @@ func (s *Shell) openQuickCommit(push bool) {
 	s.surface.commit.Subject = s.gitQuickSubject
 	s.surface.commit.Body = s.gitQuickBody
 	s.surface.commit.Amend = s.gitQuickAmend
+	s.surface.commit.SignOff = s.gitQuickSignOff
 	// Do not overwrite a user-written amend message with HEAD.
 	s.surface.commit.AmendPrefilled = s.gitQuickAmend &&
 		(s.gitQuickSubject != "" || s.gitQuickBody != "")
@@ -361,42 +374,11 @@ func (s *Shell) showGitCommits() {
 }
 
 // gitCommitHistoryPane is the wide top table of the Commits view: a one-row
-// head (search button + count) over the graph list.
+// head (search, filter pills, count) over the graph list.
 func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-		s.gitListHead(c, &headerSearch{
-			Query: &s.gitCommitFilter, Open: &s.gitCommitSearchOpen, Label: tNow("Search commits"), Button: tNow("Search commit list"),
-		}, 12, func() {
-			s.commitFilterButton(c)
-			summary := commitsSummary(c.Locale(), len(s.git.commits), s.git.commitTotal, -1)
-			switch {
-			case s.commitFilterOn():
-				// Git's own filter reads its own list: its size is all that is known.
-				summary = tNowf("{0:commit|commits}", len(s.filteredCommits()))
-				if s.gitMore.cfilter.loading {
-					summary = tNow("Filtering…")
-				}
-			case strings.TrimSpace(s.gitCommitFilter) != "":
-				summary = commitsSummary(c.Locale(), len(s.git.commits), s.git.commitTotal, len(s.filteredCommits()))
-			}
-			ui.Text(c, summary).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
-			if s.commitFilterOn() {
-				for _, chip := range s.commitFilterChips() {
-					if commitFilterChipView(c, chip).Clicked() {
-						s.dropCommitFilterPart(chip.kind)
-					}
-				}
-			}
-			if s.commitFilterOn() && sectionTextAction(c, T(c, "Clear Filters"), T(c, "Show every commit again")).Clicked() {
-				s.clearCommitFilter()
-			}
-			if n := s.graphHiddenCount(); n > 0 {
-				if sectionTextAction(c, Tf(c, "{0} hidden · Show All", itoa(n)), T(c, "Show every branch in the graph")).Clicked() {
-					s.showAllInGraph()
-				}
-			}
-		})
+		s.commitsHead(c)
 		s.commitsTableHead(c)
 		s.commitsPane(c, gdPaletteFor(t))
 	})
@@ -591,12 +573,12 @@ func (s *Shell) gitCommitStrip(c *ui.Context) {
 }
 
 // commitListFitHeight is the height a history of this many commits needs: the
-// list head, the column head and one 22-point row each. A short history gets a
+// list head, the column head and one graph row each. A short history gets a
 // short list instead of a screenful of blank space; the default height is the
 // ceiling, so a long one is unchanged (2026-11-14 UX pass).
 func (s *Shell) commitListFitHeight() float32 {
 	if s.git.commitsLoading && len(s.git.commits) == 0 {
 		return gitSplitDefaultTop
 	}
-	return sectionHeadHeight + 22 + float32(len(s.git.commits))*22 + 12
+	return sectionHeadHeight + tableHeadHeight + float32(len(s.git.commits))*gitGraphRowH + 12
 }

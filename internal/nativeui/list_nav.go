@@ -64,14 +64,14 @@ type listNav struct {
 	// whose selection follows it (Hosts).
 	OnMove func(key string)
 
-	prev, cur   []navRow // last pass's rows, the rows being built
-	stack       []string // last row key at each level of the branch being built
-	header      string   // key of the section header the next rows sit under
-	want, apply string   // row to focus on the next / this pass
-	cursor      string   // the row holding the focus in this pass, "" for none
-	opener      string   // the cursor as the open dialog came up
-	seen        uint64   // last pass that built the list
-	entry       bool     // focus the opening row once the list is built
+	prev, cur   []navRow          // last pass's rows, the rows being built
+	stack       []string          // last row key at each level of the branch being built
+	header      string            // key of the section header the next rows sit under
+	want, apply string            // row to focus on the next / this pass
+	cursor      string            // the row holding the focus in this pass, "" for none
+	opener      string            // the cursor as the open dialog came up
+	seen        uint64            // last pass that built the list
+	entry       bool              // focus the opening row once the list is built
 	shown       bool              // the keyboard has used the cursor: it wears its face
 	seeded      bool              // cur was pre-populated for a virtualized ui.List
 	parentByKey map[string]string // key -> parent key when seeded

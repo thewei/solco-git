@@ -21,11 +21,11 @@ func TestCleanChangesKeepTheLayoutOfAChangedTree(t *testing.T) {
 	openAndLoad(t, w, pump, dirtyRoot)
 	tt := newTester(w, 1280, 800, true)
 	settle(tt, pump, 4)
-	dirtyUnstaged, ok := tt.Find("Unstaged Files")
+	dirtyUnstaged, ok := tt.Find("Unstaged")
 	if !ok {
 		t.Fatalf("no Unstaged Files header on a changed tree: %q", tt.Texts())
 	}
-	dirtyStaged, _ := tt.Find("Staged Files")
+	dirtyStaged, _ := tt.Find("Staged")
 
 	cleanRoot := gitFixture(t, "clean")
 	commitAll(t, cleanRoot)
@@ -34,11 +34,11 @@ func TestCleanChangesKeepTheLayoutOfAChangedTree(t *testing.T) {
 	tc := newTester(w2, 1280, 800, true)
 	settle(tc, pump2, 4)
 
-	un, ok := tc.Find("Unstaged Files")
+	un, ok := tc.Find("Unstaged")
 	if !ok {
 		t.Fatalf("a clean tree lost its file list column: %q", tc.Texts())
 	}
-	st, ok := tc.Find("Staged Files")
+	st, ok := tc.Find("Staged")
 	if !ok {
 		t.Fatalf("a clean tree lost its Staged section: %q", tc.Texts())
 	}

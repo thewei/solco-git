@@ -8,6 +8,7 @@ package nativeui
  */
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -46,10 +47,17 @@ func TestReferenceGroupsWearTheirRowsIcon(t *testing.T) {
 	tt := newTester(w, 1280, 800, true)
 	pump.until(t, "the references", func() bool { return len(w.repositories[0].sh.git.branches) > 0 })
 	settle(tt, pump, 4)
-	header, ok := tt.Find("Branches")
+	header, ok := tt.Find("BRANCHES")
 	if !ok {
-		t.Fatalf("no Branches header: %q", tt.Texts())
+		t.Fatalf("no BRANCHES header (the design's small capitals): %q", tt.Texts())
 	}
+	if bar, ok := tt.Access("Toggle Branches"); !ok || bar.Bounds.H != secHeadHeight {
+		t.Errorf("the group head is %+v, the design's .sec-h is %.0f high", bar.Bounds, secHeadHeight)
+	}
+	if sidebarWidth != 244 {
+		t.Errorf("the sidebar is %.0f wide, the design says 244", sidebarWidth)
+	}
+	saveEvidence(t, "sidebar-sections", tt)
 	row, ok := tt.Find("feature")
 	if !ok {
 		t.Fatalf("no branch row: %q", tt.Texts())
@@ -110,29 +118,32 @@ func TestAuthorNameNeedsRoom(t *testing.T) {
 	}
 }
 
-// Settings grows with a tall window; at the common height it is what it was.
-// The list's own height is the distance from its first group to Done.
-func TestSettingsListFollowsTheWindowHeight(t *testing.T) {
-	listHeight := func(height int) float32 {
+// Settings is the design's sheet: 900 × 620 in a window that has the room, and
+// it gives way (but keeps its Done button on screen) in a smaller one.
+func TestSettingsSheetIsTheDesignsSize(t *testing.T) {
+	sheet := func(width, height int) (w, h float32) {
 		root := gitFixture(t, "settings")
-		w, pump := newTestWindow(t)
-		openAndLoad(t, w, pump, root)
-		w.settingsOpen = true
-		tt := newTester(w, 1280, height, true)
+		win, pump := newTestWindow(t)
+		openAndLoad(t, win, pump, root)
+		win.settingsOpen = true
+		tt := newTester(win, width, height, true)
 		settle(tt, pump, 4)
-		done, ok := tt.Find("Done")
+		info, ok := tt.Access("Settings")
 		if !ok {
-			t.Fatalf("no Done button at height %d: %q", height, tt.Texts())
+			t.Fatalf("no settings sheet at %dx%d: %q", width, height, tt.Texts())
 		}
-		first, ok := tt.Find("Appearance")
-		if !ok {
-			t.Fatalf("no Appearance group at height %d: %q", height, tt.Texts())
+		done, ok := tt.Access("Done")
+		if !ok || done.Bounds.Y+done.Bounds.H > float32(height) {
+			t.Errorf("Done is off the window at %dx%d: %+v", width, height, done.Bounds)
 		}
-		return done.Y - first.Y
+		saveEvidence(t, fmt.Sprintf("settings-sheet-%d", width), tt)
+		return info.Bounds.W, info.Bounds.H
 	}
-	short, tall := listHeight(700), listHeight(1100)
-	if tall < short+150 {
-		t.Errorf("a window 400 points taller should give the list room: %.0f → %.0f points from its first group to Done", short, tall)
+	if w, h := sheet(1280, 1000); w != 900 || h != 620 {
+		t.Errorf("the sheet is %.0f × %.0f, the design says 900 × 620", w, h)
+	}
+	if w, h := sheet(800, 560); w >= 900 || h >= 620 {
+		t.Errorf("the sheet did not give way in a small window: %.0f × %.0f", w, h)
 	}
 }
 
@@ -153,4 +164,30 @@ func TestOpeningACommitLoadsInOnePlace(t *testing.T) {
 		t.Errorf("the strip must still say it is reading: %q", tt.Texts())
 	}
 	settle(tt, pump, 3)
+}
+
+// The rail has an About page (the design's last row) and marks AI Commit New.
+func TestSettingsHasAnAboutPageAndMarksAICommitNew(t *testing.T) {
+	root := gitFixture(t, "about")
+	w, pump := newTestWindow(t)
+	openAndLoad(t, w, pump, root)
+	w.openSettings()
+	tt := newTester(w, 1280, 900, true)
+	settle(tt, pump, 3)
+	if !tt.HasText("New") {
+		t.Errorf("AI Commit should wear the New tag: %q", tt.Texts())
+	}
+	if err := tt.Click("About"); err != nil {
+		t.Fatalf("the About row: %v", err)
+	}
+	settle(tt, pump, 3)
+	saveEvidence(t, "settings-about", tt)
+	for _, want := range []string{"Version", "Your data"} {
+		if !tt.HasText(want) {
+			t.Errorf("About should show %q: %q", want, tt.Texts())
+		}
+	}
+	if w.settingsPage != settingsPageAbout {
+		t.Errorf("page = %v, want About", w.settingsPage)
+	}
 }

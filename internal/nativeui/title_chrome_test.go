@@ -91,12 +91,12 @@ func TestDiffHeadSummaryTracksTheReview(t *testing.T) {
 		files, viewed int
 		want          string
 	}{
-		{0, 0, "No changes"}, {1, 0, "1 file changed"}, {4, 0, "4 files changed"},
-		{4, 1, "4 files changed · 1 viewed"}, {2, 5, "2 files changed · 2 viewed"},
+		{0, 0, "No changes"}, {1, 0, "0 of 1 viewed"}, {4, 0, "0 of 4 viewed"},
+		{4, 1, "1 of 4 viewed"}, {2, 5, "2 of 2 viewed"},
 	}
 	for _, tc := range cases {
-		if got := diffHeadSummary(tc.files, tc.viewed); got != tc.want {
-			t.Errorf("diffHeadSummary(%d, %d) = %q, want %q", tc.files, tc.viewed, got, tc.want)
+		if got := diffHeadProgress(tc.files, tc.viewed); got != tc.want {
+			t.Errorf("diffHeadProgress(%d, %d) = %q, want %q", tc.files, tc.viewed, got, tc.want)
 		}
 	}
 }

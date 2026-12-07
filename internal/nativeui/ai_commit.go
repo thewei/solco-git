@@ -298,9 +298,9 @@ func (s *Shell) aiBar(c *ui.Context) {
 	lang := msgLang(c.Locale())
 	switch a.phase {
 	case aiDone:
-		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+		// Wraps: in the file column's width the five do not fit one line.
+		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 			statusPill(c, T(c, "AI draft"), ToneInfo)
-			ui.Spacer(c)
 			if compactButton(c, T(c, "Regenerate")).KeepFocus().Clicked() {
 				s.aiStart(lang, aicommit.TweakNone)
 			}

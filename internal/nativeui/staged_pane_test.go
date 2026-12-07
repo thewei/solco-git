@@ -37,7 +37,7 @@ func TestStagedPaneFollowsTheDivider(t *testing.T) {
 	headerAt := func(dragged float32) float32 {
 		sh.stagedPaneHeight = dragged
 		settle(tt, pump, 2)
-		r, ok := tt.Find("Staged Files")
+		r, ok := tt.Find("Staged")
 		if !ok {
 			t.Fatalf("no Staged Files header at %v: %q", dragged, tt.Texts())
 		}
@@ -63,7 +63,7 @@ func TestStagedPaneStaysAsTallAsItsRows(t *testing.T) {
 	tt := newTester(w, 1280, 800, true)
 	settle(tt, pump, 3)
 
-	staged, ok := tt.Find("Staged Files")
+	staged, ok := tt.Find("Staged")
 	if !ok {
 		t.Fatalf("no Staged Files header: %q", tt.Texts())
 	}

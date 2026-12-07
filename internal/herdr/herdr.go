@@ -648,6 +648,41 @@ func (c *Client) Split(ctx context.Context, pane, direction, dir string, env ...
 	return r.Pane, decode(raw, &r)
 }
 
+// Resize moves the edge of pane's split: direction is the way the edge goes
+// (left, right, up, down) and amount the share of the split's room it moves
+// (0.1 = a tenth). It answers with the layout as Herdr now has it; Herdr keeps
+// every share between 0.1 and 0.9.
+func (c *Client) Resize(ctx context.Context, pane, direction string, amount float64) (Layout, error) {
+	raw, err := c.call(ctx, "pane", "resize", "--pane", pane, "--direction", direction, "--amount", strconv.FormatFloat(amount, 'f', 3, 64))
+	if err != nil {
+		return Layout{}, err
+	}
+	var r struct {
+		Resize struct {
+			Layout Layout `json:"layout"`
+		} `json:"resize"`
+	}
+	return r.Resize.Layout, decode(raw, &r)
+}
+
+// EdgePane is the pane to name when moving the edge between n's two halves: one
+// of the first half's panes that touches that edge (the right-most for a split
+// side by side, the bottom-most for one stacked).
+func (n *Node) EdgePane() string {
+	if n == nil || n.A == nil {
+		return ""
+	}
+	leaf := n.A
+	for leaf.A != nil {
+		if leaf.Direction == n.Direction {
+			leaf = leaf.B // a split the same way: its far half is the one at the edge
+		} else {
+			leaf = leaf.A // across: both halves touch the edge
+		}
+	}
+	return leaf.Pane
+}
+
 // ClosePane ends one pane and what runs in it.
 func (c *Client) ClosePane(ctx context.Context, pane string) error {
 	_, err := c.call(ctx, "pane", "close", pane)

@@ -237,12 +237,12 @@ func TestTerminalModesHideMaximizeAndFold(t *testing.T) {
 	up(t, pump, second)
 	runSleep(t, pump, sh, second, "31.74")
 
-	if !tt.HasText("Staged Files") {
+	if !tt.HasText("Staged") {
 		t.Fatalf("the page is there under the dock: %q", tt.Texts())
 	}
 	sh.toggleTerminalMax()
 	settle(tt, pump, 3)
-	if d.mode != termMax || tt.HasText("Staged Files") {
+	if d.mode != termMax || tt.HasText("Staged") {
 		t.Fatalf("maximized, the terminal takes the stage and the page waits: mode=%v", d.mode)
 	}
 	if !tt.HasText("Restore terminal") && !tt.HasText("Local shell · closes with the app.") {
@@ -251,7 +251,7 @@ func TestTerminalModesHideMaximizeAndFold(t *testing.T) {
 	saveEvidence(t, "terminal-max", tt)
 	sh.toggleTerminalMax()
 	settle(tt, pump, 3)
-	if d.mode != termDock || !tt.HasText("Staged Files") {
+	if d.mode != termDock || !tt.HasText("Staged") {
 		t.Fatalf("restored, the page is back under the dock: mode=%v", d.mode)
 	}
 

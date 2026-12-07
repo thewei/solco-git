@@ -171,8 +171,8 @@ func TestSlashOpensTheSearchOfTheFocusedList(t *testing.T) {
 	}
 	tt.Key(0, ui.KeySlash)
 	settle(tt, pump, 3)
-	if !sh.gitCommitSearchOpen {
-		t.Fatal("/ in the commit list must open the commit search")
+	if !tt.Focused("Search commits") {
+		t.Fatal("/ in the commit list must put the cursor in the commit search field")
 	}
 }
 

@@ -202,12 +202,13 @@ func TestDraggingAColumnHandleWidensItAndRemembersIt(t *testing.T) {
 	widthNow := func() float32 { return sh.tableLayout(commitsTable, sh.gitCenterWidth(1280)).width(author) }
 	before := widthNow()
 
-	head, ok := tt.Find("Author")
+	// The head's own Author pill is not the column: the handle is the
+	// column's "Resize Author column" grip, just left of its cell.
+	grip, ok := tt.Access("Resize Author column")
 	if !ok {
-		t.Fatalf("no Author column head: %q", tt.Texts())
+		t.Fatalf("no Author column handle: %q", tt.Texts())
 	}
-	// The handle is the gap just left of the column's cell.
-	x, y := head.X-commitRowGap/2, head.Y+head.H/2
+	x, y := grip.Bounds.X+grip.Bounds.W/2, grip.Bounds.Y+grip.Bounds.H/2
 	tt.Press(x, y)
 	tt.Move(x-20, y)
 	tt.Frame()
@@ -230,7 +231,7 @@ func TestDraggingAColumnHandleWidensItAndRemembersIt(t *testing.T) {
 	}
 
 	// The head's menu resets it.
-	if err := tt.RightClick("Author"); err != nil {
+	if err := tt.RightClick("Sort by author"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("Reset Column Widths"); err != nil {
@@ -241,4 +242,47 @@ func TestDraggingAColumnHandleWidensItAndRemembersIt(t *testing.T) {
 		t.Fatalf("Reset Column Widths forgets the layout: %+v", sh.settings.Workbench.Tables)
 	}
 	saveEvidence(t, "commits-table", tt)
+}
+
+// The Commits head is the design's: the search field, then Branch / Author /
+// Path pills, always there; rows are 28 high; the Author pill asks Git for the
+// commits of that author and the list shrinks to them (design: app-commits).
+func TestCommitsHeadWearsTheDesignsFilterBarAndRowsAre28(t *testing.T) {
+	root := gitFixture(t, "bar")
+	gitRun(t, root, "add", "-A")
+	gitRun(t, root, "commit", "-q", "-m", "by ann", "--author", "Ann Lee <ann.lee@example.com>")
+	w, pump := newTestWindow(t)
+	sh := openAndLoad(t, w, pump, root)
+	tt := newTester(w, 1280, 800, true)
+	sh.showGitCommits()
+	pump.until(t, "the commits", func() bool {
+		settle(tt, pump, 1)
+		return sh.git != nil && len(sh.git.commits) >= 3
+	})
+	settle(tt, pump, 2)
+	for _, name := range []string{"Search commits", "Branch", "Author", "Path"} {
+		if _, ok := tt.Access(name); !ok {
+			t.Errorf("the Commits head has no %q: %q", name, tt.Texts())
+		}
+	}
+	if !tt.HasText("Branch: ") && !tt.HasText("Branch") {
+		t.Errorf("the Branch pill says its scope: %q", tt.Texts())
+	}
+	if gitGraphRowH != 28 || tableHeadHeight != 28 {
+		t.Errorf("row %v / column head %v, the design says 28 / 28", gitGraphRowH, tableHeadHeight)
+	}
+	saveEvidence(t, "commits-head", tt)
+
+	total := len(sh.git.commits)
+	sh.setCommitFilterField(func(f *commitFilterState) { f.author = "ann lee" })
+	pump.until(t, "Git's answer", func() bool {
+		settle(tt, pump, 1)
+		return sh.commitFilterOn() && !sh.gitMore.cfilter.loading && len(sh.gitMore.cfilter.commits) > 0
+	})
+	got := sh.gitMore.cfilter.commits
+	if len(got) != 1 || got[0].Subject != "by ann" || total <= 1 {
+		t.Errorf("the author filter keeps only Ann's commit: %d of %d (%v)", len(got), total, got)
+	}
+	settle(tt, pump, 2)
+	saveEvidence(t, "commits-head-author", tt)
 }

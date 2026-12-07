@@ -3,7 +3,7 @@ package nativeui
 /**
  * [INPUT]: terminal_herdr.go 的 herdrTab / herdrPane（一个 Herdr tab 的多个 pane，每个 pane 一个 attach 客户端）、herdr 包的 Split / ClosePane / Layout 树、terminal_drawer.go 的 askTerminal / doTerminal
  * [OUTPUT]: Terminal 的分屏（设计稿 tpane / vline）：向右 / 向下拆分当前 pane（--cwd 用当前 pane 的文件夹、--env SHELL）、关 pane（有前台进程先问，最后一个 pane = 关 tab）、缩放 pane（只在本 App 内，不改 Herdr 的缩放）、pane 头（图标、名字、进程 / 文件夹、缩放、关闭）、按 Herdr 的 layout 树画嵌套的横 / 竖分栏（占比 = Herdr 的 ratio）、点哪个 pane 键盘就在哪个 pane
- * [POS]: 只有 Herdr 引擎有分屏；本地标签没有（按钮置灰并说明）。拆分后立刻在本地把树改好（Graft），不等下一次轮询，轮询的 layout 只在 pane 集合对得上时才采用。不做拖拽调比例、不改 Herdr 的 layout
+ * [POS]: 只有 Herdr 引擎有分屏；本地标签没有（按钮置灰并说明）。拆分后立刻在本地把树改好（Graft），不等下一次轮询，轮询的 layout 只在 pane 集合对得上时才采用。拖分栏线调比例（拖动中本地立即跟手，松手时用 `herdr pane resize` 把同一条边移同样的量，Herdr 回的 layout 再接管；双击回到一半；拖动中与松手后 1.5 s 内不采用轮询的 layout）；缩放仍只在本 App 内
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -142,7 +142,10 @@ func (s *Shell) herdrPanes(c *ui.Context, x *termSession) {
 		}
 		hx.zoomed = ""
 	}
-	s.herdrNode(c, x, hx.layoutTree(), "0")
+	if hx.tree == nil || len(hx.tree.Panes()) != len(hx.panes) {
+		hx.tree = hx.layoutTree() // a tree of our own to drag the shares of
+	}
+	s.herdrNode(c, x, hx.tree, "0")
 }
 
 // herdrNode draws one node of the split tree; path names it (the keys of its
@@ -166,6 +169,10 @@ func (s *Shell) herdrNode(c *ui.Context, x *termSession, n *herdr.Node, path str
 		} else {
 			box = ui.Column(key)
 		}
+		room := box.Bounds().H
+		if side {
+			room = box.Bounds().W
+		}
 		box.FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 			first := ui.Column(c.Key("hx-a:" + strconv.Itoa(x.id) + ":" + path)).Basis(0).Grow(ratio).MinWidth(0).MinHeight(0)
 			second := ui.Column(c.Key("hx-b:" + strconv.Itoa(x.id) + ":" + path)).Basis(0).Grow(1 - ratio).MinWidth(0).MinHeight(0)
@@ -177,15 +184,111 @@ func (s *Shell) herdrNode(c *ui.Context, x *termSession, n *herdr.Node, path str
 				second.FillWidth()
 			}
 			first.Children(func() { s.herdrNode(c, x, n.A, path+"a") })
-			line := ui.Box(c.Key("hx-line:" + strconv.Itoa(x.id) + ":" + path)).Shrink(0).Background(tokens.BorderSubtle)
-			if side {
-				line.Width(1).FillHeight()
-			} else {
-				line.Height(1).FillWidth()
-			}
+			s.herdrSplitHandle(c, x, n, path, side, room, tokens)
 			second.Children(func() { s.herdrNode(c, x, n.B, path+"b") })
 		})
 	}
+}
+
+// paneHandleHit is the grip's width between two panes: the line itself is one
+// point, the rest is room for the pointer.
+const paneHandleHit float32 = 7
+
+// herdrSplitHandle is the line between two panes and its drag: the share follows
+// the pointer at once (in the tree we draw), and on letting go Herdr is asked to
+// move the same edge by the same amount, so the next reading agrees. A double
+// click puts the edge back in the middle.
+func (s *Shell) herdrSplitHandle(c *ui.Context, x *termSession, n *herdr.Node, path string, side bool, room float32, tokens DesignTokens) {
+	hx := x.hx
+	label := T(c, "Resize terminal panes")
+	hit := ui.Box(c.Key("hx-line:" + strconv.Itoa(x.id) + ":" + path)).Shrink(0).Center().Label(label)
+	if side {
+		hit.Width(paneHandleHit).FillHeight().Cursor(ui.CursorResizeEW)
+	} else {
+		hit.Height(paneHandleHit).FillWidth().Cursor(ui.CursorResizeNS)
+	}
+	ink := tokens.BorderSubtle
+	if hit.Hovered() || hit.Pressed() {
+		ink = designRoles(c.Theme().Dark).LineStrong
+	}
+	hit.Children(func() {
+		line := ui.Box(c).Background(ink).PassThrough()
+		if side {
+			line.Width(1).FillHeight()
+		} else {
+			line.Height(1).FillWidth()
+		}
+	})
+	dx, dy, held := hit.Dragged()
+	delta := dy
+	if side {
+		delta = dx
+	}
+	switch {
+	case hit.DoubleClicked():
+		s.resizePanes(x, n, 0.5)
+	case held:
+		if hx.dragNode != n {
+			hx.dragNode, hx.dragFrom = n, n.Ratio
+		}
+		if room > 0 {
+			n.Ratio = float64(clampF(float32(n.Ratio)+delta/room, 0.1, 0.9))
+		}
+	case hx.dragNode == n:
+		hx.dragNode = nil
+		s.resizePanes(x, n, n.Ratio)
+		return
+	}
+}
+
+// resizePanes asks Herdr to move n's edge from the share it had when the drag
+// began (or the one it has now, for a click) to share. What Herdr answers is
+// the layout the tab then takes.
+func (s *Shell) resizePanes(x *termSession, n *herdr.Node, share float64) {
+	hx := x.hx
+	from := hx.dragFrom
+	if hx.dragNode == nil && from == 0 {
+		from = n.Ratio
+	}
+	pane, direction := n.EdgePane(), "right"
+	grow := share >= from
+	switch {
+	case n.Direction == "right" && !grow:
+		direction = "left"
+	case n.Direction == "down" && grow:
+		direction = "down"
+	case n.Direction == "down":
+		direction = "up"
+	}
+	amount := share - from
+	if amount < 0 {
+		amount = -amount
+	}
+	n.Ratio = share
+	hx.dragFrom = 0
+	if pane == "" || amount < 0.004 || s.w == nil {
+		return
+	}
+	hx.holdUntil = time.Now().Add(1500 * time.Millisecond)
+	var (
+		lay herdr.Layout
+		err error
+	)
+	s.herdrAsync(func(ctx context.Context) {
+		var c *herdr.Client
+		if c, err = s.w.herdrClient(ctx); err == nil {
+			lay, err = c.Resize(ctx, pane, direction, amount)
+		}
+	}, func() {
+		if x.closed || !s.hasSession(x) {
+			return
+		}
+		if err != nil {
+			slog.Warn("herdr resize failed", "err_class", errClass(err))
+		}
+		hx.holdUntil = time.Time{}
+		hx.useLayout(lay)
+	})
 }
 
 // herdrPaneView is one pane: its header, and its terminal under it.
