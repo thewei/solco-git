@@ -17,7 +17,8 @@ Solco Git 的全部呈现层；每个文件开头的 L3 头（`[INPUT]/[OUTPUT]/
 - `welcome.go`：零仓库页：复用资源包嵌入的应用图标，显示 Open Repository…（⌘O）、最近列表与拖入提示。
 - `quick_launch.go`：快开浮层的壳（Files / Text / Repos 三标签，切标签保留输入）与 Repos 标签：⇧⌘O，已开仓库与最近仓库的筛选列表（仓库下拉复用它的行与匹配）。
 - `terminal_drawer.go`：底部终端抽屉（⌃`，每个仓库一个用户登录 shell，工作目录 = 仓库根；官方 plugins/terminal，库在 Contents/Resources）：Restart / Close 在有进程运行时先问，移除仓库同；用 sh 包装写下 shell 的 pid 来判断「有进程在跑」（插件没有这个接口）；本应用自己的本地 shell，不是 Herdr、不持久化、不记终端字节；`openTerminal` 按设置「终端归属」分流：In Solco Git 开抽屉，In Solco 经 `platform.SolcoLink` 把仓库根交给 Solco（没装就说明、不回退）（2026-11-13 决定第 (5) 条）。
-- `quick_search.go`（2026-12-07）：搜索中心的 Commits 与 Branches & tags 标签——提交说明走 gitkit `SearchCommits`（逐词 / `#哈希前缀` / `@作者`，空输入列已读入的最新提交），引用在内存里按名字（前缀 / 子序列）找、当前分支排最前；↵ 切到 Commits 并选中该提交 / 在侧栏展开该引用并定位其指向的提交；命中位置用 `highlight.go` 标出。尚未做：All 标签、⌘1–⌘4、Text→Code 改名、引用的异步预览。
+- `quick_all.go`（2026-12-07）：搜索中心的 All 标签（⌘P 与标题搜索框的默认标签）——四个来源（提交 / 引用 / 文件 / 代码）各占 `quickOpenState.kids` 的一个子状态，各自用原标签的同一套同步（`quickSyncOne`），每组最多 4 行、带标题 / 数量 / ⌘1–⌘4 / "Show all"；↑↓ 在四组间连着走，↵ 按所选行的种类行动，预览随种类换；`quickScope` 把 ⌘1–⌘4 接到各标签，面板打开时菜单的 ⌘1–⌘3 也走它。标签顺序 All · Commits · Branches & tags · Files · Code · Repos（Code = 原 Text，⇧⌘F 仍开它）。测试 `quick_all_test.go`。
+- `quick_search.go`（2026-12-07）：搜索中心的 Commits 与 Branches & tags 标签——提交说明走 gitkit `SearchCommits`（逐词 / `#哈希前缀` / `@作者`，空输入列已读入的最新提交），引用在内存里按名字（前缀 / 子序列）找、当前分支排最前；↵ 切到 Commits 并选中该提交 / 在侧栏展开该引用并定位其指向的提交；命中位置用 `highlight.go` 标出。尚未做：引用的异步预览（tip 的提交说明）。
 - `quick_open.go`：快开的 Files（⌘P，子序列排名、空输入列最近打开的）与 Text（⇧⌘F，内容搜索、停顿后才起进程）两标签：↑↓ / ↵ 打开（Text 落在命中行）、右侧只读预览（读前 256 KiB）；文件索引与侧栏搜索共用，不需要 fzf（2026-11-13 决定第 (3) 条）。
 - `external_open.go`：`solcogit://open?repo=&view=&file=` 与 `open -a` 的唯一入口（解析、校验、不记日志）。
 - `cli_tool.go`：应用菜单 Install Command Line Tool… 的动作（`Window.installCLITool`）：把包内 `solco-git` 命令链到 PATH 目录，只说装在哪、是否在 PATH 上；非打包运行只说一句、什么也不装（`bundledCLI` / `linkCLI` 是测试接缝）。

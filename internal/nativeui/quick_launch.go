@@ -19,7 +19,7 @@ import (
 // quickLaunch is the palette's state: open, the query, the highlighted row.
 type quickLaunch struct {
 	open   bool
-	tab    int // quickTabFiles / quickTabText / quickTabCommits / quickTabRefs / quickTabRepos
+	tab    int // quickTabAll / quickTabCommits / quickTabRefs / quickTabFiles / quickTabText / quickTabRepos
 	query  string
 	sel    int
 	reveal bool
@@ -170,13 +170,16 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 		ui.Column(c).Width(width).MaxWidth(width + 60).Gap(Spacing().S).Children(func() {
 			if hasRepo {
 				tab := q.tab
-				segmentedControl(c, &q.tab, T(c, "Files"), T(c, "Text"), T(c, "Commits"), T(c, "Branches & tags"), T(c, "Repos")).Label(T(c, "Quick open"))
+				segmentedControl(c, &q.tab, T(c, "All"), T(c, "Commits"), T(c, "Branches & tags"), T(c, "Files"), T(c, "Code"), T(c, "Repos")).Label(T(c, "Quick open"))
 				if q.tab != tab { // the query stays: the same words, another place to look
 					q.sel = 0
 					return
 				}
 			}
 			switch q.tab {
+			case quickTabAll:
+				w.quickAllBody(c, q, k)
+				return
 			case quickTabCommits, quickTabRefs:
 				w.quickGraphBody(c, q, k)
 				return
@@ -187,13 +190,8 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 			w.quickReposBody(c, q, k)
 		})
 	})
-	if !q.open && q.qo != nil {
-		if q.qo.cancel != nil {
-			q.qo.cancel()
-			q.qo.cancel = nil
-		}
-		q.qo.gen.Add(1)
-		q.qo.prevGen.Add(1)
+	if !q.open {
+		q.qo.stop()
 	}
 }
 

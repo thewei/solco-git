@@ -3,7 +3,7 @@ package nativeui
 /**
  * [INPUT]: quick_open.go 的 quickOpenState / quickOpenSync / quickLaunch 浮层、highlight.go 的命中范围、solco-gitkit 的 Runner.SearchCommits / CommitMessage、s.git 里已读入的分支 / 远程分支 / 标签 / 提交、git_graph_refs.go 的 locateRef / revealCommit、git_commit_chips.go 的 revealInSidebar
  * [OUTPUT]: 搜索中心的 Commits 与 Branches & tags 两个标签（2026-12-07 设计稿 app-search）：Commits 由 Git 自己在整个图谱里按说明（逐词）/ 作者 / 哈希前缀找（"#abc" 只按哈希、"@ann" 只按作者；空输入列已读入的最新提交），Branches & tags 在已读入的本地分支、远程分支、标签里按名字找（子序列兜底，当前分支排最前）；每一处命中都在它被找到的地方高亮（哈希、说明、作者、分支名）；右侧预览：提交显示作者 / 时间 / 完整说明（命中高亮）、引用显示种类与完整名；↵ 在 Commits 里选中该提交、在引用上定位到它指向的提交并在侧栏展开该行；↑↓ 选、esc 关
- * [POS]: 与 Files / Text 同一个浮层、同一个 quickOpenState（切标签保留输入）；匹配与排序的规则在 gitkit（提交）和这里（引用），渲染只做"命中在哪里"；提交数超过上限时如实说"最新 N 条"，不假装是全部
+ * [POS]: 与 Files / Code 同一个浮层、同一个 quickOpenState（切标签保留输入）；匹配与排序的规则在 gitkit（提交）和这里（引用），渲染只做"命中在哪里"；提交数超过上限时如实说"最新 N 条"，不假装是全部
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -296,6 +296,9 @@ func (w *Window) quickGraphBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	qo := q.qo
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
+	}
+	if w.quickScopeShortcuts(field); q.tab != quickTabCommits && q.tab != quickTabRefs {
+		return
 	}
 	n := qo.quickCount(q.tab)
 	if field.Shortcut(0, ui.KeyDown) {

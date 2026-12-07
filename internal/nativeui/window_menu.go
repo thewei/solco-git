@@ -128,7 +128,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 		do(tNow("Open Repository…"), accelOpen, w.pickRepositoryFolder),
 		{Label: tNow("Open Recent"), Submenu: recent},
 		do(tNow("Quick Launch…"), accelQuickLaunch, w.openQuickLaunch),
-		repo(tNow("Go to File…"), accelGoToFile, func(*Shell) { w.openQuickTab(quickTabFiles) }),
+		repo(tNow("Go to File…"), accelGoToFile, func(*Shell) { w.openQuickTab(quickTabAll) }),
 		repo(tNow("Find in Files…"), accelFindInFiles, func(*Shell) { w.openQuickTab(quickTabText) }),
 		mygo.Separator(),
 		saveItem,
@@ -173,9 +173,21 @@ func (w *Window) MenuBar() *mygo.Menu {
 	forward.Disabled = !w.nav.canForward()
 
 	viewMenu := []*mygo.MenuItem{
-		repo(tNow("Changes"), accelChanges, func(sh *Shell) { sh.showView(viewChanges) }),
-		repo(tNow("Commits"), accelCommits, func(sh *Shell) { sh.showView(viewCommits) }),
-		repo(tNow("Files"), accelFiles, func(sh *Shell) { sh.showView(viewFiles) }),
+		repo(tNow("Changes"), accelChanges, func(sh *Shell) {
+			if !w.quickScope(1) { // an open search centre takes ⌘1–⌘4 for its groups
+				sh.showView(viewChanges)
+			}
+		}),
+		repo(tNow("Commits"), accelCommits, func(sh *Shell) {
+			if !w.quickScope(2) { // an open search centre takes ⌘1–⌘4 for its groups
+				sh.showView(viewCommits)
+			}
+		}),
+		repo(tNow("Files"), accelFiles, func(sh *Shell) {
+			if !w.quickScope(3) { // an open search centre takes ⌘1–⌘4 for its groups
+				sh.showView(viewFiles)
+			}
+		}),
 		mygo.Separator(),
 		back,
 		forward,

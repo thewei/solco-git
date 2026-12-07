@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: quick_launch.go 的浮层与 quickLaunch 状态、files_search.go 的文件索引（filesSearchEnsureIndex）、filesview.MatchFiles / SearchContent、editor.State
- * [OUTPUT]: 快开的五个标签：Files / Text（2026-11-13 决定第 (3) 条，E2）与 Commits / Branches & tags（2026-12-07，见 quick_search.go：提交说明走 gitkit 的 SearchCommits，引用在内存里按名字找，↵ 切到 Commits 并选中），⌘P（Files：当前仓库的文件名，子序列匹配，空输入列最近打开的）、⇧⌘F（Text：内容搜索，停顿后才起进程）；↑↓ 选、↵ 打开（Text 落在命中行）、⌘↵ 在 Files 树里定位但不打开（切到 Files、展开、行标成选中并滚到位，右侧已打开的文件不动）、⌥↵ 在 Finder 里显示、右侧只读预览（Files 看开头，Text 落在命中行）；Repos 标签就是原 Quick Launch（⇧⌘O）
+ * [OUTPUT]: 搜索中心的六个标签（All / Commits / Branches & tags / Files / Code / Repos；All 见 quick_all.go，Code 即原来的 Text）：Files / Text（2026-11-13 决定第 (3) 条，E2）与 Commits / Branches & tags（2026-12-07，见 quick_search.go：提交说明走 gitkit 的 SearchCommits，引用在内存里按名字找，↵ 切到 Commits 并选中），⌘P（Files：当前仓库的文件名，子序列匹配，空输入列最近打开的）、⇧⌘F（Text：内容搜索，停顿后才起进程）；↑↓ 选、↵ 打开（Text 落在命中行）、⌘↵ 在 Files 树里定位但不打开（切到 Files、展开、行标成选中并滚到位，右侧已打开的文件不动）、⌥↵ 在 Finder 里显示、右侧只读预览（Files 看开头，Text 落在命中行）；Repos 标签就是原 Quick Launch（⇧⌘O）
  * [POS]: 不需要 fzf：匹配是 filesview 的 Go 实现；索引与侧栏搜索共用同一份（刷新 / 文件操作后一并失效）；预览读文件的前 256 KiB，不是 Files 视图的那一个编辑器
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,10 +23,11 @@ import (
 
 // The palette's tabs, in the order of its segmented control.
 const (
-	quickTabFiles = iota
-	quickTabText
+	quickTabAll = iota
 	quickTabCommits
 	quickTabRefs
+	quickTabFiles
+	quickTabText // the "Code" tab: text inside files
 	quickTabRepos
 )
 
@@ -64,6 +65,9 @@ type quickOpenState struct {
 	gen    atomic.Uint64
 	cancel context.CancelFunc
 
+	// The All tab's four sources, one state each (quick_all.go).
+	kids [quickKids]*quickOpenState
+
 	// The preview of the selected row: what was asked for and what was read.
 	prevAsk  string
 	prev     *editor.State
@@ -80,22 +84,55 @@ func (w *Window) openQuickTab(tab int) {
 	if tab != quickTabRepos && w.activeShell() == nil {
 		tab = quickTabRepos // no repository to look into
 	}
-	if w.quick.qo != nil && w.quick.qo.cancel != nil {
-		w.quick.qo.cancel()
-	}
+	w.quick.qo.stop()
 	w.quick = quickLaunch{open: true, tab: tab}
 	w.loadRecentBranches()
 }
 
 // quickOpenSync keeps the rows in step with the query, the tab and the index.
+// The All tab keeps four sources in step instead (quick_all.go).
 func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 	if q.qo == nil {
 		q.qo = &quickOpenState{}
 	}
-	qo := q.qo
+	changed := false
+	if q.tab == quickTabAll {
+		for i, tab := range quickKidTabs {
+			if q.qo.kids[i] == nil {
+				q.qo.kids[i] = &quickOpenState{}
+			}
+			changed = w.quickSyncOne(sh, q, q.qo.kids[i], tab) || changed
+		}
+	} else {
+		changed = w.quickSyncOne(sh, q, q.qo, q.tab)
+	}
+	if changed {
+		q.sel = 0
+	}
+}
+
+// stop cancels this state's search and whatever its sources are running.
+func (qo *quickOpenState) stop() {
+	if qo == nil {
+		return
+	}
+	if qo.cancel != nil {
+		qo.cancel()
+		qo.cancel = nil
+	}
+	qo.gen.Add(1)
+	qo.prevGen.Add(1)
+	for _, k := range qo.kids {
+		k.stop()
+	}
+}
+
+// quickSyncOne fills qo with what tab answers for the query; it reports whether
+// anything was asked again.
+func (w *Window) quickSyncOne(sh *Shell, q *quickLaunch, qo *quickOpenState, tab int) bool {
 	sh.syncRightPanelRoot()
 	idx := &sh.filesSearch
-	if q.tab == quickTabFiles {
+	if tab == quickTabFiles {
 		sh.filesSearchEnsureIndex()
 	}
 	query := strings.TrimSpace(q.query)
@@ -103,9 +140,9 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 	if sh.git != nil {
 		refs = len(sh.git.branches) + len(sh.git.remoteBranches) + len(sh.git.tags) + len(sh.git.commits)
 	}
-	key := strings.Join([]string{itoa(q.tab), query, sh.rightPanel.currentRoot, boolKey(idx.indexReady), idx.indexErr, boolKey(sh.rightPanel.showIgnored), itoa(refs)}, "\x00")
+	key := strings.Join([]string{itoa(tab), query, sh.rightPanel.currentRoot, boolKey(idx.indexReady), idx.indexErr, boolKey(sh.rightPanel.showIgnored), itoa(refs)}, "\x00")
 	if key == qo.key {
-		return
+		return false
 	}
 	qo.key = key
 	qo.gen.Add(1)
@@ -114,9 +151,8 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 		qo.cancel = nil
 	}
 	qo.rows, qo.commits, qo.refs, qo.total, qo.note, qo.loading, qo.capped = nil, nil, nil, 0, "", false, false
-	q.sel = 0
 	root := sh.rightPanel.currentRoot
-	switch q.tab {
+	switch tab {
 	case quickTabFiles:
 		switch {
 		case query == "":
@@ -139,7 +175,7 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 		}
 	case quickTabText:
 		if len([]rune(query)) < filesview.MinContentQuery {
-			return
+			return true
 		}
 		w.quickOpenRunText(sh, qo, root, query)
 	case quickTabCommits:
@@ -147,6 +183,7 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 	case quickTabRefs:
 		w.quickRefsSync(sh, qo, query)
 	}
+	return true
 }
 
 func boolKey(b bool) string {
@@ -302,6 +339,9 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
 	}
+	if w.quickScopeShortcuts(field); q.tab != quickTabFiles && q.tab != quickTabText {
+		return
+	}
 	n := len(qo.rows)
 	if field.Shortcut(0, ui.KeyDown) {
 		q.sel, q.reveal = min(q.sel+1, max(n-1, 0)), true
@@ -379,16 +419,7 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 			})
 		})
 		if showPreview {
-			ui.Box(c).Grow(1).MinWidth(0).Height(listH).Radius(Radius().Row).
-				BorderWidth(1).BorderColor(designTokens(t.Dark).BorderSubtle).Children(func() {
-				switch {
-				case qo.prev != nil:
-					qo.prev.Theme = codeEditorTheme(t)
-					editor.View(c, qo.prev).FillWidth().Grow(1).MinHeight(0)
-				case qo.prevNote != "":
-					ui.Text(c, qo.prevNote).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().M)
-				}
-			})
+			quickFilePreview(c, qo, listH)
 		}
 	})
 	status := ""
@@ -452,4 +483,20 @@ func (w *Window) quickOpenRowView(c *ui.Context, k *gorexColors, row *quickOpenR
 		})
 	})
 	return el
+}
+
+// quickFilePreview is the right-hand box of a file or text hit: the file read
+// by quickOpenPreview, opened on the hit's line.
+func quickFilePreview(c *ui.Context, qo *quickOpenState, listH float32) {
+	t := c.Theme()
+	ui.Box(c).Grow(1).MinWidth(0).Height(listH).Radius(Radius().Row).
+		BorderWidth(1).BorderColor(designTokens(t.Dark).BorderSubtle).Children(func() {
+		switch {
+		case qo.prev != nil:
+			qo.prev.Theme = codeEditorTheme(t)
+			editor.View(c, qo.prev).FillWidth().Grow(1).MinHeight(0)
+		case qo.prevNote != "":
+			ui.Text(c, qo.prevNote).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().M)
+		}
+	})
 }

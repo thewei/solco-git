@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: sync_capsule.go、title_search.go、window_view.go 的标题带、真实临时仓库、headless ui.Tester
- * [OUTPUT]: 2026-12-06 界面优化 S1 的合同：同步三键是一个胶囊（Fetch、Pull、Push 在同一行、同一个外框里，顺序固定，计数是只写数字的实心 tag（方向由按钮自己的图标与字说明））；标题带中央有 ⌘P 搜索框，点它与按 ⌘P 一样打开快开的 Files 标签，并落在分支与工具之间
+ * [OUTPUT]: 2026-12-06 界面优化 S1 的合同：同步三键是一个胶囊（Fetch、Pull、Push 在同一行、同一个外框里，顺序固定，计数是只写数字的实心 tag（方向由按钮自己的图标与字说明））；标题带中央有 ⌘P 搜索框，点它与按 ⌘P 一样打开搜索中心的 All 标签，并落在分支与工具之间
  * [POS]: 变异检查：把胶囊拆回三颗独立按钮 / 去掉中央搜索框 / 让搜索框不接 openQuickTab，对应测试必红
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -81,8 +81,8 @@ func TestTitleSearchOpensQuickOpenFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(tt, pump, 4)
-	if !w.quick.open || w.quick.tab != quickTabFiles {
-		t.Errorf("the box must open Quick Open on Files: open=%v tab=%d", w.quick.open, w.quick.tab)
+	if !w.quick.open || w.quick.tab != quickTabAll {
+		t.Errorf("the box must open the search centre on All: open=%v tab=%d", w.quick.open, w.quick.tab)
 	}
 }
 

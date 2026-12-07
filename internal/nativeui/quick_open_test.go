@@ -129,7 +129,7 @@ func TestQuickTabsKeepTheQueryAndWithoutARepositoryTheFirstIsRepos(t *testing.T)
 	settle(tt2, pump2, 2)
 	tt2.Type("main")
 	settle(tt2, pump2, 2)
-	if err := tt2.Click("Text"); err != nil {
+	if err := tt2.Click("Code"); err != nil {
 		t.Fatal(err)
 	}
 	settle(tt2, pump2, 3)
