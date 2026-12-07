@@ -170,39 +170,71 @@ func (s *Shell) filesScopeTabs(c *ui.Context, count int) {
 	}
 }
 
-// renderChangedTree draws the Changed view: only the changed files, their
-// folders open.
-func (s *Shell) renderChangedTree(c *ui.Context, nodes []*changedNode, level int) {
-	if level == 0 && len(nodes) == 0 {
-		filesMutedRow(c, T(c, "No changed files"), 0)
+type changedFlatRow struct {
+	node  *changedNode
+	level int
+	open  bool
+}
+
+func (s *Shell) collectChangedRows(nodes []*changedNode, level int, rows *[]changedFlatRow, navRows *[]navRow, keyIdx map[string]int) {
+	g := &s.filesGit
+	for _, n := range nodes {
+		key := "changed:" + n.path
+		keyIdx[key] = len(*rows)
+		if n.dir {
+			open := !g.changedShut[n.path]
+			*rows = append(*rows, changedFlatRow{node: n, level: level, open: open})
+			*navRows = append(*navRows, navRow{Key: key, Level: level, Folder: true, Expanded: open})
+			if open {
+				s.collectChangedRows(n.kids, level+1, rows, navRows, keyIdx)
+			}
+			continue
+		}
+		*rows = append(*rows, changedFlatRow{node: n, level: level})
+		*navRows = append(*navRows, navRow{Key: key, Level: level, Pick: s.rightPanel.selectedFilePath == n.path})
+	}
+}
+
+// renderChangedTreeList draws the Changed view inside a virtualized ui.List.
+func (s *Shell) renderChangedTreeList(c *ui.Context, nodes []*changedNode) {
+	if len(nodes) == 0 {
+		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Padding(4, sidebarGutter, 12).Children(func() {
+			filesMutedRow(c, T(c, "No changed files"), 0)
+		})
 		return
 	}
 	g := &s.filesGit
-	for _, node := range nodes {
-		n := node
+	var rows []changedFlatRow
+	var navRows []navRow
+	keyIdx := map[string]int{}
+	s.collectChangedRows(nodes, 0, &rows, &navRows, keyIdx)
+	s.navVirtualList(c, &s.nav.files, &s.rightPanel.changedList, keysFiles, true, navRows, len(rows), func(key string) int {
+		if idx, ok := keyIdx[key]; ok {
+			return idx
+		}
+		return -1
+	}, 4, sidebarGutter, 12, func(i int) {
+		r := rows[i]
+		n := r.node
 		if n.dir {
-			open := !g.changedShut[n.path]
 			_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-				Key: "changed:" + n.path, Title: n.name, Label: tNowf("Folder {0}", n.name), Tooltip: n.path, Level: level,
-				Folder: true, Expanded: open, Glyph: iconFolder, Nav: &s.nav.files, Motion: true,
+				Key: "changed:" + n.path, Title: n.name, Label: tNowf("Folder {0}", n.name), Tooltip: n.path, Level: r.level,
+				Folder: true, Expanded: r.open, Glyph: iconFolder, Nav: &s.nav.files, Motion: true,
 				Trailing: func() { filesDirDot(c) },
 			})
 			if clicked {
 				if g.changedShut == nil {
 					g.changedShut = map[string]bool{}
 				}
-				g.changedShut[n.path] = open
+				g.changedShut[n.path] = r.open
 			}
-			if open {
-				s.renderChangedTree(c, n.kids, level+1)
-			}
-			continue
+			return
 		}
 		cf := n.file
 		gone := cf.Status == gitworkbench.StatusDeleted
 		rel, _ := s.repoRel(n.path)
 		spec := sidebarTreeSpec{
-			Key: "changed:" + n.path, Title: n.name, Label: tNowf("File {0}", n.name), Tooltip: rel, Level: level,
+			Key: "changed:" + n.path, Title: n.name, Label: tNowf("File {0}", n.name), Tooltip: rel, Level: r.level,
 			Glyph: iconFile, Dim: gone, Nav: &s.nav.files, Motion: true,
 			Current: s.rightPanel.selectedFilePath == n.path, Selected: s.rightPanel.selectedFilePath == n.path,
 			Trailing: func() { filesMark(c, cf) },
@@ -219,7 +251,7 @@ func (s *Shell) renderChangedTree(c *ui.Context, nodes []*changedNode, level int
 				s.openFilePreview(n.path)
 			}
 		}
-	}
+	})
 }
 
 // filesMark is a changed file's status tile, the same small tinted letter the

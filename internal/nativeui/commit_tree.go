@@ -31,6 +31,7 @@ type commitTreeState struct {
 
 	selected string // repository path of the open file
 	file     commitTreeFile
+	list     ui.ListState
 	gen      int // bumped when the commit changes or another file is chosen: older reads are dropped
 }
 
@@ -124,50 +125,82 @@ func (s *Shell) commitTreeList(c *ui.Context) {
 		case ts.dirs[""] == nil:
 			ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c).Size(15, 15) })
 		default:
-			ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-				s.navList(c, &s.nav.commitTree, keysCommitFiles, false, ui.Column(c).FillWidth().Padding(4, sidebarGutter, 12), func() {
-					s.renderCommitTree(c, "", 0)
-				})
-			})
+			s.renderCommitTreeList(c)
 		}
 	})
 }
 
-func (s *Shell) renderCommitTree(c *ui.Context, dir string, level int) {
+type commitTreeFlatRow struct {
+	loading bool
+	level   int
+	entry   gitworkbench.TreeEntry
+	open    bool
+}
+
+func (s *Shell) collectCommitTreeRows(dir string, level int, rows *[]commitTreeFlatRow, navRows *[]navRow, keyIdx map[string]int) {
 	ts := &s.commitTree
 	entries := ts.dirs[dir]
 	if dir != "" && entries == nil {
-		ui.Row(c).FillWidth().Height(s.treeRowHeight()).Padding(0, 0, 0, treeGlyphX(level)).AlignItems(ui.Center).Children(func() {
-			ui.Spinner(c).Size(12, 12)
-		})
+		*rows = append(*rows, commitTreeFlatRow{loading: true, level: level})
 		return
 	}
-	for _, entry := range entries {
-		e := entry
+	for _, e := range entries {
+		key := "tree:" + e.Path
+		keyIdx[key] = len(*rows)
+		if e.Dir {
+			open := ts.open[e.Path]
+			*rows = append(*rows, commitTreeFlatRow{level: level, entry: e, open: open})
+			*navRows = append(*navRows, navRow{Key: key, Level: level, Folder: true, Expanded: open})
+			if open {
+				s.collectCommitTreeRows(e.Path, level+1, rows, navRows, keyIdx)
+			}
+			continue
+		}
+		*rows = append(*rows, commitTreeFlatRow{level: level, entry: e})
+		*navRows = append(*navRows, navRow{Key: key, Level: level, Pick: !e.Submodule && ts.selected == e.Path})
+	}
+}
+
+func (s *Shell) renderCommitTreeList(c *ui.Context) {
+	ts := &s.commitTree
+	var rows []commitTreeFlatRow
+	var navRows []navRow
+	keyIdx := map[string]int{}
+	s.collectCommitTreeRows("", 0, &rows, &navRows, keyIdx)
+	s.navVirtualList(c, &s.nav.commitTree, &ts.list, keysCommitFiles, false, navRows, len(rows), func(key string) int {
+		if idx, ok := keyIdx[key]; ok {
+			return idx
+		}
+		return -1
+	}, 4, sidebarGutter, 12, func(i int) {
+		r := rows[i]
+		if r.loading {
+			ui.Row(c).FillWidth().Height(s.treeRowHeight()).Padding(0, 0, 0, treeGlyphX(r.level)).AlignItems(ui.Center).Children(func() {
+				ui.Spinner(c).Size(12, 12)
+			})
+			return
+		}
+		e := r.entry
 		switch {
 		case e.Dir:
-			open := ts.open[e.Path]
 			_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("Folder {0}", e.Name), Tooltip: e.Path, Level: level,
-				Folder: true, Expanded: open, Glyph: iconFolder, Nav: &s.nav.commitTree, Motion: true,
+				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("Folder {0}", e.Name), Tooltip: e.Path, Level: r.level,
+				Folder: true, Expanded: r.open, Glyph: iconFolder, Nav: &s.nav.commitTree, Motion: true,
 			})
 			if clicked {
-				ts.open[e.Path] = !open
-				if !open {
+				ts.open[e.Path] = !r.open
+				if !r.open {
 					s.loadTreeDir(e.Path)
 				}
 			}
-			if open {
-				s.renderCommitTree(c, e.Path, level+1)
-			}
 		case e.Submodule:
 			s.sidebarTreeRow(c, sidebarTreeSpec{
-				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("Submodule {0}", e.Name), Tooltip: tNow("Submodule — another repository"), Level: level,
+				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("Submodule {0}", e.Name), Tooltip: tNow("Submodule — another repository"), Level: r.level,
 				Glyph: iconFolder, Dim: true, Nav: &s.nav.commitTree,
 			})
 		default:
 			spec := sidebarTreeSpec{
-				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("File {0}", e.Name), Tooltip: e.Path, Level: level,
+				Key: "tree:" + e.Path, Title: e.Name, Label: tNowf("File {0}", e.Name), Tooltip: e.Path, Level: r.level,
 				Glyph: iconFile, Nav: &s.nav.commitTree, Motion: true,
 				Current: ts.selected == e.Path, Selected: ts.selected == e.Path,
 				Menu: func(m *ui.Menu) {
@@ -183,7 +216,7 @@ func (s *Shell) renderCommitTree(c *ui.Context, dir string, level int) {
 				s.openTreeFile(e)
 			}
 		}
-	}
+	})
 }
 
 // openTreeFile reads the file as it stood at the commit, in the background.

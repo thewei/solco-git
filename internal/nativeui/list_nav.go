@@ -72,7 +72,9 @@ type listNav struct {
 	opener      string   // the cursor as the open dialog came up
 	seen        uint64   // last pass that built the list
 	entry       bool     // focus the opening row once the list is built
-	shown       bool     // the keyboard has used the cursor: it wears its face
+	shown       bool              // the keyboard has used the cursor: it wears its face
+	seeded      bool              // cur was pre-populated for a virtualized ui.List
+	parentByKey map[string]string // key -> parent key when seeded
 }
 
 // begin opens one build of the list. pass is the Shell's per-View counter: a
@@ -85,6 +87,7 @@ func (n *listNav) begin(pass uint64, autoFocus bool) {
 	}
 	n.seen = pass
 	n.prev, n.cur = n.cur, n.prev[:0]
+	n.seeded = false
 	n.barrier()
 	n.apply, n.want, n.cursor = n.want, "", ""
 }
@@ -128,24 +131,55 @@ func (n *listNav) openingRow() string {
 	return first
 }
 
+// seed populates the full row list for a virtualized ui.List so keyboard
+// navigation (↑/↓/←/→/Home/End) works across off-screen rows without building
+// UI elements for them.
+func (n *listNav) seed(rows []navRow) {
+	n.seeded = true
+	if n.parentByKey == nil {
+		n.parentByKey = make(map[string]string, len(rows))
+	} else {
+		clear(n.parentByKey)
+	}
+	for _, r := range rows {
+		switch {
+		case r.Section:
+			n.header, n.stack = r.Key, n.stack[:0]
+		case r.Level == 0 || len(n.stack) == 0:
+			r.parent = n.header
+			n.stack = append(n.stack[:0], r.Key)
+		default:
+			level := min(r.Level, len(n.stack))
+			r.parent = n.stack[level-1]
+			n.stack = append(n.stack[:level], r.Key)
+		}
+		n.cur = append(n.cur, r)
+		n.parentByKey[r.Key] = r.parent
+	}
+}
+
 // row registers one drawn row and reports whether the keyboard activated it
 // this pass (the caller treats that as a click). Nil lists register nothing.
 func (n *listNav) row(c *ui.Context, e ui.Element, r navRow) bool {
 	if n == nil {
 		return false
 	}
-	switch {
-	case r.Section:
-		n.header, n.stack = r.Key, n.stack[:0]
-	case r.Level == 0 || len(n.stack) == 0:
-		r.parent = n.header
-		n.stack = append(n.stack[:0], r.Key)
-	default:
-		level := min(r.Level, len(n.stack))
-		r.parent = n.stack[level-1]
-		n.stack = append(n.stack[:level], r.Key)
+	if n.seeded {
+		r.parent = n.parentByKey[r.Key]
+	} else {
+		switch {
+		case r.Section:
+			n.header, n.stack = r.Key, n.stack[:0]
+		case r.Level == 0 || len(n.stack) == 0:
+			r.parent = n.header
+			n.stack = append(n.stack[:0], r.Key)
+		default:
+			level := min(r.Level, len(n.stack))
+			r.parent = n.stack[level-1]
+			n.stack = append(n.stack[:level], r.Key)
+		}
+		n.cur = append(n.cur, r)
 	}
-	n.cur = append(n.cur, r)
 	if n.apply == r.Key {
 		n.apply = ""
 		e.Focus().ScrollIntoView()
@@ -296,4 +330,20 @@ func (s *Shell) navList(c *ui.Context, nav *listNav, ctx keyContext, autoFocus b
 		nav.finish(c)
 	})
 	s.keymapPass(box, ctx)
+}
+
+// navVirtualList builds a virtualized ui.List with full listNav keyboard
+// support: navRows covers every visible tree row so ↑/↓/←/→ work off-screen,
+// while buildRow only constructs UI elements for rows in the viewport.
+func (s *Shell) navVirtualList(c *ui.Context, nav *listNav, state *ui.ListState, ctx keyContext, autoFocus bool, navRows []navRow, rowCount int, rowIndex func(key string) int, padTop, padX, padBottom float32, buildRow func(int)) {
+	nav.begin(s.navPass(), autoFocus)
+	nav.seed(navRows)
+	if nav.apply != "" {
+		if idx := rowIndex(nav.apply); idx >= 0 {
+			state.ScrollTo(idx, ui.Center)
+		}
+	}
+	list := ui.List(c, state, rowCount, buildRow).Grow(1).MinHeight(0).Padding(padTop, padX, padBottom).FocusGroup(ui.Vertical)
+	nav.finish(c)
+	s.keymapPass(list, ctx)
 }

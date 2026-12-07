@@ -28,15 +28,11 @@ func (s *Shell) filesToolView(c *ui.Context) {
 			s.filesSearchResults(c, root)
 			return
 		}
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			s.navList(c, &s.nav.files, keysFiles, true, ui.Column(c).FillWidth().Padding(4, sidebarGutter, 12), func() {
-				if s.filesGit.changedOnly {
-					s.renderChangedTree(c, s.filesChangeMarks().tree, 0)
-					return
-				}
-				s.renderDirectoryLevel(c, root, 0)
-			})
-		})
+		if s.filesGit.changedOnly {
+			s.renderChangedTreeList(c, s.filesChangeMarks().tree)
+			return
+		}
+		s.renderDirectoryList(c, root)
 	})
 }
 
@@ -233,113 +229,151 @@ func (s *Shell) filesIgnored(e filesview.Entry) bool {
 	return s.rightPanel.ignoredSet.Ignored(e.Name, e.RelPath)
 }
 
-// renderDirectoryLevel renders cached, filtered entries on the shared tree
-// grid; a cache miss schedules the background read and shows a loading
-// marker instead of blocking (GWB-003).
-func (s *Shell) renderDirectoryLevel(c *ui.Context, dir string, level int) {
+type filesTreeRowKind uint8
+
+const (
+	filesTreeRowEntry filesTreeRowKind = iota
+	filesTreeRowError
+	filesTreeRowLoading
+	filesTreeRowMuted
+)
+
+type filesTreeRow struct {
+	kind     filesTreeRowKind
+	level    int
+	dir      string
+	msg      string
+	entry    filesview.Entry
+	isDir    bool
+	expanded bool
+}
+
+func (s *Shell) collectDirectoryRows(dir string, level int, rows *[]filesTreeRow, navRows *[]navRow, keyIdx map[string]int) {
 	entries, ok := s.rightPanel.cachedDirEntries[dir]
 	if !ok {
 		if msg := s.rightPanel.dirErrors[dir]; msg != "" {
-			t := c.Theme()
-			ui.Row(c).FillWidth().Padding(2, 0, 2, treeGlyphX(level)).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, msg).FontSize(Typography().Micro).TextColor(t.Warning).SingleLine()
-				if sectionTextAction(c, T(c, "Retry"), T(c, "Try reading this folder again")).Clicked() {
-					delete(s.rightPanel.dirErrors, dir)
-					s.requestDirectory(dir)
-				}
-			})
+			*rows = append(*rows, filesTreeRow{kind: filesTreeRowError, level: level, dir: dir, msg: msg})
 			return
 		}
 		s.requestDirectory(dir)
 		if s.rightPanel.loadingDirs[dir] {
-			ui.Row(c).FillWidth().Padding(2, 0, 2, treeGlyphX(level)).Children(func() {
-				ui.Spinner(c).Size(10, 10)
-			})
+			*rows = append(*rows, filesTreeRow{kind: filesTreeRowLoading, level: level})
 		}
 		return
 	}
-
-	t := c.Theme()
-
 	switch visible := countVisible(entries, func(e filesview.Entry) bool { return s.filesIgnored(e) }); {
 	case len(entries) == 0:
-		filesMutedRow(c, T(c, "Empty"), level)
+		*rows = append(*rows, filesTreeRow{kind: filesTreeRowMuted, level: level, msg: "Empty"})
 		return
 	case visible == 0:
-		filesMutedRow(c, T(c, "Hidden by ignore rules"), level)
+		*rows = append(*rows, filesTreeRow{kind: filesTreeRowMuted, level: level, msg: "Hidden by ignore rules"})
 		return
 	}
-
-	marks := s.filesChangeMarks()
-	for _, entry := range entries {
-		e := entry
+	for _, e := range entries {
 		if s.filesIgnored(e) {
 			continue
 		}
-		// Symlinks to directories must not be recursively expanded (P1-05).
 		isDir := e.IsDir && !e.IsSymlink
 		isExpanded := s.rightPanel.expandedDirs[e.Path]
-
-		glyph, kind := iconFile, "File"
-		if isDir {
-			glyph, kind = iconFolder, "Folder"
-		}
-		changed := marks.files[e.Path]
-		dirHolds := isDir && marks.dirs[e.Path]
-		unsaved := !isDir && e.Path == s.edit.path && s.fileDirty()
-		row, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-			Key: "file:" + e.Path, Title: e.Name, Label: kind + " " + e.Name, Tooltip: e.Path, Level: level,
-			Folder: isDir, Expanded: isExpanded, Glyph: glyph,
-			Current: !isDir && s.rightPanel.selectedFilePath == e.Path, Dim: e.IsSymlink,
-			// The size shows on the hovered row and the open file (Selected
-			// wears the same face as Current), so names keep the full width.
-			Selected: !isDir && (s.rightPanel.selectedFilePath == e.Path || s.rightPanel.located == e.Path), Located: !isDir && s.rightPanel.located == e.Path, Flashing: !isDir && s.rightPanel.locateFlash == e.Path, TrailingOnDemand: changed == nil && !dirHolds && !unsaved, Motion: true,
-			Nav:  &s.nav.files,
-			Menu: func(m *ui.Menu) { s.filesRowMenu(m, e) },
-			Trailing: func() {
-				if unsaved {
-					filesUnsavedDot(c)
-				}
-				// A changed file wears its status tile, a folder holding a
-				// change a dot — both always on; the size shows on demand.
-				if changed != nil {
-					filesMark(c, changed)
-					return
-				}
-				if dirHolds {
-					filesDirDot(c)
-					return
-				}
-				// The size right-aligned, as the changes list puts its counts (on demand).
-				if !isDir && e.SizeBytes > 0 {
-					ui.Text(c, filesview.FormatFileSize(e.SizeBytes)).
-						Font(gdCodeFont()).FontSize(Typography().Micro).TextColor(t.TextMuted).Shrink(0)
-				} else if e.IsSymlink {
-					ui.Text(c, "→").Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Shrink(0)
-				}
-			},
+		key := "file:" + e.Path
+		keyIdx[key] = len(*rows)
+		*rows = append(*rows, filesTreeRow{kind: filesTreeRowEntry, level: level, entry: e, isDir: isDir, expanded: isExpanded})
+		*navRows = append(*navRows, navRow{
+			Key: key, Level: level, Folder: isDir, Expanded: isExpanded,
+			Pick: !isDir && (s.rightPanel.selectedFilePath == e.Path || s.rightPanel.located == e.Path),
 		})
+		if isDir && isExpanded {
+			s.collectDirectoryRows(e.Path, level+1, rows, navRows, keyIdx)
+		}
+	}
+}
 
-		if !isDir && s.rightPanel.locateScroll == e.Path {
-			row.ScrollIntoView()
+// renderDirectoryList renders cached, filtered entries inside a virtualized
+// ui.List so expanded repositories with thousands of files only build rows in
+// view (GWB-003).
+func (s *Shell) renderDirectoryList(c *ui.Context, root string) {
+	var rows []filesTreeRow
+	var navRows []navRow
+	keyIdx := map[string]int{}
+	s.collectDirectoryRows(root, 0, &rows, &navRows, keyIdx)
+	if s.rightPanel.locateScroll != "" {
+		if idx, ok := keyIdx["file:"+s.rightPanel.locateScroll]; ok {
+			s.rightPanel.filesList.ScrollTo(idx, ui.Center)
 			s.rightPanel.locateScroll = ""
 		}
-		if isDir {
-			if clicked {
-				s.rightPanel.expandedDirs[e.Path] = !isExpanded
-				if !isExpanded {
-					s.requestDirectory(e.Path)
+	}
+	t := c.Theme()
+	marks := s.filesChangeMarks()
+	s.navVirtualList(c, &s.nav.files, &s.rightPanel.filesList, keysFiles, true, navRows, len(rows), func(key string) int {
+		if idx, ok := keyIdx[key]; ok {
+			return idx
+		}
+		return -1
+	}, 4, sidebarGutter, 12, func(i int) {
+		r := rows[i]
+		switch r.kind {
+		case filesTreeRowError:
+			ui.Row(c).FillWidth().Padding(2, 0, 2, treeGlyphX(r.level)).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, r.msg).FontSize(Typography().Micro).TextColor(t.Warning).SingleLine()
+				if sectionTextAction(c, T(c, "Retry"), T(c, "Try reading this folder again")).Clicked() {
+					delete(s.rightPanel.dirErrors, r.dir)
+					s.requestDirectory(r.dir)
 				}
+			})
+		case filesTreeRowLoading:
+			ui.Row(c).FillWidth().Padding(2, 0, 2, treeGlyphX(r.level)).Children(func() {
+				ui.Spinner(c).Size(10, 10)
+			})
+		case filesTreeRowMuted:
+			filesMutedRow(c, T(c, r.msg), r.level)
+		case filesTreeRowEntry:
+			e := r.entry
+			glyph, kind := iconFile, "File"
+			if r.isDir {
+				glyph, kind = iconFolder, "Folder"
 			}
-			if isExpanded {
-				s.renderDirectoryLevel(c, e.Path, level+1)
-			}
-		} else {
-			if clicked {
+			changed := marks.files[e.Path]
+			dirHolds := r.isDir && marks.dirs[e.Path]
+			unsaved := !r.isDir && e.Path == s.edit.path && s.fileDirty()
+			_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
+				Key: "file:" + e.Path, Title: e.Name, Label: kind + " " + e.Name, Tooltip: e.Path, Level: r.level,
+				Folder: r.isDir, Expanded: r.expanded, Glyph: glyph,
+				Current: !r.isDir && s.rightPanel.selectedFilePath == e.Path, Dim: e.IsSymlink,
+				Selected: !r.isDir && (s.rightPanel.selectedFilePath == e.Path || s.rightPanel.located == e.Path), Located: !r.isDir && s.rightPanel.located == e.Path, Flashing: !r.isDir && s.rightPanel.locateFlash == e.Path, TrailingOnDemand: changed == nil && !dirHolds && !unsaved, Motion: true,
+				Nav:  &s.nav.files,
+				Menu: func(m *ui.Menu) { s.filesRowMenu(m, e) },
+				Trailing: func() {
+					if unsaved {
+						filesUnsavedDot(c)
+					}
+					if changed != nil {
+						filesMark(c, changed)
+						return
+					}
+					if dirHolds {
+						filesDirDot(c)
+						return
+					}
+					if !r.isDir && e.SizeBytes > 0 {
+						ui.Text(c, filesview.FormatFileSize(e.SizeBytes)).
+							Font(gdCodeFont()).FontSize(Typography().Micro).TextColor(t.TextMuted).Shrink(0)
+					} else if e.IsSymlink {
+						ui.Text(c, "→").Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Shrink(0)
+					}
+				},
+			})
+			if r.isDir {
+				if clicked {
+					s.rightPanel.expandedDirs[e.Path] = !r.expanded
+					if !r.expanded {
+						s.requestDirectory(e.Path)
+					}
+				}
+			} else if clicked {
 				s.openFilePreview(e.Path)
 			}
 		}
-	}
+	})
 }
 
 // countVisible is a tiny filter counter so the empty states can distinguish

@@ -62,6 +62,9 @@ type rightPanelState struct {
 	// reveal is the line a search hit asked the code view to show: applied
 	// when that file's text lands, or at once when it is already open.
 	reveal *filesReveal
+
+	filesList   ui.ListState
+	changedList ui.ListState
 }
 
 func defaultRightPanelState() rightPanelState {
