@@ -3,7 +3,7 @@ package nativeui
 /**
  * [INPUT]: MyGo 官方 plugins/terminal（Ghostty libghostty-vt，运行时加载，mygo build 放进 Contents/Resources）、shell.go 的 Shell 与舞台（frame.go stage）、window_repositories.go 的移除确认、dialogs.go 的单字段对话框（重命名）
  * [OUTPUT]: 底部终端（2026-11-13 决定第 (5) 条 In Solco Git；2026-12-07 设计稿 app-terminal 的本地部分）：每个仓库一组终端标签（会话），每个都是用户登录 shell、工作目录 = 仓库根或所选文件夹；四种形态 hidden / dock / max / min（⌃` 在 dock 与最小化条之间切换，⌃⇧` 新建，⌃⌥` 最大化 / 还原，× 只隐藏、会话继续跑）；关标签 / 重启 / 移除仓库 / 退出遇到还在跑的进程先问；窗口收起 / 仓库移除时全部结束
- * [POS]: 这是本应用自己的本地 shell，不是 Herdr 也不是第二个运行时：不持久化、不恢复、不记录终端字节，"随应用关闭"。插件没有"前台进程"接口，所以用一层 sh 包装先把自己的 pid 写到临时文件再 exec 成登录 shell（pid 不变），"有进程在跑" = 该 pid 有子进程（pgrep -P）。分栏（split）与 Herdr 还没有做（设计稿第二步）
+ * [POS]: 这是本应用自己的本地 shell，不是 Herdr 也不是第二个运行时：不持久化、不恢复、不记录终端字节，"随应用关闭"。插件没有"前台进程"接口，所以用一层 sh 包装先把自己的 pid 写到临时文件再 exec 成登录 shell（pid 不变），"有进程在跑" = 该 pid 有子进程（pgrep -P）。Herdr 引擎见 terminal_herdr.go（Herdr 标签 hx != nil：t 只是 attach 客户端，stop 只是分离）；分栏（split）还没有做
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,11 +68,16 @@ type termSession struct {
 	pidFile  string
 	busy     bool // a process runs under the shell, as of the last poll
 	focus    bool // the view takes the keyboard on the next frame
+
+	// hx is set when the tab is a Herdr tab: the shell lives in Herdr and t is
+	// only a client attached to it. connecting is a Herdr tab being made.
+	hx         *herdrTab
+	connecting bool
 }
 
 // label is the tab's name.
 func (x *termSession) label() string {
-	if x.name != "" {
+	if x.hx == nil && x.name != "" {
 		return x.name
 	}
 	return x.base
@@ -96,6 +101,12 @@ type termDrawer struct {
 
 	busyAt      time.Time // the last busy poll
 	busyPolling bool
+
+	// Herdr: the workspace the tabs live in, whether a workspace is being
+	// looked for, and why the local shell stands in for it.
+	hws     *herdrWorkspace
+	opening bool
+	note    string
 }
 
 // shown is whether the dock or the maximized terminal is up (the title band's
@@ -180,7 +191,11 @@ func (s *Shell) setTermMode(m termMode) {
 	if m == termDock || m == termMax {
 		if cur := s.term.cur(); cur != nil {
 			cur.focus = true
+			s.attachHerdr(cur)
 		}
+	}
+	if m != termHidden {
+		s.term.busyAt = time.Time{} // read the lights as it comes up
 	}
 	if s.w != nil {
 		s.w.refreshMenu()
@@ -277,10 +292,19 @@ func (d *termDrawer) freshBase() string {
 // newTerminal opens another tab running the login shell in dir and brings the
 // terminal up (a maximized one stays maximized).
 func (s *Shell) newTerminal(dir string) {
-	d := &s.term
 	if dir == "" {
 		dir = s.dir
 	}
+	if s.herdrWanted() {
+		s.newHerdrTerminal(dir)
+		return
+	}
+	s.newLocalTerminal(dir)
+}
+
+// newLocalTerminal is a tab on a login shell of our own.
+func (s *Shell) newLocalTerminal(dir string) {
+	d := &s.term
 	x := &termSession{id: d.nextID + 1, dir: dir}
 	d.nextID = x.id
 	x.base = d.freshBase()
@@ -365,6 +389,7 @@ func (s *Shell) closeTerminal() {
 	d.sessions, d.active = nil, 0
 	d.mode = termHidden
 	d.ask, d.askID = "", 0
+	d.hws, d.opening, d.note = nil, false, ""
 }
 
 // removeSession ends tab id; the terminal hides when it was the last one.
@@ -385,6 +410,7 @@ func (s *Shell) removeSession(id int) {
 	}
 	if cur := d.cur(); cur != nil {
 		cur.focus = true
+		s.attachHerdr(cur)
 	}
 }
 
@@ -394,13 +420,21 @@ func (s *Shell) activate(id int) {
 	if i, x := d.byID(id); x != nil {
 		d.active = i
 		x.focus = true
+		s.attachHerdr(x)
 	}
 }
 
 // sessionBusy reports a process still running under the tab's shell (a
-// command, an editor, a background job). It runs pgrep, so it is asked when the
-// user acts, never per frame.
-func sessionBusy(x *termSession) bool {
+// command, an editor, a background job). It runs pgrep (or asks Herdr), so it
+// is asked when the user acts, never per frame.
+func (s *Shell) sessionBusy(x *termSession) bool {
+	if x != nil && x.hx != nil {
+		return s.herdrBusy(x)
+	}
+	return localBusy(x)
+}
+
+func localBusy(x *termSession) bool {
 	if x == nil || x.t == nil || x.exited || x.pidFile == "" {
 		return false
 	}
@@ -418,60 +452,27 @@ func sessionBusy(x *termSession) bool {
 	return err == nil && len(strings.TrimSpace(string(out))) > 0
 }
 
-// termBusy is whether any tab has a process running (a repository's removal
-// and a quit ask on it).
+// termBusy is whether any local tab has a process running (a repository's
+// removal and a quit ask on it). Herdr tabs are not counted: leaving them does
+// not end them.
 func (s *Shell) termBusy() bool {
 	for _, x := range s.term.sessions {
-		if sessionBusy(x) {
+		if x.hx == nil && localBusy(x) {
 			return true
 		}
 	}
 	return false
 }
 
-// termBusyCount is how many tabs have a process running.
+// termBusyCount is how many local tabs have a process running.
 func (s *Shell) termBusyCount() int {
 	n := 0
 	for _, x := range s.term.sessions {
-		if sessionBusy(x) {
+		if x.hx == nil && localBusy(x) {
 			n++
 		}
 	}
 	return n
-}
-
-// pollTermBusy re-reads the tabs' running dots at most every termBusyEvery,
-// in the background; it is called from the frame while the terminal shows.
-func (s *Shell) pollTermBusy() {
-	d := &s.term
-	if d.busyPolling || len(d.sessions) == 0 || timeNow().Sub(d.busyAt) < termBusyEvery {
-		return
-	}
-	d.busyPolling, d.busyAt = true, timeNow()
-	sessions := append([]*termSession(nil), d.sessions...)
-	work := func() []bool {
-		out := make([]bool, len(sessions))
-		for i, x := range sessions {
-			out[i] = sessionBusy(x)
-		}
-		return out
-	}
-	apply := func(busy []bool) {
-		d.busyPolling = false
-		for i, x := range sessions {
-			if !x.closed {
-				x.busy = busy[i]
-			}
-		}
-	}
-	if s.win == nil && s.uiApplyOverride == nil {
-		apply(work())
-		return
-	}
-	go func() {
-		busy := work()
-		s.applyOnUI(func() { apply(busy) })
-	}()
 }
 
 // askTerminal raises the close-tab / restart sheet for tab id, or acts at once
@@ -482,7 +483,7 @@ func (s *Shell) askTerminal(kind string, id int) {
 	if x == nil {
 		return
 	}
-	if !sessionBusy(x) {
+	if !s.sessionBusy(x) {
 		s.doTerminal(kind, id)
 		return
 	}
@@ -492,11 +493,19 @@ func (s *Shell) askTerminal(kind string, id int) {
 func (s *Shell) doTerminal(kind string, id int) {
 	d := &s.term
 	d.ask, d.askID = "", 0
+	_, x := d.byID(id)
 	if kind == "restart" {
-		if _, x := d.byID(id); x != nil {
+		switch {
+		case x == nil:
+		case x.hx != nil:
+			s.reattachHerdr(x)
+		default:
 			s.startSession(x)
 		}
 		return
+	}
+	if x != nil && x.hx != nil {
+		s.closeHerdrTab(x) // ending the tab, not just leaving it
 	}
 	s.removeSession(id)
 }
@@ -507,7 +516,17 @@ func (s *Shell) renameSession(id, name string) {
 	if err != nil {
 		return
 	}
-	if _, x := s.term.byID(n); x != nil {
-		x.name = strings.TrimSpace(name)
+	_, x := s.term.byID(n)
+	if x == nil {
+		return
 	}
+	name = strings.TrimSpace(name)
+	if x.hx != nil {
+		if name != "" {
+			x.base = name
+			s.renameHerdrTab(x, name)
+		}
+		return
+	}
+	x.name = name
 }

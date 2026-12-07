@@ -1,11 +1,11 @@
 # nativeui/
 > L2 | 父级: ../../CLAUDE.md
 
-Solco Git 的全部呈现层；每个文件开头的 L3 头（`[INPUT]/[OUTPUT]/[POS]`，或首段说明）是该文件的完整说明，这里只按职责分组、一行一组。Git 与 Files 的数据读取与变更全部走 `solco-gitkit`，这里不跑第二条 `git` 路径，也没有 Herdr/Pane/终端（「仓库」只是本应用自己的仓库清单）。
+Solco Git 的全部呈现层；每个文件开头的 L3 头（`[INPUT]/[OUTPUT]/[POS]`，或首段说明）是该文件的完整说明，这里只按职责分组、一行一组。Git 与 Files 的数据读取与变更全部走 `solco-gitkit`，这里不跑第二条 `git` 路径，也没有 Pane（「仓库」只是本应用自己的仓库清单）；终端的 Herdr 引擎只是驱动用户自己的 herdr（见 `terminal_herdr.go`）。
 
 成员清单（按职责分组）
 
-窗口与仓库（Solco Git 自己的，Solco 里没有；「仓库清单」是本应用自己的，与 Herdr 的 workspace 无关）
+窗口与仓库（Solco Git 自己的，Solco 里没有；「仓库清单」是本应用自己的，与 Herdr 的 workspace 无关（Herdr 引擎按文件夹去匹配后者））
 - `window.go`：Window 状态机——仓库清单（同一仓库根只有一个）、移除确认（`removeAsk`）、偏好与最近列表、待处理链接队列、设置落盘与广播；每一种打开方式（⌘O、Quick Launch、拖放、`solcogit://` 链接、`open -a`、Recent、worktree）都收敛到 `OpenRepository`：新的就加入清单，并显示。
 - `window_repositories.go`：仓库清单的视图——侧栏页脚的仓库芯片（Solco 页脚设备芯片的样子，始终是当前仓库；点开向上弹出带搜索、有最大高度、超出滚动的列表，↵ 切换并刷新；侧栏收起时同一个下拉改在标题带里，两颗芯片只有一颗画下拉）、`repositoryLabels`（同名加父目录）、设置里的仓库管理（↑↓ 排序、移除、Add Repository…）、移除有草稿或在跑操作的仓库前的确认。
 - `window_nav.go`：Back / Forward——（仓库，视图）位置的历史栈（`navHistory`，每帧由 `Window.View` 记录，所以每条导航路径都进历史；上限 64、移除仓库时折掉它的位置、不落盘），侧栏带右缘的 Back/Forward 一对（Solco 同位同形，无处可去时是禁用脸；侧栏收起后落在侧栏钮旁）与 View 菜单的 ⌘[ / ⌘]；Commit 编辑器未收起时和其他导航一样被拦住。
@@ -17,7 +17,8 @@ Solco Git 的全部呈现层；每个文件开头的 L3 头（`[INPUT]/[OUTPUT]/
 - `window_dialogs.go`：不属于任何仓库的浮层（设置、移除仓库确认）；设置页是左侧导航 + 单页内容（Repositories、Appearance、Editor 含 Language servers、Terminal、AI Commit、Window & Git），对话框高度不随页变；当前页 `Window.settingsPage` 只在会话内保留。
 - `welcome.go`：零仓库页：复用资源包嵌入的应用图标，显示 Open Repository…（⌘O）、最近列表与拖入提示。
 - `quick_launch.go`：快开浮层的壳（Files / Text / Repos 三标签，切标签保留输入）与 Repos 标签：⇧⌘O，已开仓库与最近仓库的筛选列表（仓库下拉复用它的行与匹配）。
-- `terminal_drawer.go` / `terminal_dock.go`：底部终端（⌃` 开 / 折 / 回，⌃⇧` 新标签，⌃⌥` 最大化 / 还原）。逻辑与渲染分开：`termDrawer{mode(hidden/dock/max/min), sessions, active}`，每个 `termSession` 是一个用户登录 shell（工作目录 = 仓库根或所选文件夹；官方 plugins/terminal，库在 Contents/Resources）。标签条：图标、名称、运行点（忙=Working、退出≠0=Error、已退出=Muted、否则 Success）、×；＋ 与 ▾（新建、在文件夹新建、改名、重启）；引擎 chip「Local」；最大化 / 最小化 / 隐藏（× 只隐藏，进程继续跑）。最小化条 28 px：每个标签一个 chip 点了回到 dock，再加「N running」。关标签只结束那一个；有进程在跑先问（`askTerminal(kind, id)`），移除仓库 / 退出同；用 sh 包装写下 shell 的 pid 判断「有进程在跑」（插件没有这个接口），每 2 s 轮询一次（`pollTermBusy`）；每个会话有 `gen`，重启后旧回调作废。这是本应用自己的本地 shell，不是 Herdr、不持久化；分屏与 Herdr 引擎设计稿里有、尚未做
+- `terminal_drawer.go` / `terminal_dock.go`：底部终端（⌃` 开 / 折 / 回，⌃⇧` 新标签，⌃⌥` 最大化 / 还原）。逻辑与渲染分开：`termDrawer{mode(hidden/dock/max/min), sessions, active}`，每个 `termSession` 是一个用户登录 shell（工作目录 = 仓库根或所选文件夹；官方 plugins/terminal，库在 Contents/Resources）。标签条：图标、名称、运行点（忙=Working、退出≠0=Error、已退出=Muted、否则 Success）、×；＋ 与 ▾（新建、在文件夹新建、改名、重启）；引擎 chip「Local」；最大化 / 最小化 / 隐藏（× 只隐藏，进程继续跑）。最小化条 28 px：每个标签一个 chip 点了回到 dock，再加「N running」。关标签只结束那一个；有进程在跑先问（`askTerminal(kind, id)`），移除仓库 / 退出同；用 sh 包装写下 shell 的 pid 判断「有进程在跑」（插件没有这个接口），每 2 s 轮询一次（`pollTermBusy`）；每个会话有 `gen`，重启后旧回调作废。本地标签是本应用自己的 shell、不持久化；Herdr 标签见 `terminal_herdr.go`；分屏（pane split）设计稿里有、尚未做
+- `terminal_herdr.go` / `herdr_service.go`：Terminal 的 Herdr 引擎（默认：探测到 herdr 且版本 ≥0.9 就用；设置里选 Local shell、没装、版本不支持则本地。探测 = `probeHerdr`，由标题带的终端按钮每帧节流触发，所以首次打开终端时已知道，不会在第一个标签前再查一遍）。一个 Solco 标签 = 一个 Herdr tab，标签里跑 `herdr terminal attach <id> --takeover`（只是客户端，结束它只是分离）。打开终端时 `herdrLookup`：定位 herdr（`Window.herdrClient`，缓存、版本门 ≥0.9）→ 起 server（detach）→ 按文件夹找工作区并接管它全部 tab，没有就按设置创建（以文件夹名）或先问（`herdr-ws` 询问单）；＋ = 在该工作区开 tab；关标签 = 关 Herdr 的 tab、有前台进程先问；× 隐藏 / 退出 App / 移除仓库 = 分离（不计入「有进程」的询问）。每 2 s 一次（`pollTermBusy`）：process-info 给运行点，tab 列表对账（Herdr 里开关的 tab 这边跟着变，shell 退出则 tab 消失）。没装 → 静默本地（状态行给「Install Herdr to keep sessions…」）；版本不支持 / server 起不来 → 本地 shell + 状态行说明（`d.note` / 探测结果）。attach 懒启动（只有显示的那个标签）。一个 tab 多个 pane 时只显示聚焦的并说明；设置页的「Detected x」来自 `probeHerdr`（10 s 节流，不起任何东西）。测试用命名会话 `solco-git-test-*`，绝不碰 default；测试二进制的 `init` 把 `herdrLocate` 换成「没装」，只有 Herdr 测试自己换回真的
 - `quick_all.go`（2026-12-07）：搜索中心的 All 标签（⌘P 与标题搜索框的默认标签）——四个来源（提交 / 引用 / 文件 / 代码）各占 `quickOpenState.kids` 的一个子状态，各自用原标签的同一套同步（`quickSyncOne`），每组最多 4 行、带标题 / 数量 / ⌘1–⌘4 / "Show all"；↑↓ 在四组间连着走，↵ 按所选行的种类行动，预览随种类换；`quickScope` 把 ⌘1–⌘4 接到各标签，面板打开时菜单的 ⌘1–⌘3 也走它。标签顺序 All · Commits · Branches & tags · Files · Code · Repos（Code = 原 Text，⇧⌘F 仍开它）。测试 `quick_all_test.go`。
 - `quick_search.go`（2026-12-07）：搜索中心的 Commits 与 Branches & tags 标签——提交说明走 gitkit `SearchCommits`（逐词 / `#哈希前缀` / `@作者`，空输入列已读入的最新提交），引用在内存里按名字（前缀 / 子序列）找、当前分支排最前；↵ 切到 Commits 并选中该提交 / 在侧栏展开该引用并定位其指向的提交；命中位置用 `highlight.go` 标出。
 - `quick_open.go`：快开的 Files（⌘P，子序列排名、空输入列最近打开的）与 Text（⇧⌘F，内容搜索、停顿后才起进程）两标签：↑↓ / ↵ 打开（Text 落在命中行）、右侧只读预览（读前 256 KiB）；文件索引与侧栏搜索共用，不需要 fzf（2026-11-13 决定第 (3) 条）。
@@ -112,6 +113,7 @@ UI kit（复制自 Solco；`scripts/kit-parity.sh` 列出与 `../solco` 的差�
 - `list_focus_ring_test.go`：2026-11-16 侧栏列表行与分区标题被键盘走到时画蓝色焦点环（内缩 `treeRowRingInset`），鼠标点选不画环；变异：关掉行 / 标题的环各一条红灯。
 - `window_render_test.go`、`files_evidence_test.go`：与设计稿逐屏对照的 PNG 证据（设置 `SOLCOGIT_EVIDENCE` 才落盘）。
 - `terminal_solco_test.go`：终端归属的合同——默认是抽屉；选 In Solco 后 ⌃` / 按钮 / View 菜单项把仓库根交给 Solco 且不开抽屉；Solco 没装就说明、不悄悄退回抽屉；设置页的二选一写进偏好、菜单项与按钮随之改；去掉归属判断 / 没装时回退 / 换目录三个变异必红。
+- `terminal_herdr_test.go`：真实 herdr 的命名会话（取不到则跳过）：选 Herdr 在文件夹的工作区里开 tab 并 attach、离开只分离且重开接回同一个 pane / shell、＋ 与改名落到 Herdr、运行点来自 Herdr、关忙碌标签先问且 Cancel 不动 / 确认真关 Herdr 的 tab、Herdr 里开关的 tab 对账、shell 退出标签消失、找不到 herdr 落回本地并说明、先问模式两个选择、设置页「Detected x」。
 - `terminal_drawer_test.go`：shell 在仓库根起、pid 就是 shell 的 pid、⌃` 折叠保留 shell；多标签各自一个 shell（编号、在文件夹开、关中间那个只结束它、改名 / 空名还原）；隐藏 / 最大化（页面让位）/ 最小化条（chip 回 dock、N running）；关标签无进程直接结束、有进程先问（Cancel 不动、确认才杀）；View 菜单两项与快捷键表；移除仓库、退出有进程先问；shell 退出后显示退出码。取不到终端库时整组跳过。
 - `quick_open_test.go`：Files 排名与 ↵ 打开、名字命中先于文件夹命中、空输入列最近打开的与无命中说明、Text 落在命中行与不足两字不搜、切标签保留输入、无仓库时落在 Repos；预览 / 排名 / ↵ 打开做过变异检查。
 - `files_edit_test.go`：默认只读与铅笔、原子写盘（CRLF / 权限 / 无残留）、符号链接与仓库边界、写失败不动原文件、Git 写操作与切文件前先问（Cancel / Save / Discard 三条路）、磁盘被改写的三种处理与 Save 自查、不可编辑的文件、退出与移除仓库的确认、重命名 / 删除拒绝；每条规则做过变异检查。

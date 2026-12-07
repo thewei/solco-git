@@ -223,11 +223,14 @@ func (w *Window) languageGroup(c *ui.Context, cfg settings.Settings) {
 	)
 }
 
-// terminalGroup is Settings → Terminal: whose terminal Open Terminal (⌃`) is.
-// In Solco Git is this app's own drawer; In Solco hands the repository to
-// Solco, where Herdr owns the terminal.
+// terminalGroup is Settings → Terminal: which engine runs the tabs (local
+// shells, or Herdr's workspace), what was found of Herdr, how a repository is
+// matched to its workspace, and whose terminal Open Terminal (⌃`) is. In Solco
+// Git is this app's own terminal; In Solco hands the repository to Solco.
 func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
-	inSolco := cfg.Workbench.TerminalInSolco
+	w.probeHerdr()
+	wb := cfg.Workbench
+	inSolco := wb.TerminalInSolco
 	note := tNow("Tabs run your login shell in the repository folder. Hiding the terminal keeps them running; closing a tab or quitting ends its processes. Nothing is restored.")
 	if inSolco {
 		note = tNow("Open Terminal hands the repository to Solco, where Herdr owns the terminal. Solco Git draws no terminal of its own.")
@@ -235,7 +238,54 @@ func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 			note = tNow("Solco isn't installed, so Open Terminal does nothing until you install it or choose In Solco Git.")
 		}
 	}
+	engineNote := tNow("Local shells end with the app. Herdr keeps them: sessions survive quitting, and the same tabs show up in Herdr.")
+	info, found := w.herdrInfo()
+	state := w.herdr
+	herdrNote, herdrPill, tone := tNow("Looking for Herdr…"), "", ToneMuted
+	switch {
+	case !state.probed:
+	case !found:
+		herdrNote, herdrPill = tNow("Not installed. Solco Git never installs or updates Herdr."), tNow("Not installed")
+	case !state.supported:
+		herdrNote = tNowf("Found at {0}, but version {1} is older than the one Solco Git was checked against.", info.Path, info.Version)
+		herdrPill, tone = tNowf("Unsupported {0}", info.Version), ToneWarning
+	case state.status.Running:
+		herdrNote = tNowf("Found at {0} · server running · {1:workspace|workspaces}", info.Path, state.status.Workspaces)
+		herdrPill, tone = tNowf("Detected {0}", info.Version), ToneSuccess
+	default:
+		herdrNote = tNowf("Found at {0} · server not running; it starts when you open the terminal.", info.Path)
+		herdrPill, tone = tNowf("Detected {0}", info.Version), ToneSuccess
+	}
 	settingsGroup(c, T(c, "Terminal"),
+		row(T(c, "Engine"), engineNote, func() {
+			// Herdr is the default; a Mac without it shows (and gets) Local shell.
+			chosen := 0
+			if wb.TerminalLocal || (state.probed && !state.supported) {
+				chosen = 1
+			}
+			if segmentedControl(c, &chosen, T(c, "Herdr"), T(c, "Local shell")).Label(T(c, "Engine")).Changed() {
+				w.change(func(v *settings.Settings) { v.Workbench.TerminalLocal = chosen == 1 })
+			}
+		}),
+		row(T(c, "Herdr"), herdrNote, func() {
+			if herdrPill != "" {
+				statusPill(c, herdrPill, tone)
+			}
+		}),
+		row(T(c, "Reuse this repository's workspace"), T(c, "Matched by folder: tabs and panes you open here appear in the Herdr workspace opened in the same folder, and the other way round."), func() {
+			if on, changed := settingSwitch(c, T(c, "Reuse this repository's workspace"), !wb.HerdrNoReuse); changed {
+				w.change(func(v *settings.Settings) { v.Workbench.HerdrNoReuse = !on })
+			}
+		}),
+		row(T(c, "When there is none"), T(c, "Create a workspace named after the folder, or ask first."), func() {
+			chosen := 0
+			if wb.HerdrAskFirst {
+				chosen = 1
+			}
+			if segmentedControl(c, &chosen, T(c, "Create"), T(c, "Ask")).Label(T(c, "When there is none")).Changed() {
+				w.change(func(v *settings.Settings) { v.Workbench.HerdrAskFirst = chosen == 1 })
+			}
+		}),
 		row(T(c, "Where Open Terminal goes"), note, func() {
 			chosen := 0
 			if inSolco {

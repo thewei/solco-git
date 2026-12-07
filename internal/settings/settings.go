@@ -88,6 +88,16 @@ type WorkbenchSettings struct {
 	// terminal) instead of this app's own drawer; stored this way round so the
 	// default is the drawer (2026-11-13 decision, item 5).
 	TerminalInSolco bool `json:"terminal_in_solco,omitempty"`
+	// TerminalLocal keeps this app's terminal tabs on local shells even when
+	// Herdr is installed; stored this way round so the default is Herdr when it
+	// is found, and a local shell when it is not (2026-12-07 decision).
+	TerminalLocal bool `json:"terminal_local,omitempty"`
+	// HerdrNoReuse stops matching a repository to the Herdr workspace opened
+	// in its folder; stored the other way round so reuse is the default.
+	HerdrNoReuse bool `json:"herdr_no_reuse,omitempty"`
+	// HerdrAskFirst asks before creating a workspace when Herdr has none for
+	// the folder; the default is to create one named after the folder.
+	HerdrAskFirst bool `json:"herdr_ask_first,omitempty"`
 	// FormatOnSave formats the open file through its language server before ⌘S
 	// and the Save button write it. Off by default: formatting only happens
 	// when the user chose it (2026-11-13 decision, item 4).

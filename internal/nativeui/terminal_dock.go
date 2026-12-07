@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: terminal_drawer.go 的会话与形态、gorex_style.go 的图标按钮、design_system.go 的状态色、dialogs.go 的单字段对话框、window.go 的文件夹选择
- * [OUTPUT]: 终端的画面（设计稿 app-terminal）：dock / 最大化共用的「标签条 + 终端 + 状态行」（标签：图标、名字、运行点、×；＋ 与 ▾ 菜单：New Terminal / in Folder… / Rename Tab… / Restart Terminal；引擎徽标 Local；最大化 / 还原、最小化、× 隐藏）、最小化的单行条（标签 chip 点一下回到 dock）、关标签 / 重启前的询问、标题带的终端按钮
+ * [OUTPUT]: 终端的画面（设计稿 app-terminal）：dock / 最大化共用的「标签条 + 终端 + 状态行」（标签：图标、名字、运行点、×；＋ 与 ▾ 菜单：New Terminal / in Folder… / Rename Tab… / Restart Terminal；引擎徽标 Local / herdr · 工作区；最大化 / 还原、最小化、× 隐藏）、最小化的单行条（标签 chip 点一下回到 dock）、关标签 / 重启前的询问、标题带的终端按钮
  * [POS]: 只画界面；会话、形态切换、pgrep 都在 terminal_drawer.go。× 只是隐藏，会话继续跑；关某个标签才结束它的 shell
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -59,6 +59,8 @@ func (s *Shell) termPanel(c *ui.Context) {
 	cur := d.cur()
 	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 		switch {
+		case cur == nil && d.opening, cur != nil && cur.connecting:
+			ui.Text(c, T(c, "Connecting to Herdr…")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S, 12)
 		case cur == nil:
 		case cur.err != "":
 			ui.Text(c, cur.err).FontSize(Typography().Caption).TextColor(t.Danger).Padding(Spacing().S, 12)
@@ -82,6 +84,10 @@ func (s *Shell) termDot(c *ui.Context, x *termSession) {
 	tokens := s.tokens(t.Dark)
 	tone := ToneSuccess
 	switch {
+	case x.connecting:
+		tone = ToneMuted
+	case x.exited && x.hx != nil:
+		tone = ToneWarning
 	case x.exited && x.exitCode != 0:
 		tone = ToneError
 	case x.exited:
@@ -116,6 +122,9 @@ func (s *Shell) termTabs(c *ui.Context) {
 						weight = WeightSemibold
 					}
 					ui.Text(c, x.label()).FontSize(Typography().BodySmall).FontWeight(weight).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
+					if x.hx != nil && x.hx.panes > 1 {
+						ui.Text(c, strconv.Itoa(x.hx.panes)).FontSize(Typography().Micro).TextColor(t.TextMuted).SingleLine().PassThrough()
+					}
 					s.termDot(c, x)
 				})
 				tip := x.title
@@ -150,7 +159,7 @@ func (s *Shell) termTabs(c *ui.Context) {
 					s.openTextDialog("term-rename", strconv.Itoa(cur.id), tNow("Rename Tab"), tNow("Tab name"), cur.label())
 					s.dialogAction = "Rename"
 				}
-				if m.Item(T(c, "Restart Terminal")).Chosen() {
+				if cur.hx == nil && m.Item(T(c, "Restart Terminal")).Chosen() {
 					s.askTerminal("restart", cur.id)
 				}
 			}
@@ -182,10 +191,24 @@ func (s *Shell) termTabs(c *ui.Context) {
 	})
 }
 
-// termEngineChip says whose shell this is: Solco Git's own, ending with the app.
+// termEngineChip says whose shell this is: Herdr's workspace, or Solco Git's
+// own shell that ends with the app.
 func (s *Shell) termEngineChip(c *ui.Context) {
 	t := c.Theme()
 	tokens := s.tokens(t.Dark)
+	d := &s.term
+	if cur := d.cur(); cur != nil && cur.hx != nil && d.hws != nil {
+		label := "herdr · " + d.hws.label
+		chip := ui.Row(c).Height(20).Padding(0, 7).Gap(4).AlignItems(ui.Center).Radius(Radius().Pill).Shrink(1).MinWidth(0).
+			Background(tokens.StatusBackground(ToneInfo, t.Dark)).Children(func() {
+			ui.Icon(c, iconTerminal).Size(12, 12).TextColor(tokens.StatusColor(ToneInfo, t.Dark)).Shrink(0)
+			ui.Text(c, label).FontSize(Typography().Caption).FontWeight(WeightMedium).TextColor(tokens.StatusColor(ToneInfo, t.Dark)).
+				SingleLine().Ellipsis("…").MinWidth(0)
+		})
+		info, _ := s.w.herdrInfo()
+		tipped(c, chip, tNowf("Herdr {0} · workspace {1}", info.Version, d.hws.label))
+		return
+	}
 	chip := ui.Row(c).Height(20).Padding(0, 7).Gap(4).AlignItems(ui.Center).Radius(Radius().Pill).Shrink(0).
 		Background(tokens.SidebarSelect).Children(func() {
 		ui.Icon(c, iconTerminal).Size(12, 12).TextColor(t.TextMuted)
@@ -194,22 +217,62 @@ func (s *Shell) termEngineChip(c *ui.Context) {
 	tipped(c, chip, T(c, "Local shell · closes with the app"))
 }
 
-// termStatus is the line under the terminal.
+// termStatus is the line under the terminal: what the tab runs on, and — for a
+// local shell — the way to Herdr.
 func (s *Shell) termStatus(c *ui.Context, cur *termSession) {
+	d := &s.term
 	t := c.Theme()
 	tokens := s.tokens(t.Dark)
+	caption := func(text string) {
+		ui.Text(c, text).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0)
+	}
 	ui.Row(c).FillWidth().Height(26).Shrink(0).Padding(0, 12).Gap(6).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(tokens.BorderSubtle).Children(func() {
 		ui.Icon(c, iconInfo).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
-		if cur != nil && cur.exited {
-			ui.Text(c, tNowf("exited {0}", strconv.Itoa(cur.exitCode))).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+		switch {
+		case cur != nil && cur.hx != nil && cur.exited:
+			caption(T(c, "Disconnected from Herdr"))
+			if compactButton(c, T(c, "Reattach")).KeepFocus().Clicked() {
+				s.doTerminal("restart", cur.id)
+			}
+		case cur != nil && cur.hx != nil && d.hws != nil:
+			line := tNowf("workspace {0} · {1:tab|tabs} · {2:pane|panes}", d.hws.label, max(d.hws.tabs, len(d.sessions)), max(d.hws.panes, len(d.sessions)))
+			if d.hws.created {
+				line += " · " + tNow("opened by Solco")
+			}
+			if cur.hx.panes > 1 {
+				line += " · " + tNowf("showing 1 of {0} panes", cur.hx.panes)
+			}
+			caption(line)
+			ui.Spacer(c)
+			caption(T(c, "Sessions keep running when you quit"))
+		case cur != nil && cur.exited:
+			caption(tNowf("exited {0}", strconv.Itoa(cur.exitCode)))
 			if compactButton(c, T(c, "Restart")).KeepFocus().Clicked() {
 				s.askTerminal("restart", cur.id)
 			}
-			return
+		default:
+			note := d.note
+			if note == "" && s.w != nil && !s.settings.Workbench.TerminalLocal && s.w.herdr.probed && !s.w.herdr.supported {
+				if info, found := s.w.herdrInfo(); found {
+					note = tNowf("Herdr {0} is older than Solco Git supports — using the local shell.", info.Version)
+				}
+			}
+			if note != "" {
+				caption(note)
+			} else {
+				caption(T(c, "Local shell · closes with the app."))
+			}
+			if s.w != nil {
+				label := T(c, "Install Herdr to keep sessions…")
+				if note != "" {
+					label = T(c, "Terminal settings…")
+				}
+				if compactButton(c, label).KeepFocus().Clicked() {
+					s.w.openSettingsAt(settingsPageTerminal)
+				}
+			}
 		}
-		ui.Text(c, T(c, "Local shell · closes with the app.")).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().
-			Ellipsis("…").MinWidth(0)
 	})
 }
 
@@ -280,6 +343,16 @@ func (s *Shell) terminalAsk(c *ui.Context) {
 	if d.ask == "" {
 		return
 	}
+	if d.ask == "herdr-ws" {
+		open := true
+		msg := tNowf("Herdr has no workspace for this folder yet. Create “{0}” in Herdr, or use the local shell.", d.hws.label)
+		if ui.AlertDialog(c, &open, tNow("Create a Herdr workspace?"), msg, tNow("Create Workspace"), T(c, "Use Local Shell")) == 0 {
+			s.createHerdrWorkspace()
+		} else if !open {
+			s.declineHerdrWorkspace()
+		}
+		return
+	}
 	title, verb := tNow("Close the terminal?"), tNow("Close Terminal")
 	if d.ask == "restart" {
 		title, verb = tNow("Restart the terminal?"), tNow("Restart Terminal")
@@ -299,6 +372,9 @@ func (s *Shell) terminalAsk(c *ui.Context) {
 // hide it — or "Open in Solco" when that is where the terminal lives (disabled,
 // with the reason, while Solco is not installed).
 func (s *Shell) terminalToggle(c *ui.Context) {
+	if s.w != nil {
+		s.w.probeHerdr() // throttled; the first frame finds out whether Herdr is there
+	}
 	k := gorexColorsOf(c.Theme().Dark)
 	if s.terminalInSolco() {
 		if !s.solcoLink().Available() {

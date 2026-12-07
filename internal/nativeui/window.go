@@ -58,6 +58,8 @@ type Window struct {
 	servers languageServers
 	// ai is the Keychain key cache and Test connection of AI Commit (ai_service.go).
 	ai *aiService
+	// herdr is what this window knows of the user's Herdr (terminal engine).
+	herdr *herdrService
 
 	setMu    sync.Mutex // serializes read-modify-write of the preferences
 	settings settings.Settings
@@ -137,6 +139,7 @@ func NewWindow(store settings.Store) *Window {
 		runner:   &gitworkbench.Runner{},
 		solco:    platform.NewSolcoLink(),
 		ai:       newAIService(),
+		herdr:    &herdrService{},
 		active:   -1,
 		nextID:   1,
 		sidebarW: sidebarWidth,

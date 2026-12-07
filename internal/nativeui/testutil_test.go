@@ -8,6 +8,7 @@ package nativeui
  */
 
 import (
+	"context"
 	"image/png"
 	"os"
 	"os/exec"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/thewei/solco-git/internal/herdr"
 	"github.com/thewei/solco-git/internal/settings"
 )
 
@@ -124,6 +126,12 @@ func (p *uiPump) until(t *testing.T, what string, cond func() bool) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+// No test finds the user's real Herdr by accident (it would open workspaces in
+// their default session); the Herdr tests ask for the real one on purpose.
+func init() {
+	herdrLocate = func(context.Context) (herdr.Info, error) { return herdr.Info{}, herdr.ErrNotFound }
 }
 
 // newTestWindow is a window on an in-memory store with no native window.

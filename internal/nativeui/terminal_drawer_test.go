@@ -83,10 +83,10 @@ func TestTerminalRunsTheShellInTheRepositoryRootAndItsPidIsTheShells(t *testing.
 }
 
 // runSleep starts a long foreground command in tab x and waits until the shell has it.
-func runSleep(t *testing.T, pump *uiPump, x *termSession, seconds string) {
+func runSleep(t *testing.T, pump *uiPump, sh *Shell, x *termSession, seconds string) {
 	t.Helper()
 	x.t.Send([]byte("sleep " + seconds + "\n"))
-	pump.until(t, "the process to run", func() bool { return sessionBusy(x) })
+	pump.until(t, "the process to run", func() bool { return sh.sessionBusy(x) })
 }
 
 func sleeping(seconds string) bool {
@@ -107,7 +107,7 @@ func TestClosingATabAsksOnlyWhileItsProcessRuns(t *testing.T) {
 	settle(tt, pump, 3)
 	cur := d.cur()
 	up(t, pump, cur)
-	runSleep(t, pump, cur, "31.71")
+	runSleep(t, pump, sh, cur, "31.71")
 	sh.askTerminal("close", cur.id)
 	settle(tt, pump, 3)
 	if d.ask != "close" || !tt.HasText("Close the terminal?") {
@@ -235,7 +235,7 @@ func TestTerminalModesHideMaximizeAndFold(t *testing.T) {
 	sh.newTerminal("")
 	second := d.cur()
 	up(t, pump, second)
-	runSleep(t, pump, second, "31.74")
+	runSleep(t, pump, sh, second, "31.74")
 
 	if !tt.HasText("Staged Files") {
 		t.Fatalf("the page is there under the dock: %q", tt.Texts())
@@ -357,7 +357,7 @@ func TestRemovingARepositoryAsksWhileATerminalRuns(t *testing.T) {
 	sh2.newTerminal("") // the one running is the second tab: any tab holds the removal
 	up(t, pump, sh2.term.sessions[0])
 	up(t, pump, sh2.term.sessions[1])
-	runSleep(t, pump, sh2.term.sessions[1], "31.72")
+	runSleep(t, pump, sh2, sh2.term.sessions[1], "31.72")
 	w.requestRemoveRepository(w.indexOfID(w.repositories[w.active].id))
 	if w.removeAsk == 0 || len(w.repositories) != 1 {
 		t.Fatalf("a running process holds the removal: ask=%d repositories=%d", w.removeAsk, len(w.repositories))
@@ -383,7 +383,7 @@ func TestQuitAsksWhileATerminalProcessRunsAndNotWhenIdle(t *testing.T) {
 	if w.QuitNeedsAsk() {
 		t.Fatal("an idle shell does not hold a quit")
 	}
-	runSleep(t, pump, cur, "31.73")
+	runSleep(t, pump, sh, cur, "31.73")
 	if !w.QuitNeedsAsk() || w.BusyTerminals() != 1 {
 		t.Fatalf("a running process holds the quit: busy=%d", w.BusyTerminals())
 	}
