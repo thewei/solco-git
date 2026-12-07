@@ -351,15 +351,16 @@ func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 			Query: &s.gitCommitFilter, Open: &s.gitCommitSearchOpen, Label: "Search commits", Button: "Search commit list",
 		}, 12, func() {
 			s.commitFilterButton(c)
-			summary := plural(len(s.git.commits), "commit", "commits")
+			summary := commitsSummary(c.Locale(), len(s.git.commits), s.git.commitTotal, -1)
 			switch {
 			case s.commitFilterOn():
+				// Git's own filter reads its own list: its size is all that is known.
 				summary = plural(len(s.filteredCommits()), "commit", "commits")
 				if s.gitMore.cfilter.loading {
 					summary = "Filtering…"
 				}
 			case strings.TrimSpace(s.gitCommitFilter) != "":
-				summary = itoa(len(s.filteredCommits())) + " of " + summary
+				summary = commitsSummary(c.Locale(), len(s.git.commits), s.git.commitTotal, len(s.filteredCommits()))
 			}
 			ui.Text(c, summary).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 			if s.commitFilterOn() {
@@ -378,7 +379,7 @@ func (s *Shell) gitCommitHistoryPane(c *ui.Context) {
 				}
 			}
 		})
-		s.gitCommitColumnHead(c)
+		s.commitsTableHead(c)
 		s.commitsPane(c, gdPaletteFor(t))
 	})
 }

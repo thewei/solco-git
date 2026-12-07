@@ -154,14 +154,14 @@ func TestQuickMatchRangesMarkWhatMadeTheRowAHit(t *testing.T) {
 		{"a/Readme.MD", "readme", "Readme"},               // case is folded, the original text is marked
 		{"src/main.go", "ain.g", "ain.g"},                 // a substring with punctuation
 	} {
-		if got := text(c.path, quickMatchRanges(c.path, c.query)); got != c.want {
+		if got := text(c.path, pathMatchRanges(c.path, c.query)); got != c.want {
 			t.Errorf("%q in %q marks %q, want %q", c.query, c.path, got, c.want)
 		}
 	}
-	if got := quickMatchRanges("İstanbul/x.go", "x"); got != nil {
+	if got := pathMatchRanges("İstanbul/x.go", "x"); got != nil {
 		t.Errorf("a path whose case folding moves offsets is not marked: %v", got)
 	}
-	if got := quickTextRanges("Needle in a NEEDLE", "needle"); len(got) != 2 || got[0] != [2]int{0, 6} || got[1] != [2]int{12, 18} {
+	if got := textMatchRanges("Needle in a NEEDLE", "needle"); len(got) != 2 || got[0] != [2]int{0, 6} || got[1] != [2]int{12, 18} {
 		t.Errorf("every occurrence of a text query: %v", got)
 	}
 }

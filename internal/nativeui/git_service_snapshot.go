@@ -216,6 +216,7 @@ func (s *Shell) loadBranches() {
 		remotes, remErr := s.git.runner.ListRemotes(ctx, root)
 		submodules, subErr := s.git.runner.ListSubmodules(ctx, root)
 		commits, commitErr := s.git.runner.ListCommitGraph(ctx, root, graphQuery)
+		commitTotal, totalErr := s.git.runner.CountCommitGraph(ctx, root, graphQuery)
 		sequencer, sequencerErr := s.git.runner.SequencerState(ctx, root)
 		for _, part := range []struct {
 			name string
@@ -270,6 +271,9 @@ func (s *Shell) loadBranches() {
 			// one began owns the list.
 			if commitErr == nil && s.git.graphGen.Load() == graphGen {
 				s.git.commits = commits
+				if totalErr == nil {
+					s.git.commitTotal = commitTotal
+				}
 			} else {
 				commits = s.git.commits
 			}

@@ -167,6 +167,7 @@ func normalizeSettings(cfg settings.Settings) settings.Settings {
 	default:
 		cfg.General.Appearance = "system"
 	}
+	cfg.General.Language = normalizeLanguage(cfg.General.Language)
 	switch cfg.General.Density {
 	case "", "compact", "default", "comfortable":
 	default:
@@ -211,6 +212,7 @@ func (w *Window) AttachWindow(win *mygo.Window) {
 	w.win = win
 	w.syncThemeSource()
 	w.syncWindowOpacity()
+	w.syncLanguage()
 	mygo.Theme.OnUpdated(func() {
 		w.onUI(func() {
 			w.syncTerminalsTheme()

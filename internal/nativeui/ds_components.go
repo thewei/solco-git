@@ -430,6 +430,15 @@ func countBadge(c *ui.Context, text string, ink, wash ui.Color) ui.Element {
 	return row
 }
 
+// actionCountBadge is countBadge in the solid accent family: a count that is
+// something to do (Pull n, Push n). The chrome's accent is otherwise kept for
+// focus, primary buttons and links; this is the one deliberate exception
+// (2026-12-07 UI v2, "numbers are either facts or actions").
+func actionCountBadge(c *ui.Context, text string) ui.Element {
+	r := designRoles(c.Theme().Dark)
+	return countBadge(c, text, r.OnAccent, r.Accent)
+}
+
 // neutralCountBadge is countBadge in the muted family: the tone of a count that
 // carries no judgement (items in a section, hidden rows).
 func neutralCountBadge(c *ui.Context, text string) ui.Element {

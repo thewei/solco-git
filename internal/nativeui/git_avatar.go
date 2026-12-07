@@ -40,7 +40,7 @@ func authorAvatar(c *ui.Context, name string, size float32) {
 	})
 }
 
-// The Commits list's right-hand columns. Rows and the column head read the
+// The Commits list's default column widths (commits_table.go owns the columns). Rows and the column head read the
 // same numbers, so a label always sits over its values.
 const (
 	commitAuthorColW float32 = 90
@@ -53,31 +53,3 @@ const (
 	commitRowGap      float32 = 8
 	commitRowInset    float32 = 16 // list padding 8 + row padding 8
 )
-
-// gitCommitColumnHead labels the list's columns. The author and date columns
-// drop at the same widths as the rows' (gitCommitsShowAuthor/Age).
-func (s *Shell) gitCommitColumnHead(c *ui.Context) {
-	t := c.Theme()
-	windowW, _ := c.Size()
-	centerW := s.gitCenterWidth(windowW)
-	label := func(text string, w float32) {
-		ui.Text(c, text).FontSize(Typography().Micro).FontWeight(WeightMedium).TextColor(t.TextMuted).
-			Width(w).SingleLine()
-	}
-	ui.Column(c).FillWidth().Shrink(0).Children(func() {
-		ui.Row(c).FillWidth().Height(22).Padding(0, commitRowInset).Gap(commitRowGap).AlignItems(ui.Center).Children(func() {
-			// The graph and chips share the subject's column: the head names
-			// the whole stretch before the author.
-			ui.Text(c, "Subject").FontSize(Typography().Micro).FontWeight(WeightMedium).TextColor(t.TextMuted).
-				Grow(1).MinWidth(0).SingleLine()
-			if centerW >= gitCommitsShowAuthor {
-				label("Author", commitAuthorColW)
-			}
-			label("Commit", commitHashColW)
-			if centerW >= gitCommitsShowAge {
-				label("Date", commitDateColW)
-			}
-		})
-		ui.Box(c).FillWidth().Height(1).Background(t.Border.Alpha(0.6)).PassThrough()
-	})
-}

@@ -140,13 +140,18 @@ func (s *Shell) showAllInGraph() {
 	s.setGraphHidden(slices.Clone(s.graphHiddenList()), false)
 }
 
-// loadMoreCommits expands the commit graph window by one page and reloads.
+// loadMoreCommits widens the commit graph window and reloads: it doubles, so
+// reaching the end of a long history takes a handful of reads rather than one
+// per screen (each read is one `git log` over the whole window).
 func (s *Shell) loadMoreCommits() {
 	if s.git == nil || s.git.root == "" || s.git.commitsLoading {
 		return
 	}
 	cur := s.graphWindow()
-	next := min(cur+gitGraphDefaultWindow, gitworkbench.MaxGraphLimit)
+	if total := s.git.commitTotal; total > 0 && len(s.git.commits) >= total {
+		return // everything is loaded
+	}
+	next := min(cur+max(cur, gitGraphDefaultWindow), gitworkbench.MaxGraphLimit)
 	if next <= cur {
 		return
 	}
@@ -167,7 +172,9 @@ func (s *Shell) loadCommitGraph(after func()) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout*2)
 		defer cancel()
-		commits, err := s.git.runner.ListCommitGraph(ctx, root, gitworkbench.GraphQuery{Limit: limit, Hidden: hidden})
+		q := gitworkbench.GraphQuery{Limit: limit, Hidden: hidden}
+		commits, err := s.git.runner.ListCommitGraph(ctx, root, q)
+		total, totalErr := s.git.runner.CountCommitGraph(ctx, root, q)
 		s.applyGuarded(s.git.graphGen.Load, gen, func() {
 			if s.git != nil {
 				s.git.commitsLoading = false
@@ -176,6 +183,9 @@ func (s *Shell) loadCommitGraph(after func()) {
 				return
 			}
 			s.git.commits = commits
+			if totalErr == nil {
+				s.git.commitTotal = total
+			}
 			if after != nil {
 				after()
 			}

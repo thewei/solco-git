@@ -105,7 +105,7 @@ func (s *Shell) recoveryRow(c *ui.Context, op gitworkbench.Operation) {
 			ui.Text(c, kind).FontSize(Typography().Caption).FontWeight(WeightMedium).TextColor(t.TextMuted).SingleLine()
 		})
 		ui.Text(c, summary).FontSize(Typography().Body).Grow(1).MinWidth(0).SingleLine()
-		ui.Text(c, gdRelativeTime(op.Created())).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
+		ui.Text(c, gdRelativeTime(c.Locale(), op.Created())).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
 			Width(72).TextAlign(ui.End).Shrink(0).SingleLine()
 		label := "Recover"
 		if op.UndoneAt != 0 {

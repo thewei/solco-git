@@ -17,6 +17,8 @@ func sample() Settings {
 	s.Workbench.SplitDiff = true
 	s.Workbench.GraphHidden = map[string][]string{"/r/app": {"refs/heads/old"}}
 	s.Workbench.TreeFolds = map[string]map[string]bool{"/r/app": {"Tags": true}}
+	s.General.Language = "zh-Hans"
+	s.Workbench.Tables = map[string]TableSettings{"commits": {Widths: map[string]int{"author": 152}, SortColumn: "date", SortDesc: true, Hidden: []string{"commit"}}}
 	s.Window.Repositories = []RepositorySettings{{Root: "/r/app", View: "files"}, {Root: "/r/tool", View: "commits"}}
 	s.Window.Active = 1
 	s.Window.Recent = []string{"/r/tool", "/r/app"}
@@ -174,10 +176,10 @@ func TestDocumentKeysAreTheKnownOnes(t *testing.T) {
 	walk("", reflect.TypeOf(Settings{}))
 	want := []string{
 		"schema_version",
-		"general", "general.appearance", "general.restore_window", "general.density", "general.high_contrast", "general.opacity",
+		"general", "general.appearance", "general.restore_window", "general.density", "general.high_contrast", "general.opacity", "general.language",
 		"workbench", "workbench.auto_fetch_minutes", "workbench.split_diff", "workbench.graph_hidden",
 		"workbench.graph_folded", "workbench.tree_folds", "workbench.hide_stashes", "workbench.hide_moved_lines",
-		"workbench.terminal_in_solco", "workbench.format_on_save", "workbench.auto_save", "workbench.no_fetch_on_focus",
+		"workbench.terminal_in_solco", "workbench.format_on_save", "workbench.auto_save", "workbench.no_fetch_on_focus", "workbench.tables",
 		"window", "window.repositories", "window.repositories.root", "window.repositories.view",
 		"window.workspaces", "window.workspaces.root", "window.workspaces.view",
 		"window.tabs", "window.tabs.root", "window.tabs.view", "window.active", "window.recent",
@@ -254,5 +256,16 @@ func TestMigrateFoldsTheOlderListsIntoRepositories(t *testing.T) {
 	order.Migrate()
 	if len(order.Repositories) != 1 || order.Repositories[0].Root != "/r/ws" {
 		t.Fatalf("workspaces is newer than tabs: %+v", order)
+	}
+}
+
+func TestTableSettingsKnowWhenNothingIsRemembered(t *testing.T) {
+	if !(TableSettings{}).IsZero() {
+		t.Fatal("an empty table layout is the default")
+	}
+	for _, ts := range []TableSettings{{Widths: map[string]int{"a": 1}}, {SortColumn: "date"}, {SortDesc: true}, {Hidden: []string{"x"}}} {
+		if ts.IsZero() {
+			t.Fatalf("%+v remembers something", ts)
+		}
 	}
 }

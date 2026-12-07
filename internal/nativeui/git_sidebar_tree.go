@@ -309,7 +309,7 @@ func (s *Shell) gitSidebarSection(c *ui.Context, name string, count int, action 
 	// An empty section is its header and the 0: opening it only to read
 	// "None" cost a row per Remotes/Tags/Stashes.
 	closed := s.gitFolded(key) || (count == 0 && strings.TrimSpace(s.gitRefsFilter) == "")
-	spec := sidebarSectionSpec{Key: "git-section:" + name, Title: name, Count: count, Closed: closed, Nav: &s.nav.gitRefs, Glyph: gitSectionGlyph(name)}
+	spec := sidebarSectionSpec{Key: "git-section:" + name, Title: refSectionTitle(c, name), Count: count, Closed: closed, Nav: &s.nav.gitRefs, Glyph: gitSectionGlyph(name)}
 	if action != nil {
 		if !action.disabled {
 			spec.Action = &treeRowAction{Label: action.label, Tooltip: action.menuItem, Glyph: iconPlus, Run: action.run}
@@ -358,6 +358,22 @@ func gitWorktreeTooltip(wt gitworkbench.Worktree) string {
 		return wt.Path
 	}
 	return wt.Path + "\nDetached at " + shortHash(wt.Head)
+}
+
+// refSectionKeys are the catalog keys of the reference groups' names; the
+// English name stays the group's identity (fold state, reveal targets), only
+// what is drawn is translated.
+var refSectionKeys = map[string]string{
+	"Worktrees": "sec.worktrees", "Branches": "sec.branches", "Remotes": "sec.remotes",
+	"Tags": "sec.tags", "Stashes": "sec.stashes", "Submodules": "sec.submodules",
+}
+
+// refSectionTitle is a reference group's name in the language shown.
+func refSectionTitle(c *ui.Context, name string) string {
+	if key, ok := refSectionKeys[name]; ok {
+		return tr(c, key)
+	}
+	return name
 }
 
 // gitSectionGlyph is the icon of a reference group: the one its rows wear, so

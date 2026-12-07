@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: sync_capsule.go、title_search.go、window_view.go 的标题带、真实临时仓库、headless ui.Tester
- * [OUTPUT]: 2026-12-06 界面优化 S1 的合同：同步三键是一个胶囊（Fetch、Pull、Push 在同一行、同一个外框里，顺序固定，计数带方向箭头）；标题带中央有 ⌘P 搜索框，点它与按 ⌘P 一样打开快开的 Files 标签，并落在分支与工具之间
+ * [OUTPUT]: 2026-12-06 界面优化 S1 的合同：同步三键是一个胶囊（Fetch、Pull、Push 在同一行、同一个外框里，顺序固定，计数是只写数字的实心 tag（方向由按钮自己的图标与字说明））；标题带中央有 ⌘P 搜索框，点它与按 ⌘P 一样打开快开的 Files 标签，并落在分支与工具之间
  * [POS]: 变异检查：把胶囊拆回三颗独立按钮 / 去掉中央搜索框 / 让搜索框不接 openQuickTab，对应测试必红
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,17 +11,16 @@ import (
 	"testing"
 )
 
-func TestSyncCountTextCarriesItsDirection(t *testing.T) {
+func TestSyncCountIsATagWithJustTheNumber(t *testing.T) {
 	cases := []struct {
-		arrow string
 		count int
 		want  string
 	}{
-		{"↓", 0, ""}, {"↑", -1, ""}, {"↓", 3, "↓3"}, {"↑", 12, "↑12"},
+		{0, ""}, {-1, ""}, {3, "3"}, {12, "12"},
 	}
 	for _, tc := range cases {
-		if got := syncCountText(tc.arrow, tc.count); got != tc.want {
-			t.Errorf("syncCountText(%q, %d) = %q, want %q", tc.arrow, tc.count, got, tc.want)
+		if got := syncCountBadgeText(tc.count); got != tc.want {
+			t.Errorf("syncCountBadgeText(%d) = %q, want %q", tc.count, got, tc.want)
 		}
 	}
 }

@@ -38,6 +38,9 @@ type GeneralSettings struct {
 	HighContrast bool `json:"high_contrast,omitempty"`
 	// Opacity is the window shell opacity in [0.50, 1.00]; 0 means 1.00 (opaque).
 	Opacity float64 `json:"opacity,omitempty"`
+	// Language is "" (follow the system language, the default), "en",
+	// "zh-Hans" or "zh-Hant"; an unknown value is read as "" (2026-12-07 UI v2).
+	Language string `json:"language,omitempty"`
 }
 
 // EffectiveOpacity returns the window shell opacity, clamped to [0.50, 1.00].
@@ -89,6 +92,27 @@ type WorkbenchSettings struct {
 	// AutoSave writes the open file one second after typing stops, never while
 	// a Git operation is running. Off by default (2026-11-13 decision, item 1).
 	AutoSave bool `json:"auto_save,omitempty"`
+	// Tables maps a table's name ("commits", "reflog") to its dragged column
+	// widths, sort and hidden columns; absent = the table's defaults
+	// (2026-12-07 UI v2). It holds no content, only column ids and sizes.
+	Tables map[string]TableSettings `json:"tables,omitempty"`
+}
+
+// TableSettings is one data table's remembered layout.
+type TableSettings struct {
+	// Widths maps a column id to its dragged width in points.
+	Widths map[string]int `json:"widths,omitempty"`
+	// SortColumn is the column id the table is sorted by; "" = the source's
+	// own order.
+	SortColumn string `json:"sort_column,omitempty"`
+	SortDesc   bool   `json:"sort_desc,omitempty"`
+	// Hidden lists the column ids the user turned off.
+	Hidden []string `json:"hidden,omitempty"`
+}
+
+// IsZero reports a table with nothing remembered (reset returns to it).
+func (t TableSettings) IsZero() bool {
+	return len(t.Widths) == 0 && t.SortColumn == "" && !t.SortDesc && len(t.Hidden) == 0
 }
 
 // WindowSettings is the window's restorable state: the repositories the user

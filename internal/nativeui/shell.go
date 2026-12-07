@@ -72,7 +72,11 @@ type Shell struct {
 	confirmTarget   string
 	confirmTitle    string
 	confirmMessage  string
-	confirmRepoRoot string // binds any pending Git confirmation to its original repository
+	confirmRepoRoot string              // binds any pending Git confirmation to its original repository
+	wtRemove        worktreeRemoveState // the Remove Worktree dialog (git_worktree_remove.go)
+	// tableLive holds the column widths of a drag in flight, by table name and
+	// column id; they are written to the preferences when the drag ends.
+	tableLive map[string]map[string]float32
 
 	// Commit shares the one verified Commit state (surface.commit); the
 	// dialog is presentation-only and never creates a second Git draft.

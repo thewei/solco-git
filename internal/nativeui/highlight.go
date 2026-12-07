@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: quick_open.go 的行与查询、filesview.MatchFiles 的匹配规则（逐词：名字前缀 / 名字子串 / 路径子串 / 名字子序列 / 路径子序列）
- * [OUTPUT]: 快开结果行里的匹配高亮（2026-11-13 决定第 (3) 条补）：Files 标签标出文件名与目录里命中的字符，Text 标签标出命中行里的查询；颜色与 Markdown 的查找标记同一个（markdown.Theme.Mark）
- * [POS]: 匹配规则在 solco-gitkit 里，这里只重放"命中了哪里"，不改变排序；大小写折叠改变字节数的路径 / 行不标（宁可不标也不标错位置）
+ * [INPUT]: filesview.MatchFiles 的匹配规则（逐词：名字前缀 / 名字子串 / 路径子串 / 名字子序列 / 路径子序列）；markdown.DefaultTheme 的 Mark 色
+ * [OUTPUT]: 全站共用的搜索高亮：pathMatchRanges（路径的逐词命中，同 MatchFiles 的排序规则）、textMatchRanges（文本里查询的每处出现，大小写不敏感）、mergeRanges、markedSpans（按范围切成 RichText 的 Span）、highlightedText（一步画出带高亮的单行文字）、searchMarkColor；Quick Open、侧栏过滤、提交列表、文件内容搜索、提交内查找都用它
+ * [POS]: 2026-12-07 从 quick_open_match.go 提出（原先只有 Quick Open 用）；匹配规则在 solco-gitkit 里，这里只重放"命中了哪里"，不改变排序；大小写折叠改变字节数的路径 / 行不标（宁可不标也不标错位置）；颜色与 Markdown 的查找标记同一个
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,11 +13,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 )
 
-// quickMatchRanges is where in path each word of query matched: the same
+// searchMarkColor is the one highlight colour of every search surface.
+func searchMarkColor(t *ui.Theme) ui.Color { return markdown.DefaultTheme(t).Mark }
+
+// pathMatchRanges is where in path each word of query matched: the same
 // rule MatchFiles ranks by, so what is marked is what made the row a hit.
-func quickMatchRanges(path, query string) [][2]int {
+func pathMatchRanges(path, query string) [][2]int {
 	lower := strings.ToLower(path)
 	if len(lower) != len(path) {
 		return nil
@@ -67,9 +71,9 @@ func subsequenceRanges(word, s string, off int) [][2]int {
 	return out
 }
 
-// quickTextRanges is every case-insensitive occurrence of query in a text
+// textMatchRanges is every case-insensitive occurrence of query in a text
 // hit's line.
-func quickTextRanges(text, query string) [][2]int {
+func textMatchRanges(text, query string) [][2]int {
 	q := strings.ToLower(strings.TrimSpace(query))
 	lower := strings.ToLower(text)
 	if q == "" || len(lower) != len(text) {
@@ -124,4 +128,13 @@ func markedSpans(text string, from, to int, ranges [][2]int, mark ui.Color) []ui
 		out = append(out, ui.Span{Text: text[at:to]})
 	}
 	return out
+}
+
+// highlightedText draws text on one line with the ranges marked; with no
+// ranges it is a plain Text, so a caller never branches on "is there a hit".
+func highlightedText(c *ui.Context, text string, ranges [][2]int) ui.Element {
+	if len(ranges) == 0 {
+		return ui.Text(c, text).SingleLine()
+	}
+	return ui.RichText(c, markedSpans(text, 0, len(text), ranges, searchMarkColor(c.Theme()))...).SingleLine()
 }

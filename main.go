@@ -18,6 +18,11 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/thewei/solco-gitkit/engine"
 
+	// MyGo's own strings (the controls and menus: Cut, Copy, Cancel…) in the
+	// languages Solco Git ships; the app's own are internal/nativeui/locales.
+	_ "github.com/egoist/mygo/locales/zh-Hans"
+	_ "github.com/egoist/mygo/locales/zh-Hant"
+
 	"github.com/thewei/solco-git/internal/applog"
 	"github.com/thewei/solco-git/internal/nativeui"
 	"github.com/thewei/solco-git/internal/settings"

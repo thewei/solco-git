@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/thewei/solco-git/internal/settings"
@@ -31,6 +32,7 @@ type settingsPage int
 const (
 	settingsPageRepositories settingsPage = iota
 	settingsPageAppearance
+	settingsPageLanguage
 	settingsPageEditor
 	settingsPageTerminal
 	settingsPageGit
@@ -39,13 +41,15 @@ const (
 // settingsPages is the navigation, in order: a label per page.
 var settingsPages = []struct {
 	page  settingsPage
-	label string
+	label string // the English name (also the nav row's identity)
+	key   string // its catalog key: what is drawn is tr(c, key)
 }{
-	{settingsPageRepositories, "Repositories"},
-	{settingsPageAppearance, "Appearance"},
-	{settingsPageEditor, "Editor"},
-	{settingsPageTerminal, "Terminal"},
-	{settingsPageGit, "Window & Git"},
+	{settingsPageRepositories, "Repositories", "settings.nav.repositories"},
+	{settingsPageAppearance, "Appearance", "settings.nav.appearance"},
+	{settingsPageLanguage, "Language", "settings.nav.language"},
+	{settingsPageEditor, "Editor", "settings.nav.editor"},
+	{settingsPageTerminal, "Terminal", "settings.nav.terminal"},
+	{settingsPageGit, "Window & Git", "settings.nav.gitWindow"},
 }
 
 // settingsSheet is the preferences panel (⌘,): what the app itself offers.
@@ -67,41 +71,46 @@ func (w *Window) settingsSheet(c *ui.Context) {
 			maxH = clampF(windowH-180, 260, 720)
 		}
 		ui.Column(c).Width(wCol).MaxWidth(740).Gap(Spacing().L).Children(func() {
-			modalTitle(c, "Settings")
+			modalTitle(c, tr(c, "settings.title"))
 			ui.Row(c).FillWidth().Height(maxH).Gap(Spacing().L).AlignItems(ui.Stretch).Children(func() {
 				w.settingsNav(c)
 				ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
 					ui.Column(c).FillWidth().Gap(Spacing().L).Children(func() {
 						switch w.settingsPage {
 						case settingsPageAppearance:
-							settingsGroup(c, "Appearance",
-								row("Theme", "", func() {
+							settingsGroup(c, tr(c, "settings.appearance.title"),
+								row(tr(c, "settings.appearance.theme"), "", func() {
 									chosen := appearanceIndex(cfg.General.Appearance)
-									if segmentedControl(c, &chosen, appearanceOptions...).Label("Theme").Changed() {
+									if segmentedControl(c, &chosen, tr(c, "settings.appearance.theme.system"), tr(c, "settings.appearance.theme.light"), tr(c, "settings.appearance.theme.dark")).
+										Label(tr(c, "settings.appearance.theme")).Changed() {
 										w.change(func(v *settings.Settings) { v.General.Appearance = appearanceFromIndex(chosen) })
 									}
 								}),
-								row("Sidebar density", "", func() {
+								row(tr(c, "settings.appearance.density"), "", func() {
 									idx := densityIndex(cfg.General.Density)
-									if segmentedControl(c, &idx, "Compact", "Default", "Comfortable").Label("Sidebar density").Changed() {
+									if segmentedControl(c, &idx, tr(c, "settings.appearance.density.compact"), tr(c, "settings.appearance.density.default"), tr(c, "settings.appearance.density.comfortable")).
+										Label(tr(c, "settings.appearance.density")).Changed() {
 										w.change(func(v *settings.Settings) { v.General.Density = densityFromIndex(idx) })
 									}
 								}),
-								row("Increase contrast", "", func() {
-									if on, changed := settingSwitch(c, "Increase contrast", cfg.General.HighContrast); changed {
+								row(tr(c, "settings.appearance.contrast"), "", func() {
+									if on, changed := settingSwitch(c, tr(c, "settings.appearance.contrast"), cfg.General.HighContrast); changed {
 										w.change(func(v *settings.Settings) { v.General.HighContrast = on })
 									}
 								}),
-								row("Window opacity", "", func() {
+								row(tr(c, "settings.appearance.opacity"), "", func() {
 									pct := math.Round(cfg.General.EffectiveOpacity() * 100)
 									ui.Row(c).AlignItems(ui.Center).Gap(Spacing().M).Children(func() {
-										if ui.Slider(c, &pct, 50, 100).Step(1).Width(160).Label("Window opacity").Changed() {
+										if ui.Slider(c, &pct, 50, 100).Step(1).Width(160).Label(tr(c, "settings.appearance.opacity")).Changed() {
 											w.change(func(v *settings.Settings) { v.General.Opacity = pct / 100 })
 										}
 										ui.Text(c, fmt.Sprintf("%d%%", int(pct))).Width(36).FontSize(Typography().Body).TextColor(c.Theme().TextMuted)
 									})
 								}),
 							)
+
+						case settingsPageLanguage:
+							w.languageGroup(c, cfg)
 
 						case settingsPageEditor:
 							w.editorGroup(c, cfg)
@@ -163,8 +172,9 @@ func (w *Window) settingsNav(c *ui.Context) {
 	ui.Column(c).Width(150).Shrink(0).Gap(2).Children(func() {
 		for _, p := range settingsPages {
 			selected := w.settingsPage == p.page
+			label := tr(c, p.key)
 			row := ui.ButtonBase(c.Key("settings-nav:"+p.label)).FillWidth().Height(Controls().RegularHeight).Padding(0, 10).
-				Radius(Radius().Row).Justify(ui.Start).AlignItems(ui.Center).Label(p.label)
+				Radius(Radius().Row).Justify(ui.Start).AlignItems(ui.Center).Label(label)
 			if tint, ok := rowTint(tokens, selected, row.Hovered()); ok {
 				row.Background(tint)
 			}
@@ -173,13 +183,39 @@ func (w *Window) settingsNav(c *ui.Context) {
 				if selected {
 					weight = WeightSemibold
 				}
-				ui.Text(c, p.label).FontSize(Typography().Body).FontWeight(weight).SingleLine().PassThrough()
+				ui.Text(c, label).FontSize(Typography().Body).FontWeight(weight).SingleLine().PassThrough()
 			})
 			if row.Clicked() {
 				w.settingsPage = p.page
 			}
 		}
 	})
+}
+
+// languageGroup is Settings → Language: the language the window shows. The
+// first choice follows the system; the others fix one. The change is applied at
+// once (syncLanguage), and the line under the menu says which language is on.
+func (w *Window) languageGroup(c *ui.Context, cfg settings.Settings) {
+	shown := c.Locale()
+	if shown == "" {
+		shown = "en"
+	}
+	settingsGroup(c, tr(c, "settings.language.title"),
+		row(tr(c, "settings.language.display"), tr(c, "settings.language.displayNote"), func() {
+			label := languageLabel(c, cfg.General.Language)
+			if selectField(c, &label, languageLabels(c)).Label(tr(c, "settings.language.display")).Changed() {
+				tag := languageTag(c, label)
+				w.change(func(v *settings.Settings) { v.General.Language = tag })
+			}
+		}),
+		row(tr(c, "settings.language.status"), "", func() {
+			key := "settings.language.fixed"
+			if cfg.General.Language == "" {
+				key = "settings.language.following"
+			}
+			ui.Text(c, tr(c, key, "language", i18n.Autonym(shown))).FontSize(Typography().Body).TextColor(c.Theme().TextMuted)
+		}),
+	)
 }
 
 // terminalGroup is Settings → Terminal: whose terminal Open Terminal (⌃`) is.
@@ -244,6 +280,7 @@ func (w *Window) languageServersGroup(c *ui.Context) {
 func (w *Window) change(edit func(*settings.Settings)) {
 	prevAppearance := w.settings.General.Appearance
 	prevOpacity := w.settings.General.EffectiveOpacity()
+	prevLanguage := w.settings.General.Language
 	updated, err := w.mutateSettings(func(cfg *settings.Settings) error {
 		edit(cfg)
 		return nil
@@ -254,6 +291,9 @@ func (w *Window) change(edit func(*settings.Settings)) {
 		}
 		if updated.General.EffectiveOpacity() != prevOpacity {
 			w.syncWindowOpacity()
+		}
+		if updated.General.Language != prevLanguage {
+			w.syncLanguage()
 		}
 	}
 }

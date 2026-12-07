@@ -416,7 +416,7 @@ func (s *Shell) filesBlameBody(c *ui.Context, selected string) {
 				}
 				authorAvatar(c, bl.Author, 14)
 				ui.Text(c, bl.Short).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.Accent).Shrink(0).SingleLine()
-				ui.Text(c, gdRelativeTime(bl.Time)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
+				ui.Text(c, gdRelativeTime(c.Locale(), bl.Time)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
 					Ellipsis("…").MinWidth(0)
 			})
 			ui.Text(c, itoa(bl.Line)).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).

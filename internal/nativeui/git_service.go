@@ -111,6 +111,9 @@ type gitService struct {
 	// graphLimit is the commits the graph window holds (0 = the default); it
 	// widens when a located commit is older than the window.
 	graphLimit int
+	// commitTotal is how many commits the graph holds in all (Git's own count,
+	// 0 = not read yet), so the list says "400 of 5,321" and means it.
+	commitTotal int
 	// commitView is the Commits list's projection (folds, graph lanes) of
 	// commits, rebuilt only when the commits or the folds change.
 	commitView *gitCommitView
@@ -367,7 +370,7 @@ func (s *Shell) resetGitContextState() {
 	s.git.worktrees = nil
 	s.git.remotes, s.git.submodules = nil, nil
 	s.git.stashes = nil
-	s.git.commits = nil
+	s.git.commits, s.git.commitTotal = nil, 0
 	s.commitCursorRelease()
 	s.clearCommitChoice()
 	s.clearPatchSelection()

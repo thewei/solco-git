@@ -32,13 +32,14 @@ func (s *Shell) frameSync() {
 // shortcut its tooltip spells.
 var sidebarViews = [...]struct {
 	kind  viewKind
-	label string
+	label string // the English name; what is drawn is tr(c, key)
+	key   string // the catalog key of its name (locales/*.json)
 	glyph *ui.SVG
 	accel string
 }{
-	{viewChanges, "Changes", iconFileDiff, accelChanges},
-	{viewCommits, "Commits", iconCommit, accelCommits},
-	{viewFiles, "Files", iconFolder, accelFiles},
+	{viewChanges, "Changes", "nav.changes", iconFileDiff, accelChanges},
+	{viewCommits, "Commits", "nav.commits", iconCommit, accelCommits},
+	{viewFiles, "Files", "nav.files", iconFolder, accelFiles},
 }
 
 // viewTabs is the sidebar's first block: the three views as three rows, one
@@ -67,15 +68,16 @@ func (s *Shell) viewTabs(c *ui.Context) {
 					if v.kind == viewChanges {
 						count = changes
 					}
-					row, ink := materialNavRow(c, &chosen, i, v.label, s.sidebarRowHeight())
-					tip := v.label
+					label := tr(c, v.key)
+					row, ink := materialNavRow(c, &chosen, i, label, s.sidebarRowHeight())
+					tip := label
 					if count > 0 {
 						tip += " · " + pluralFiles(count)
 					}
 					tipped(c, row, tip, tipKeys(acceleratorKeycaps(v.accel)))
 					row.Children(func() {
 						ui.Icon(c, v.glyph).Size(gorexIconGlyph, gorexIconGlyph).TextColor(ink).Shrink(0)
-						ui.Text(c, v.label).FontSize(Typography().Body).FontWeight(WeightMedium).TextColor(ink).
+						ui.Text(c, label).FontSize(Typography().Body).FontWeight(WeightMedium).TextColor(ink).
 							SingleLine().Grow(1).MinWidth(0)
 						if count > 0 {
 							ui.Text(c, itoa(count)).FontSize(Typography().Caption).FontWeight(WeightSemibold).
@@ -399,15 +401,15 @@ func (s *Shell) syncButtons(c *ui.Context) {
 	windowW, _ := c.Size()
 	compact := windowW > 0 && windowW < titleBandCompactBelow
 	up := s.git.upstream
-	segs := []syncSegment{{glyph: iconFetch, label: "Fetch", tip: s.fetchTip(), off: paused, run: s.fetchRepo}}
+	segs := []syncSegment{{glyph: iconFetch, label: tr(c, "sync.fetch"), tip: s.fetchTip(), off: paused, run: s.fetchRepo}}
 	if !detached && !unborn {
-		segs = append(segs, syncSegment{glyph: iconPull, label: "Pull", tip: "Pull (fast-forward only)", arrow: "↓",
+		segs = append(segs, syncSegment{glyph: iconPull, label: tr(c, "sync.pull"), tip: "Pull (fast-forward only)",
 			count: up.Behind, off: paused, run: s.pullRepo})
 		if up.Diverged() {
-			segs = append(segs, syncSegment{glyph: iconPush, label: "Push", arrow: "↑", count: up.Ahead, off: true, run: s.pushRepo,
+			segs = append(segs, syncSegment{glyph: iconPush, label: tr(c, "sync.push"), count: up.Ahead, off: true, run: s.pushRepo,
 				tip: "Can't push: " + up.Remote + "/" + up.Branch + " has commits you don't — merge or rebase first"})
 		} else {
-			segs = append(segs, syncSegment{glyph: iconPush, label: "Push", tip: "Push", arrow: "↑", count: up.Ahead,
+			segs = append(segs, syncSegment{glyph: iconPush, label: tr(c, "sync.push"), tip: "Push", count: up.Ahead,
 				on: up.Ahead > 0, off: paused, run: s.pushRepo})
 		}
 	}

@@ -56,7 +56,7 @@ var gitConfirmActions = map[string]string{
 	"git-cherry-pick": "Cherry-pick", "git-revert-commit": "Revert", "git-undo-commit": "Undo", "git-sequencer-abort": "Abort",
 	"git-replay-undo": "Undo", "git-replay-redo": "Redo",
 	"git-checkout-detached": "Check Out", "git-checkout-remote": "Check Out", "git-restore-file": "Restore",
-	"git-remove-worktree": "Remove", "git-remove-submodule": "Remove", "git-remove-remote": "Remove",
+	"git-remove-submodule": "Remove", "git-remove-remote": "Remove",
 }
 
 // confirmActionText is the confirm button's label for a confirm kind.
@@ -194,6 +194,7 @@ func (s *Shell) dialogs(c *ui.Context) {
 	s.gitNoticeDialog(c)
 	s.gitMoreDialogs(c)
 	s.dirtySheet(c)
+	s.worktreeRemoveDialog(c)
 	s.lspRenameSheet(c)
 	if s.confirmOpen {
 		// Destructive confirms must not default-focus the destructive

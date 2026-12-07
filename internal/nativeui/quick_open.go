@@ -18,7 +18,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"github.com/egoist/mygo/ui/markdown"
 	"github.com/thewei/solco-gitkit/filesview"
 )
 
@@ -119,7 +118,7 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 		default:
 			hits, total := filesview.MatchFiles(idx.index, query, quickOpenRows)
 			for _, h := range hits {
-				qo.rows = append(qo.rows, quickOpenRow{rel: h, hl: quickMatchRanges(h, query)})
+				qo.rows = append(qo.rows, quickOpenRow{rel: h, hl: pathMatchRanges(h, query)})
 			}
 			qo.total = total
 		}
@@ -165,7 +164,7 @@ func (w *Window) quickOpenRunText(sh *Shell, qo *quickOpenState, root, query str
 					length = 0
 				}
 				qo.rows = append(qo.rows, quickOpenRow{rel: f.Path, line: m.Line, col: m.Col, length: length, text: m.Text,
-					hl: quickTextRanges(m.Text, cq.Pattern)})
+					hl: textMatchRanges(m.Text, cq.Pattern)})
 			}
 		}
 		qo.total = res.Matches
@@ -387,7 +386,7 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 func (w *Window) quickOpenRowView(c *ui.Context, k *gorexColors, row *quickOpenRow, selected bool, i int) ui.Element {
 	t := c.Theme()
 	tokens := designTokens(t.Dark)
-	mark := markdown.DefaultTheme(t).Mark
+	mark := searchMarkColor(t)
 	name := filepath.Base(row.rel)
 	dir := ""
 	if d := filepath.Dir(row.rel); d != "." {

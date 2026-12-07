@@ -216,8 +216,7 @@ func (s *Shell) worktreeMenu(m *ui.Menu, wt gitworkbench.Worktree, main bool) {
 	if !main {
 		m.Separator()
 		if m.Item("Remove Worktree…").Disabled(s.git.opBusy).Chosen() {
-			s.openConfirm("git-remove-worktree", wt.Path, "Remove Worktree “"+filepath.Base(wt.Path)+"”?",
-				"Deletes the folder "+wt.Path+". Git refuses if it has uncommitted changes. The branch it had checked out stays.")
+			s.openWorktreeRemove(wt.Path)
 		}
 	}
 }
@@ -376,7 +375,7 @@ func (s *Shell) reflogRow(c *ui.Context, e gitworkbench.ReflogEntry) {
 		})
 		ui.Text(c, detail).FontSize(Typography().Body).Grow(1).MinWidth(0).SingleLine()
 		ui.Text(c, e.Hash[:min(8, len(e.Hash))]).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.Accent).Shrink(0).SingleLine()
-		ui.Text(c, gdRelativeTime(e.Time)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
+		ui.Text(c, gdRelativeTime(c.Locale(), e.Time)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
 			Width(72).TextAlign(ui.End).Shrink(0).SingleLine()
 	})
 }

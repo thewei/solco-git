@@ -2,11 +2,11 @@ package nativeui
 
 import (
 	"cmp"
-	"fmt"
 	"path"
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/thewei/solco-gitkit/gitworkbench"
 )
@@ -118,9 +118,13 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 	fold, foldedCounts := view.fold, view.counts
 	entries := view.shown
 	filtering := strings.TrimSpace(s.gitCommitFilter) != "" || s.commitFilterOn()
-	if filtering {
-		entries = s.filteredCommits()
+	layout := s.commitsLayout(c)
+	sorted := layout.sort.Active()
+	if filtering || sorted {
+		entries = sortCommits(s.filteredCommits(), layout.sort)
 	}
+	// A search or a sort breaks the neighbour relation the graph draws.
+	flat := filtering || sorted
 	if s.gdReviewingCommit() {
 		s.commitsSelected = -1
 		for i, cm := range entries {
@@ -132,8 +136,6 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 
 	// The graph column hugs the lanes the history uses; a filtered list shows
 	// dots only, since its rows are no longer neighbours.
-	windowW, _ := c.Size()
-	centerW := s.gitCenterWidth(windowW)
 	graphByHash := view.graphs
 	focused := s.commitsList.FocusWithin(c)
 	hiddenRefs := s.graphHiddenSet()
@@ -153,6 +155,13 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 			return entries[i].Hash
 		}
 		return nil
+	}
+	// Reaching the end reads the next page: the list is as long as the history.
+	s.commitsList.NearEnd = commitsNearEnd
+	s.commitsList.EndReached = func(int) {
+		if s.commitsAutoLoads() {
+			s.loadMoreCommits()
+		}
 	}
 	list := ui.List(c, &s.commitsList, len(entries), func(i int) {
 		if i < 0 || i >= len(entries) {
@@ -270,10 +279,10 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 		row.Children(func() {
 			graph := graphByHash[cm.Hash]
 			graphW := gitGraphRowWidth(graph, view.lanes)
-			if filtering {
+			if flat {
 				graphW = gitGraphDotsWidth(view.lanes, 1)
 			}
-			gitGraphGlyph(c, graph, view.lanes, graphW, halo, filtering)
+			gitGraphGlyph(c, graph, view.lanes, graphW, halo, flat)
 			gitCommitChips(c, chipIndex.chips(cm, hiddenRefs), ref, func(chip gitChip) {
 				// A chip opens its commit and shows where its ref lives in
 				// the sidebar.
@@ -281,31 +290,32 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 				s.revealInSidebar(chip.target)
 			})
 			gitCommitSubject(c, cm.Subject, subjectColor)
-			if !filtering && fold.foldable(cm.Hash) {
+			if !flat && fold.foldable(cm.Hash) {
 				s.foldToggle(c, cm.Hash, foldedCounts[cm.Hash])
 			}
-			// Author and age give way first when the center is narrow.
-			if centerW >= gitCommitsShowAuthor {
-				// Below gitCommitsShowAuthorName the column is the avatar alone
-				// (the name in its tip) instead of a clipped "Ada Lovela…".
-				named := centerW >= gitCommitsShowAuthorName
-				authorW := commitAuthorColW
-				switch {
-				case !named:
-					authorW = commitAvatarSize
-				case centerW >= gitCommitsAuthorWide:
-					authorW = commitAuthorWideW
+			// The right-hand columns are the table's: widths the user dragged,
+			// hidden ones left out, author and age dropping first when narrow.
+			for _, col := range commitsTable.Cols {
+				if col.Flex || !layout.shown(col) {
+					continue
 				}
-				tipped(c, ui.Row(c).Width(authorW).Shrink(0).Gap(5).AlignItems(ui.Center), cm.Author).Children(func() {
-					authorAvatar(c, cm.Author, commitAvatarSize)
-					if named {
-						ui.Text(c, cm.Author).FontSize(Typography().BodySmall).TextColor(muted).Grow(1).MinWidth(0).SingleLine()
-					}
-				})
-			}
-			ui.Text(c, cm.Short).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(ref).Width(commitHashColW).SingleLine()
-			if centerW >= gitCommitsShowAge {
-				ui.Text(c, gdRelativeTime(cm.Time)).FontSize(Typography().BodySmall).TextColor(muted).Width(commitDateColW).SingleLine()
+				w := layout.width(col)
+				switch col.ID {
+				case "author":
+					// Below the width for a name the column is the avatar alone
+					// (the name in its tip) instead of a clipped "Ada Lovela…".
+					named := commitAuthorNamed(w)
+					tipped(c, ui.Row(c).Width(w).Shrink(0).Gap(5).AlignItems(ui.Center), cm.Author).Children(func() {
+						authorAvatar(c, cm.Author, commitAvatarSize)
+						if named {
+							ui.Text(c, cm.Author).FontSize(Typography().BodySmall).TextColor(muted).Grow(1).MinWidth(0).SingleLine()
+						}
+					})
+				case "hash":
+					ui.Text(c, cm.Short).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(ref).Width(w).Shrink(0).SingleLine()
+				case "date":
+					ui.Text(c, gdRelativeTime(c.Locale(), cm.Time)).FontSize(Typography().BodySmall).TextColor(muted).Width(w).Shrink(0).SingleLine()
+				}
 			}
 		})
 	}).Grow(1).MinHeight(0).Padding(4, 8).
@@ -318,39 +328,36 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 		}
 	})
 	s.commitKeys(list, entries)
-	if !filtering && len(s.git.commits) >= s.graphWindow() && s.graphWindow() < gitworkbench.MaxGraphLimit {
-		ui.Row(c).FillWidth().Shrink(0).Padding(4, 10).Gap(8).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(designTokens(t.Dark).BorderSubtle).Children(func() {
-			ui.Text(c, "Showing "+itoa(len(s.git.commits))+" commits").
-				FontSize(Typography().Caption).TextColor(t.TextMuted).Grow(1)
-			if s.git.commitsLoading {
-				ui.Spinner(c).Size(12, 12)
-			} else if compactButton(c, "Load more…").Clicked() {
-				s.loadMoreCommits()
-			}
-		})
-	}
+	s.commitsFooter(c, filtering, sorted)
 	s.enterDiffFrom(list, &s.commitsList)
 	s.restoreListFocus(c, &s.commitsList)
 	s.keymapPass(list, keysCommits)
 }
 
-// gdRelativeTime writes how long ago t was: just now, 5m ago, 3d ago.
-func gdRelativeTime(t time.Time) string {
+// gdRelativeTime writes how long ago t was in the language loc, in the short
+// form a column holds: "just now", "5m ago", "3d ago" / "刚刚", "5分钟前".
+func gdRelativeTime(loc string, t time.Time) string {
 	d := timeNow().Sub(t)
-	switch {
-	case d < time.Minute:
-		return "just now"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm ago", int(d/time.Minute))
-	case d < 24*time.Hour:
-		return fmt.Sprintf("%dh ago", int(d/time.Hour))
-	case d < 30*24*time.Hour:
-		return fmt.Sprintf("%dd ago", int(d/(24*time.Hour)))
-	case d < 365*24*time.Hour:
-		return fmt.Sprintf("%dmo ago", int(d/(30*24*time.Hour)))
+	if d < time.Minute {
+		return appCatalog.Format(loc, "time.justNow", nil)
 	}
-	return fmt.Sprintf("%dy ago", int(d/(365*24*time.Hour)))
+	value, unit := 0, i18n.RelativeYear
+	switch {
+	case d < time.Hour:
+		value, unit = int(d/time.Minute), i18n.RelativeMinute
+	case d < 24*time.Hour:
+		value, unit = int(d/time.Hour), i18n.RelativeHour
+	case d < 30*24*time.Hour:
+		value, unit = int(d/(24*time.Hour)), i18n.RelativeDay
+	case d < 365*24*time.Hour:
+		value, unit = int(d/(30*24*time.Hour)), i18n.RelativeMonth
+	default:
+		value = int(d / (365 * 24 * time.Hour))
+	}
+	if loc == "" {
+		loc = "en"
+	}
+	return i18n.FormatRelativeTime(loc, -float64(value), unit, i18n.RelativeTimeOptions{Style: i18n.RelativeNarrow})
 }
 
 // splitSections partitions the snapshot's files into the unstaged pane

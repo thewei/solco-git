@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -826,13 +825,6 @@ func (s *Shell) runGitConfirm(kind, target string) {
 				return "", err
 			}
 			return "Deleted " + name + " on " + remote, nil
-		})
-	case "git-remove-worktree":
-		s.runGitOp("Remove Worktree", func(ctx context.Context, root string) (string, error) {
-			if err := s.git.runner.RemoveWorktree(ctx, root, target); err != nil {
-				return "", err
-			}
-			return "Removed worktree " + filepath.Base(target), nil
 		})
 	case "git-stash-clear":
 		s.runGitOp("Drop All Stashes", func(ctx context.Context, root string) (string, error) {
