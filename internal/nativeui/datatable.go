@@ -18,8 +18,8 @@ import (
 const (
 	tableMinColumnWidth float32 = 48
 	tableMaxColumnWidth float32 = 480
-	// tableHeadHeight is the column head strip: one step under a section head.
-	tableHeadHeight float32 = 24
+	// tableHeadHeight is the column head strip: the design's .dt-h, 28.
+	tableHeadHeight float32 = 28
 )
 
 // tableColumn is one column. Exactly one column per table is Flex: it takes
@@ -309,12 +309,14 @@ func columnTitle(c *ui.Context, col tableColumn) string {
 // a hairline in the middle that comes forward under the pointer.
 func tableHandle(c *ui.Context, tokens DesignTokens, width float32, label string) splitDrag {
 	strip := ui.Row(c).Width(width).Height(tableHeadHeight).Shrink(0).Center().Cursor(ui.CursorResizeEW).Label(Tf(c, "Resize {0} column", label))
-	line := tokens.BorderSubtle
-	if strip.Hovered() || strip.Pressed() {
-		line = designRoles(c.Theme().Dark).LineStrong
-	}
-	strip.Children(func() {
-		ui.Box(c).Width(1).Height(14).Background(line)
+	rest := tokens.BorderSubtle
+	active := designRoles(c.Theme().Dark).LineStrong
+	strip.Draw(func(p *ui.Painter, r ui.Rect) {
+		line := rest
+		if strip.Valid() && (strip.Hovered() || strip.Pressed()) {
+			line = active
+		}
+		p.Fill(ui.Rect{X: r.X + (r.W-1)/2, Y: r.Y + (r.H-14)/2, W: 1, H: 14}, line, 0)
 	})
 	dx, dy, held := strip.Dragged()
 	return splitDrag{DX: dx, DY: dy, Held: held, Reset: strip.DoubleClicked()}

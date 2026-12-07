@@ -515,9 +515,7 @@ func (s *Shell) filesSearchMatchRow(c *ui.Context, abs string, m filesview.Conte
 	row := ui.ButtonBase(c.Key("find-hit:"+abs+":"+itoa(m.Line)+":"+itoa(m.Col))).FillWidth().MinWidth(0).
 		Height(s.treeRowHeight()).Padding(0, treeRowPad, 0, treeGlyphX(0)).Radius(treeRowRadius).
 		FocusRing(false).AlignItems(ui.Center).Gap(8).Label(Tf(c, "Line {0}: {1}", itoa(m.Line), m.Text))
-	if row.Hovered() {
-		row.Background(t.SurfaceHover)
-	}
+	paintHoverFill(row, t.SurfaceHover, treeRowRadius)
 	row.Children(func() {
 		ui.Text(c, itoa(m.Line)).Font(gdCodeFont()).FontSize(Typography().Micro).TextColor(t.TextMuted).
 			Width(28).Shrink(0).SingleLine().PassThrough()

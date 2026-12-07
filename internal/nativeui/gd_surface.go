@@ -674,11 +674,16 @@ func (s *Shell) gdLineRow(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow) {
 	lh := gdLineHeight()
 	e := s.gdCard(c, pal).AlignItems(ui.Stretch).MinHeight(lh)
 	hs := s.git.gdHScroll[f.cf.Path]
-	if !s.git.gdWordWrap && e.Hovered() {
-		// Sideways scrolling is handled once, on the list (gdDiffList): an
-		// input handler on the line would make MyGo treat its text as a
-		// control's, and the code could not be selected.
-		s.git.gdHover = gdHoverLine{f: f, gutter: gutter, split: s.gdSplitFile(f), charW: s.gdCharWidth(c)}
+	if !s.git.gdWordWrap {
+		// Track the hovered line during the paint pass so moving the pointer
+		// across diff rows never forces a full window rebuild.
+		split := s.gdSplitFile(f)
+		charW := s.gdCharWidth(c)
+		e.Draw(func(_ *ui.Painter, _ ui.Rect) {
+			if e.Valid() && e.Hovered() {
+				s.git.gdHover = gdHoverLine{f: f, gutter: gutter, split: split, charW: charW}
+			}
+		})
 	}
 	if !s.gdSplitFile(f) {
 		side := gdSideNew
@@ -729,12 +734,13 @@ func (s *Shell) gdLineCell(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow, l
 	cell := ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Stretch).Background(bg)
 	_, stageable := s.gdStageSide(f)
 	stageable = (stageable || s.gdPatchPickable(f)) && ls.hunk >= 0 && ls.index >= 0 && ls.kind != gitworkbench.KindContext
+	hoverWash := ui.Transparent
 	if s.gdIsSelectedLine(f, ls) || (stageable && s.gdPicked(f, int(ls.hunk), int(ls.index))) {
 		cell.Background(gdBlend(bg, pal.selected))
 		gutterBg = gdBlend(gutterBg, pal.selected)
-	} else if cell.Hovered() {
-		cell.Background(gdBlend(bg, pal.hover.Alpha(0.5)))
-		gutterBg = gdBlend(gutterBg, pal.hover.Alpha(0.5))
+	} else {
+		hoverWash = pal.hover.Alpha(0.5)
+		paintHoverFill(cell, hoverWash, 0)
 	}
 	cell.ContextMenu(func(m *ui.Menu) {
 		// Copy / Select All of the text under the pointer come first.
@@ -768,6 +774,13 @@ func (s *Shell) gdLineCell(c *ui.Context, pal *gdPalette, f *gdFile, r *gdRow, l
 				Width(width).TextAlign(ui.End).Padding(0, 8, 0, 0).Shrink(0).Unselectable()
 		}
 		gutterRow := ui.Row(c).Shrink(0).AlignItems(ui.Start).Background(gutterBg)
+		if hoverWash != ui.Transparent {
+			gutterRow.Draw(func(p *ui.Painter, r ui.Rect) {
+				if cell.Valid() && cell.Hovered() {
+					p.Fill(r, hoverWash, 0)
+				}
+			})
+		}
 		if stageable {
 			// A changed line's numbers pick it for partial staging (see
 			// gd_stage_lines.go); ⇧ picks a range, ⌘ adds.

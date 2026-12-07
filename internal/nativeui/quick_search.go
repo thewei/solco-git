@@ -476,9 +476,7 @@ func quickRowButton(c *ui.Context, key, label string, selected bool, body func(t
 	ui.Box(c).Children(func() {
 		el = ui.ButtonBase(c.Key(key)).FillWidth().MinHeight(32).Radius(Radius().Row).
 			Padding(4, 10).Gap(8).AlignItems(ui.Center).Label(label)
-		if tint, ok := rowTint(tokens, selected, el.Hovered()); ok {
-			el.Background(tint)
-		}
+		paintRowTint(el, tokens, selected, Radius().Row)
 		el.Children(func() { body(t) })
 	})
 	return el

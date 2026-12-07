@@ -24,9 +24,7 @@ func switcherChip(c *ui.Context, key, label, text, tooltip string, glyph *ui.SVG
 	t := c.Theme()
 	chip := tipped(c, ui.ButtonBase(c.Key(key)).Height(22).Padding(0, treeRowPad).Radius(Radius().Control).FocusRing(false).
 		AlignItems(ui.Center).Label(label), tooltip)
-	if chip.Hovered() {
-		chip.Background(t.SurfaceHover)
-	}
+	paintHoverFill(chip, t.SurfaceHover, Radius().Control)
 	chip.Children(func() {
 		ui.Icon(c, glyph).FontSize(treeGlyphW).TextColor(t.TextMuted).Shrink(0)
 		ui.Box(c).Width(treeGlyphGap).Shrink(0).PassThrough()
@@ -60,9 +58,7 @@ func crumbItemRow(c *ui.Context, glyph *ui.SVG, label string, selected bool, mar
 			Padding(0, 8).
 			Gap(7).
 			Label(label)
-		if tint, ok := rowTint(tokens, selected, row.Hovered()); ok {
-			row.Background(tint)
-		}
+		paintRowTint(row, tokens, selected, Radius().Row)
 		row.Children(func() {
 			ui.Icon(c, glyph).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0)
 			highlightedText(c, label, marks).FontSize(Typography().Body).Grow(1)

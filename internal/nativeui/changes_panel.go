@@ -160,15 +160,17 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 		muted = t.TextMuted
 	case selected:
 		r.Background(designTokens(t.Dark).SidebarSelect)
-	case r.Hovered():
-		r.Background(designTokens(t.Dark).SidebarHover)
+	default:
+		treeGuidesHover(r, row.Depth, designTokens(t.Dark).TreeLine, designTokens(t.Dark).SidebarHover, treeRowRadius)
+		goto rowPainted
 	}
+	treeGuides(r, row.Depth, designTokens(t.Dark).TreeLine)
+rowPainted:
 	if timeSince(s.git.dirOpenedAt) < changesDirGrowWindow {
 		r.Transition(changesRowGrow)
 	} else {
 		r.Transition(rowFade)
 	}
-	treeGuides(r, row.Depth, designTokens(t.Dark).TreeLine)
 	r.TextColor(textColor).Children(func() {
 		if row.Depth > 0 {
 			ui.Box(c).Width(float32(row.Depth) * TreeIndentWidth).Shrink(0).PassThrough()
@@ -201,7 +203,16 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 		}
 		cf := *node.File
 		viewed := s.git.gdViewed[cf.Path] != "" && s.git.gdViewed[cf.Path] == cf.Fingerprint
-		ui.Icon(c, iconFile).FontSize(treeGlyphW).TextColor(muted).Shrink(0)
+		// A small tinted tile in the glyph's place (the design's .st badge): the
+		// status reads as a mark at a glance, the letter is the accessible detail.
+		letter := gdStatusLetterColor(cf.Status, pal, t)
+		if viewed {
+			letter = t.TextMuted
+		}
+		ui.Box(c).Size(16, 16).Shrink(0).Radius(treeRowRadius).Background(letter.Alpha(0.16)).Center().Children(func() {
+			ui.Text(c, gdStatusLetter(&cf)).Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
+				TextColor(letter).PassThrough()
+		})
 		ui.Box(c).Width(treeTitleGap).Shrink(0).PassThrough()
 		// Full path on hover (F113): the 250px pane truncates names so
 		// service_index.go and service_index_test.go read as the same row.
@@ -226,17 +237,6 @@ func (s *Shell) renderChangesRow(c *ui.Context, pal *gdPalette, row gitworkbench
 					Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).TextColor(muted).Shrink(0), gdLines(cf.Additions, "added")+", "+gdLines(cf.Deletions, "removed"))
 				gdStatBar(c, pal, cf.Additions, cf.Deletions)
 			}
-			letter := gdStatusLetterColor(cf.Status, pal, t)
-			if viewed {
-				letter = t.TextMuted
-			}
-			// A small tinted tile instead of a bare letter: the status reads as
-			// a mark at a glance, the letter is the accessible detail. It sits
-			// flush right, where the pane header's Stage/Unstage ends.
-			ui.Box(c).Size(16, 16).Shrink(0).Radius(treeRowRadius).Background(letter.Alpha(0.16)).Center().Children(func() {
-				ui.Text(c, gdStatusLetter(&cf)).Font(gdCodeFont()).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).
-					TextColor(letter).PassThrough()
-			})
 		})
 	})
 	// Directory disclosure is independent of List.Changed: selecting the

@@ -16,7 +16,7 @@ import (
 
 const (
 	// sidebarWidth is the default width of the sidebar.
-	sidebarWidth float32 = 252
+	sidebarWidth float32 = 244
 	// panelSlideDuration matches MyGo's default transition length.
 	panelSlideDuration = 200 * time.Millisecond
 	// panelSlideEpsilon: widths below this read as fully closed and skip
@@ -212,8 +212,13 @@ func (w *Window) sidebarSlide(c *ui.Context, sh *Shell) {
 			// right.
 			handle := ui.Box(c).Width(sidebarResizeHit).Shrink(0).Cursor(ui.CursorResizeEW).
 				AlignItems(ui.End).Label(T(c, "Resize sidebar"))
-			handle.Children(func() {
-				ui.Box(c).Width(1).FillHeight().Background(splitLineColor(c, tokens, handle))
+			restLine, activeLine := tokens.BorderSubtle, c.Theme().TextMuted
+			handle.Draw(func(p *ui.Painter, r ui.Rect) {
+				line := restLine
+				if handle.Valid() && (handle.Hovered() || handle.Pressed()) {
+					line = activeLine
+				}
+				p.Fill(ui.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, line, 0)
 			})
 			dx, _, held := handle.Dragged()
 			if handle.DoubleClicked() {

@@ -1,6 +1,8 @@
 package nativeui
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -55,13 +57,23 @@ func (s *Shell) treeRowHeight() float32 { return s.sidebarRowHeight() - 2 }
 // treeGuides paints the vertical guide of every ancestor level behind a row.
 // Rows stack without gaps, so the lines read as one continuous rule.
 func treeGuides(row ui.Element, level int, color ui.Color) {
-	if level <= 0 {
+	treeGuidesHover(row, level, color, ui.Transparent, 0)
+}
+
+// treeGuidesHover paints the hover wash (when hoverFill is non-transparent and
+// the pointer is over row) and ancestor tree guides in a single paint callback,
+// avoiding build-time row.Hovered() window rebuilds.
+func treeGuidesHover(row ui.Element, level int, lineColor, hoverFill ui.Color, radius float32) {
+	if level <= 0 && hoverFill == ui.Transparent {
 		return
 	}
 	row.Draw(func(p *ui.Painter, r ui.Rect) {
+		if hoverFill != ui.Transparent && row.Valid() && row.Hovered() {
+			p.Fill(r, hoverFill, radius)
+		}
 		for k := 0; k < level; k++ {
 			x := r.X + treeGuideX(k)
-			p.Line(x, r.Y, x, r.Y+r.H, 1, color)
+			p.Line(x, r.Y, x, r.Y+r.H, 1, lineColor)
 		}
 	})
 }
@@ -182,9 +194,12 @@ func (s *Shell) sidebarTreeRow(c *ui.Context, spec sidebarTreeSpec) (ui.Element,
 		glyph = t.Text
 	case spec.Selected, spec.Nav.showsCursor(row):
 		row.Background(tokens.SidebarSelect)
-	case row.Hovered():
-		row.Background(t.SurfaceHover)
+	default:
+		treeGuidesHover(row, spec.Level, tokens.TreeLine, t.SurfaceHover, treeRowRadius)
+		goto guidesDone
 	}
+	treeGuides(row, spec.Level, tokens.TreeLine)
+guidesDone:
 	if spec.Motion {
 		row.Transition(treeRowMotion)
 	} else {
@@ -197,7 +212,6 @@ func (s *Shell) sidebarTreeRow(c *ui.Context, spec sidebarTreeSpec) (ui.Element,
 		Key: spec.Key, Level: spec.Level, Folder: spec.Folder, Expanded: spec.Expanded,
 		Pick: spec.Current || spec.Selected,
 	})
-	treeGuides(row, spec.Level, tokens.TreeLine)
 	row.Children(func() {
 		if spec.Level > 0 {
 			ui.Box(c).Width(float32(spec.Level) * TreeIndentWidth).Shrink(0).PassThrough()
@@ -262,6 +276,10 @@ type sidebarSectionSpec struct {
 	Trailing func()
 	// Nav is the list's keyboard model; nil leaves the header to the mouse.
 	Nav *listNav
+	// Caption draws the header as the design's .sec-h: 26 high, the title in
+	// small faint capitals, the count plain at the right edge (a zero is not drawn).
+	// The reference groups use it; the Changes groups keep their own head.
+	Caption bool
 }
 
 // sidebarSectionHeader draws one group header: chevron, semibold title and
@@ -270,14 +288,17 @@ type sidebarSectionSpec struct {
 func (s *Shell) sidebarSectionHeader(c *ui.Context, spec sidebarSectionSpec) (ui.Element, bool) {
 	t := c.Theme()
 	ui.Box(c).Height(4).Shrink(0)
-	row := tipped(c, ui.ButtonBase(c.Key(spec.Key)).FillWidth().Height(s.treeRowHeight()).
+	headH := s.treeRowHeight()
+	if spec.Caption {
+		headH = secHeadHeight
+	}
+	row := tipped(c, ui.ButtonBase(c.Key(spec.Key)).FillWidth().Height(headH).
 		Padding(0, treeRowPad).Radius(treeRowRadius).FocusRing(true).FocusRingOffset(treeRowRingInset).AlignItems(ui.Center).
 		Label(Tf(c, "Toggle {0}", spec.Title)), spec.Tooltip)
-	switch {
-	case spec.Nav.showsCursor(row):
+	if spec.Nav.showsCursor(row) {
 		row.Background(designTokens(t.Dark).SidebarSelect)
-	case row.Hovered():
-		row.Background(t.SurfaceHover)
+	} else {
+		paintHoverFill(row, t.SurfaceHover, treeRowRadius)
 	}
 	row.Transition(rowFade)
 	if spec.Menu != nil {
@@ -291,10 +312,20 @@ func (s *Shell) sidebarSectionHeader(c *ui.Context, spec sidebarSectionSpec) (ui
 			ui.Icon(c, spec.Glyph).FontSize(treeGlyphW).TextColor(t.TextMuted).Shrink(0)
 			ui.Box(c).Width(treeTitleGap).Shrink(0).PassThrough()
 		}
-		ui.Text(c, spec.Title).FontSize(Typography().Body).FontWeight(WeightSemibold).Grow(1).MinWidth(0).SingleLine()
+		if spec.Caption {
+			ui.Text(c, strings.ToUpper(spec.Title)).FontSize(Typography().Micro).FontWeight(WeightSemibold).LetterSpacing(0.44).
+				TextColor(gorexColorsOf(t.Dark).textFaint).Grow(1).MinWidth(0).SingleLine()
+		} else {
+			ui.Text(c, spec.Title).FontSize(Typography().Body).FontWeight(WeightSemibold).Grow(1).MinWidth(0).SingleLine()
+		}
 		// A non-zero count is a small pill so the header reads as the level
 		// above its rows; a zero is not drawn (2026-11-14 UX pass).
 		count := func() {
+			if spec.Caption && spec.Count > 0 { // a zero stays unsaid (zero_stats_test)
+				ui.Text(c, itoa(spec.Count)).FontSize(Typography().Micro).FontWeight(WeightSemibold).
+					TextColor(gorexColorsOf(t.Dark).textFaint).SingleLine()
+				return
+			}
 			if spec.Count == 0 {
 				return // a zero says nothing: the header is the whole message
 			}
@@ -346,9 +377,31 @@ func (s *Shell) sidebarSectionHeader(c *ui.Context, spec sidebarSectionSpec) (ui
 	return row, activated || row.Clicked()
 }
 
-// sectionTextAction is a header's visible text action — Stage, Unstage — at
-// the row-button tier: muted, the text color under the pointer. It is a
-// Trailing of sidebarSectionSpec; the click is the caller's.
+// paneAction is the group head's Stage all / Unstage all (the design's
+// `.group-h .btn`): outlined, or quiet for the ghost one. A Trailing of
+// sidebarSectionSpec; the click is the caller's.
+func paneAction(c *ui.Context, label, tooltip string, ghost bool) ui.Element {
+	t := c.Theme()
+	b := tipped(c, ui.ButtonBase(c.Key("pane-action:"+label)).Height(gorexPaneBtn).Padding(0, 10).Radius(Radius().Control).
+		AlignItems(ui.Center).FocusRing(false).Label(label), tooltip).TextColor(t.Text)
+	if ghost {
+		b.TextColor(t.TextMuted)
+	} else {
+		b.Border(1, t.Border)
+	}
+	if b.Hovered() {
+		b.Background(t.SurfaceHover).TextColor(t.Text)
+	}
+	b.Transition(rowFade)
+	b.Children(func() {
+		ui.Text(c, label).FontSize(Typography().BodySmall).FontWeight(WeightMedium).PassThrough()
+	})
+	return b
+}
+
+// sectionTextAction is a header's visible text action at the row-button tier:
+// muted, the text color under the pointer. It is a Trailing of
+// sidebarSectionSpec; the click is the caller's.
 func sectionTextAction(c *ui.Context, label, tooltip string) ui.Element {
 	t := c.Theme()
 	b := tipped(c, ui.ButtonBase(c).Height(gorexRowBtn).Padding(0, 7).Radius(treeRowRadius).

@@ -168,14 +168,6 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 	}
 	ui.Modal(c, &q.open, func() {
 		ui.Column(c).Width(width).MaxWidth(width + 60).Gap(Spacing().S).Children(func() {
-			if hasRepo {
-				tab := q.tab
-				segmentedControl(c, &q.tab, T(c, "All"), T(c, "Commits"), T(c, "Branches & tags"), T(c, "Files"), T(c, "Code"), T(c, "Repos")).Label(T(c, "Quick open"))
-				if q.tab != tab { // the query stays: the same words, another place to look
-					q.sel = 0
-					return
-				}
-			}
 			switch q.tab {
 			case quickTabAll:
 				w.quickAllBody(c, q, k)
@@ -202,8 +194,10 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	open, recent := w.quickRows()
 	items := quickItems(open, recent, q.query)
 	q.sel = clamp(q.sel, 0, max(len(items)-1, 0))
-	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick Launch")).
-		Placeholder(T(c, "Open a repository, or type a folder path"))
+	field := quickSearchBox(c, q, T(c, "Quick Launch"), T(c, "Open a repository, or type a folder path"))
+	if w.activeShell() != nil && w.quickScopeBar(c, q) {
+		return
+	}
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
 	}
@@ -272,9 +266,7 @@ func (w *Window) quickRow(c *ui.Context, k *gorexColors, item quickItem, query s
 	ui.Box(c).Children(func() {
 		row = tipped(c, ui.ButtonBase(c.Key(scope+":"+item.Path)).FillWidth().Height(32).Radius(Radius().Row).
 			Padding(0, 10).Gap(8).AlignItems(ui.Center).Label(item.Name), tildePath(item.Path))
-		if tint, ok := rowTint(tokens, selected, row.Hovered()); ok {
-			row.Background(tint)
-		}
+		paintRowTint(row, tokens, selected, Radius().Row)
 		row.Children(func() {
 			ui.Icon(c, iconFolder).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0).PassThrough()
 			highlightedText(c, item.Name, nameMatchRanges(item.Name, query)).FontSize(Typography().Section).Shrink(0).PassThrough()

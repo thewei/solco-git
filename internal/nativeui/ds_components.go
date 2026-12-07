@@ -329,13 +329,29 @@ const (
 // splitHitWidth is a split handle's grab width (the line sits in its middle).
 const splitHitWidth float32 = 8
 
-// splitLineColor is a split handle's hairline: the border tone at rest, the
-// muted text tone while the pointer is over the handle or holds it.
-func splitLineColor(c *ui.Context, tokens DesignTokens, handle ui.Element) ui.Color {
-	if handle.Hovered() || handle.Pressed() {
-		return c.Theme().TextMuted
+// paintHoverFill paints a hover wash during the paint pass rather than reading
+// el.Hovered() while building the view, so moving the pointer across rows or
+// buttons never triggers a full window rebuild.
+func paintHoverFill(el ui.Element, color ui.Color, radius float32) {
+	el.Draw(func(p *ui.Painter, r ui.Rect) {
+		if el.Valid() && el.Hovered() {
+			p.Fill(r, color, radius)
+		}
+	})
+}
+
+// paintRowTint applies the selected background during build and defers the
+// hover tint to the paint pass.
+func paintRowTint(el ui.Element, tokens DesignTokens, selected bool, radius float32) {
+	if selected {
+		if tint, ok := rowTint(tokens, true, false); ok {
+			el.Background(tint)
+		}
+		return
 	}
-	return tokens.BorderSubtle
+	if tint, ok := rowTint(tokens, false, true); ok {
+		paintHoverFill(el, tint, radius)
+	}
 }
 
 // splitHandle is the one seam every resizable region of the app is dragged
@@ -352,27 +368,30 @@ func splitHandle(c *ui.Context, tokens DesignTokens, axis splitAxis, label strin
 	} else {
 		strip = ui.Column(c).Width(splitHitWidth).FillHeight().Cursor(ui.CursorResizeEW)
 	}
-	line := splitLineColor(c, tokens, strip)
-	// The grip is a short pill in the middle of the hairline: at rest in the
-	// strong line tone so the seam reads as something to take hold of, and in
-	// the muted text tone under the pointer like the line itself.
-	grip := designRoles(c.Theme().Dark).LineStrong
-	if strip.Hovered() || strip.Pressed() {
-		grip = line
-	}
-	strip.Shrink(0).Center().Label(label).Children(func() {
+	restLine := tokens.BorderSubtle
+	restGrip := designRoles(c.Theme().Dark).LineStrong
+	activeColor := c.Theme().TextMuted
+	strip.Shrink(0).Label(label).Draw(func(p *ui.Painter, r ui.Rect) {
+		line, grip := restLine, restGrip
+		if strip.Valid() && (strip.Hovered() || strip.Pressed()) {
+			line, grip = activeColor, activeColor
+		}
 		if axis == splitHorizontal {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Grow(1).Height(1).Background(line)
-				ui.Box(c).Width(splitGripLength).Height(splitGripThickness).Radius(Radius().Pill).Background(grip)
-				ui.Box(c).Grow(1).Height(1).Background(line)
-			})
+			midY := r.Y + r.H/2
+			gx := r.X + (r.W-splitGripLength)/2
+			if gx > r.X {
+				p.Fill(ui.Rect{X: r.X, Y: midY - 0.5, W: gx - r.X, H: 1}, line, 0)
+				p.Fill(ui.Rect{X: gx + splitGripLength, Y: midY - 0.5, W: r.X + r.W - (gx + splitGripLength), H: 1}, line, 0)
+			}
+			p.Fill(ui.Rect{X: gx, Y: midY - splitGripThickness/2, W: splitGripLength, H: splitGripThickness}, grip, splitGripThickness/2)
 		} else {
-			ui.Column(c).FillHeight().AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Grow(1).Width(1).Background(line)
-				ui.Box(c).Height(splitGripLength).Width(splitGripThickness).Radius(Radius().Pill).Background(grip)
-				ui.Box(c).Grow(1).Width(1).Background(line)
-			})
+			midX := r.X + r.W/2
+			gy := r.Y + (r.H-splitGripLength)/2
+			if gy > r.Y {
+				p.Fill(ui.Rect{X: midX - 0.5, Y: r.Y, W: 1, H: gy - r.Y}, line, 0)
+				p.Fill(ui.Rect{X: midX - 0.5, Y: gy + splitGripLength, W: 1, H: r.Y + r.H - (gy + splitGripLength)}, line, 0)
+			}
+			p.Fill(ui.Rect{X: midX - splitGripThickness/2, Y: gy, W: splitGripThickness, H: splitGripLength}, grip, splitGripThickness/2)
 		}
 	})
 	dx, dy, held := strip.Dragged()

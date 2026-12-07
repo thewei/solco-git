@@ -525,9 +525,7 @@ func (w *Window) quickOpenRowView(c *ui.Context, k *gorexColors, row *quickOpenR
 	ui.Box(c).Children(func() {
 		el = ui.ButtonBase(c.Key("qo:"+itoa(i))).FillWidth().MinHeight(32).Radius(Radius().Row).
 			Padding(4, 10).Gap(8).AlignItems(ui.Center).Label(name)
-		if tint, ok := rowTint(tokens, selected, el.Hovered()); ok {
-			el.Background(tint)
-		}
+		paintRowTint(el, tokens, selected, Radius().Row)
 		el.Children(func() {
 			ui.Icon(c, iconFile).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0).PassThrough()
 			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
