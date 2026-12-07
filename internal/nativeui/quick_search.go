@@ -30,6 +30,7 @@ type quickCommitRow struct {
 	subjectHL [][2]int
 	authorHL  [][2]int
 	hashHL    [][2]int // in c.Short
+	exact     bool     // the query is a hash prefix and this commit's hash starts with it
 }
 
 // quickRefRow is one branch, remote branch or tag.
@@ -74,6 +75,7 @@ func quickCommitRowFor(cm gitworkbench.CommitInfo, query string) quickCommitRow 
 	if !strings.HasPrefix(q, "@") {
 		if lower := strings.ToLower(words); strings.HasPrefix(cm.Hash, lower) {
 			row.hashHL = [][2]int{{0, min(len(lower), len(cm.Short))}}
+			row.exact = quickHashPrefix(words)
 		}
 	}
 	if !strings.HasPrefix(q, "#") {
@@ -241,39 +243,48 @@ func (w *Window) quickActRef(sh *Shell, row quickRefRow) {
 	sh.locateRef(row.refFull())
 }
 
-// quickLoadMessage reads the selected commit's whole message off the UI lane.
+// quickLoadMessage reads the selected commit's whole message and its changed
+// files off the UI lane.
 func (w *Window) quickLoadMessage(sh *Shell, qo *quickOpenState, row *quickCommitRow) {
 	if row == nil || sh.git == nil || sh.git.runner == nil {
-		qo.msgAsk, qo.msg = "", ""
+		qo.msgAsk, qo.msg, qo.files = "", "", nil
 		return
 	}
 	if row.c.Hash == qo.msgAsk {
 		return
 	}
-	qo.msgAsk, qo.msg = row.c.Hash, ""
+	qo.msgAsk, qo.msg, qo.files = row.c.Hash, "", nil
 	gen := qo.msgGen.Add(1)
 	runner, root, hash := sh.git.runner, sh.git.root, row.c.Hash
-	apply := func(msg string) {
+	apply := func(msg string, files []gitworkbench.ChangeFile) {
 		if gen == qo.msgGen.Load() {
-			qo.msg = msg
+			qo.msg, qo.files = msg, files
 		}
 	}
-	read := func() string {
+	read := func() (string, []gitworkbench.ChangeFile) {
 		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
 		defer cancel()
 		msg, err := runner.CommitMessage(ctx, root, hash)
 		if err != nil {
-			return ""
+			return "", nil
 		}
-		return msg
+		var files []gitworkbench.ChangeFile
+		if snap, err := runner.CommitSnapshot(ctx, root, hash); err == nil && snap != nil {
+			// The preview lists names and statuses; the patches stay behind.
+			for _, f := range snap.Files {
+				f.Patch, f.Hunks, f.StagedHunks, f.UnstagedHunks = nil, nil, nil, nil
+				files = append(files, f)
+			}
+		}
+		return msg, files
 	}
 	if w.win == nil {
 		apply(read())
 		return
 	}
 	go func() {
-		msg := read()
-		w.onUI(func() { apply(msg) })
+		msg, files := read()
+		w.onUI(func() { apply(msg, files) })
 	}()
 }
 
@@ -329,9 +340,12 @@ func (w *Window) quickGraphBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	if !commits {
 		placeholder = tNow("Search branches and tags")
 	}
-	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick open")).Placeholder(placeholder)
+	field := quickSearchBox(c, q, T(c, "Quick open"), placeholder)
 	w.quickOpenSync(sh, q)
 	qo := q.qo
+	if w.quickScopeBar(c, q) {
+		return
+	}
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
 	}
@@ -376,47 +390,57 @@ func (w *Window) quickGraphBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	reveal := q.reveal
 	q.reveal = false
 
+	hashHint := commits && q.hashHit()
+	msg := ""
+	switch {
+	case qo.note != "":
+		msg = qo.note
+	case qo.loading:
+		msg = tNow("Searching…")
+	case n == 0 && commits && strings.TrimSpace(q.query) == "":
+		msg = tNow("No commits loaded yet")
+	case n == 0:
+		msg = tNow("No matches")
+	}
+	if reveal && n > 0 {
+		qo.list.ScrollTo(q.sel, ui.Center)
+	}
+	count := n
+	hashIdx := -1
+	if hashHint {
+		hashIdx = count
+		count++
+	}
+	if msg != "" {
+		count++
+	}
+
 	ui.Row(c).FillWidth().Gap(Spacing().M).Children(func() {
-		scroll := ui.Scroll(c).Height(listH)
+		list := ui.List(c, &qo.list, count, func(i int) {
+			if i < n {
+				var row ui.Element
+				if commits {
+					row = w.quickCommitRowView(c, &qo.commits[i], i == q.sel, i)
+				} else {
+					row = w.quickRefRowView(c, &qo.refs[i], i == q.sel, i)
+				}
+				if row.Clicked() {
+					q.sel = i
+					act(i)
+				}
+				return
+			}
+			if i == hashIdx {
+				quickHashHint(c)
+				return
+			}
+			ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
+		}).Height(listH)
 		if showPreview {
-			scroll.Width(440).Shrink(0)
+			list.Width(440).Shrink(0)
 		} else {
-			scroll.Grow(1).MinWidth(0)
+			list.Grow(1).MinWidth(0)
 		}
-		scroll.Children(func() {
-			ui.Column(c).FillWidth().Gap(1).Children(func() {
-				for i := 0; i < n; i++ {
-					var row ui.Element
-					if commits {
-						row = w.quickCommitRowView(c, &qo.commits[i], i == q.sel, i)
-					} else {
-						row = w.quickRefRowView(c, &qo.refs[i], i == q.sel, i)
-					}
-					if reveal && i == q.sel {
-						row.ScrollIntoView()
-					}
-					if row.Clicked() {
-						q.sel = i
-						act(i)
-						return
-					}
-				}
-				msg := ""
-				switch {
-				case qo.note != "":
-					msg = qo.note
-				case qo.loading:
-					msg = tNow("Searching…")
-				case n == 0 && commits && strings.TrimSpace(q.query) == "":
-					msg = tNow("No commits loaded yet")
-				case n == 0:
-					msg = tNow("No matches")
-				}
-				if msg != "" {
-					ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
-				}
-			})
-		})
 		if showPreview {
 			ui.Column(c).Grow(1).MinWidth(0).Height(listH).Radius(Radius().Row).Padding(Spacing().M).Gap(Spacing().S).
 				BorderWidth(1).BorderColor(designTokens(t.Dark).BorderSubtle).Children(func() {
@@ -470,6 +494,9 @@ func (w *Window) quickCommitRowView(c *ui.Context, row *quickCommitRow, selected
 			FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
 		ui.RichText(c, markedSpans(row.c.Subject, 0, len(row.c.Subject), row.subjectHL, mark)...).
 			FontSize(Typography().Section).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
+		if row.exact {
+			statusPill(c, T(c, "exact"), ToneInfo)
+		}
 		ui.RichText(c, markedSpans(row.c.Author, 0, len(row.c.Author), row.authorHL, mark)...).
 			FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MaxWidth(110).PassThrough()
 		ui.Text(c, gdRelativeTime(c.Locale(), row.c.Time)).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
@@ -527,6 +554,54 @@ func (w *Window) quickCommitPreview(c *ui.Context, qo *quickOpenState, row *quic
 			ranges = tokenMatchRanges(body, words)
 		}
 		ui.RichText(c, markedSpans(body, 0, len(body), ranges, mark)...).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
+	}
+	w.quickCommitFiles(c, qo, query)
+	ui.Spacer(c)
+	sh := w.activeShell()
+	ui.Row(c).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
+		if compactPrimaryButton(c, T(c, "Show in Commits")+"  ↩").Clicked() && sh != nil {
+			w.quickActCommit(sh, *row)
+		}
+		if compactButton(c, T(c, "Copy hash")).Clicked() && sh != nil {
+			sh.copyTextToClipboard(row.c.Hash)
+		}
+	})
+}
+
+// quickCommitFileRows is how many of a commit's files the preview lists.
+const quickCommitFileRows = 6
+
+// quickCommitFiles is the preview's "N files" list: the status, the name with
+// the query marked, and the folder after it.
+func (w *Window) quickCommitFiles(c *ui.Context, qo *quickOpenState, query string) {
+	if len(qo.files) == 0 {
+		return
+	}
+	t := c.Theme()
+	pal := gdPaletteFor(t)
+	mark := searchMarkColor(t)
+	words := quickQueryWords(query)
+	ui.Text(c, strings.ToUpper(tNowf("{0:file|files}", len(qo.files)))).FontSize(Typography().Caption).FontWeight(WeightSemibold).
+		TextColor(t.TextMuted).Height(secHeadHeight - 2)
+	for i, f := range qo.files {
+		if i == quickCommitFileRows {
+			ui.Text(c, Tf(c, "and {0} more", len(qo.files)-i)).FontSize(Typography().Caption).TextColor(t.TextMuted)
+			break
+		}
+		letter := gdStatusLetter(&f)
+		ink := gdStatusLetterColor(f.Status, pal, t)
+		dir, name := "", f.Path
+		if j := strings.LastIndex(f.Path, "/"); j >= 0 {
+			dir, name = f.Path[:j+1], f.Path[j+1:]
+		}
+		ui.Row(c).FillWidth().Height(26).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(16, 16).Shrink(0).Center().Radius(4).Background(ink.Alpha(0.16)).Children(func() {
+				ui.Text(c, letter).Font(gdCodeFont()).FontSize(10).FontWeight(WeightSemibold).TextColor(ink)
+			})
+			ui.RichText(c, markedSpans(name, 0, len(name), tokenMatchRanges(name, words), mark)...).FontSize(Typography().BodySmall).
+				FontWeight(WeightMedium).SingleLine().Ellipsis("…").Shrink(0)
+			ui.Text(c, dir).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		})
 	}
 }
 

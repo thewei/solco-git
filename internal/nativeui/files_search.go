@@ -50,6 +50,12 @@ type filesSearchState struct {
 	hits           []string
 	hitTotal       int
 
+	namesList   ui.ListState
+	contentList ui.ListState
+	// Flattened content search rows cached by backing files slice header.
+	flatSrc  []filesview.ContentFile
+	flatRows []filesSearchFlatRow
+
 	// File content: the latest answer stays on screen while the next one runs.
 	content        filesview.ContentResult
 	contentLoading bool
@@ -322,17 +328,49 @@ func (s *Shell) filesSearchToggle(c *ui.Context, face, label string, on *bool) {
 	}
 }
 
+type filesSearchFlatKind uint8
+
+const (
+	filesSearchFlatFile filesSearchFlatKind = iota
+	filesSearchFlatMatch
+	filesSearchFlatMore
+)
+
+type filesSearchFlatRow struct {
+	kind     filesSearchFlatKind
+	fileIdx  int
+	matchIdx int
+}
+
+func (st *filesSearchState) contentFlatRows() []filesSearchFlatRow {
+	files := st.content.Files
+	if sameSlice(st.flatSrc, files) && (len(files) == 0 || len(st.flatRows) > 0) {
+		return st.flatRows
+	}
+	var rows []filesSearchFlatRow
+	for fi, f := range files {
+		rows = append(rows, filesSearchFlatRow{kind: filesSearchFlatFile, fileIdx: fi})
+		for mi := range f.Matches {
+			rows = append(rows, filesSearchFlatRow{kind: filesSearchFlatMatch, fileIdx: fi, matchIdx: mi})
+		}
+		if f.More {
+			rows = append(rows, filesSearchFlatRow{kind: filesSearchFlatMore, fileIdx: fi})
+		}
+	}
+	st.flatSrc = files
+	st.flatRows = rows
+	return rows
+}
+
 // filesSearchResults replaces the tree while the field holds a query.
 func (s *Shell) filesSearchResults(c *ui.Context, root string) {
 	st := &s.filesSearch
-	ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-		ui.Column(c).FillWidth().Padding(4, sidebarGutter, 12).Children(func() {
-			if st.mode == filesSearchNames {
-				s.filesSearchNameRows(c, root)
-			} else {
-				s.filesSearchContentRows(c, root)
-			}
-		})
+	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Padding(4, sidebarGutter, 0).Children(func() {
+		if st.mode == filesSearchNames {
+			s.filesSearchNameRows(c, root)
+		} else {
+			s.filesSearchContentRows(c, root)
+		}
 	})
 }
 
@@ -386,22 +424,30 @@ func (s *Shell) filesSearchNameRows(c *ui.Context, root string) {
 		count = tNowf("Showing the first {0} of {1:file|files}", itoa(len(st.hits)), st.hitTotal)
 	}
 	filesSearchNote(c, count)
-	for _, rel := range st.hits {
-		abs := filepath.Join(root, rel)
-		dir := filesSearchDir(rel)
-		_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-			Key: "find-file:" + rel, Title: filepath.Base(rel), Marks: rangesWithin(pathMatchRanges(rel, st.query), len(rel)-len(filepath.Base(rel)), len(rel)), Label: tNowf("File {0}", rel), Tooltip: rel,
-			Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
-			Menu:     s.filesSearchMenu(root, rel),
-			Trailing: func() { filesSearchDirText(c, dir, rangesWithin(pathMatchRanges(rel, st.query), 0, len(dir))) },
-		})
-		if clicked {
-			s.openFilePreview(abs)
-		}
-	}
+	n := len(st.hits)
+	total := n
 	if st.indexTruncated {
-		filesSearchNote(c, Tf(c, "Large project: only the first {0:file|files} are listed.", filesview.MaxIndexedFiles))
+		total++
 	}
+	ui.List(c, &st.namesList, total, func(i int) {
+		if i < n {
+			rel := st.hits[i]
+			abs := filepath.Join(root, rel)
+			dir := filesSearchDir(rel)
+			marks := pathMatchRanges(rel, st.query)
+			_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
+				Key: "find-file:" + rel, Title: filepath.Base(rel), Marks: rangesWithin(marks, len(rel)-len(filepath.Base(rel)), len(rel)), Label: tNowf("File {0}", rel), Tooltip: rel,
+				Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
+				Menu:     s.filesSearchMenu(root, rel),
+				Trailing: func() { filesSearchDirText(c, dir, rangesWithin(marks, 0, len(dir))) },
+			})
+			if clicked {
+				s.openFilePreview(abs)
+			}
+			return
+		}
+		filesSearchNote(c, Tf(c, "Large project: only the first {0:file|files} are listed.", filesview.MaxIndexedFiles))
+	}).Grow(1).MinHeight(0).Padding(0, 0, 12)
 }
 
 func (s *Shell) filesSearchContentRows(c *ui.Context, root string) {
@@ -430,31 +476,36 @@ func (s *Shell) filesSearchContentRows(c *ui.Context, root string) {
 			ui.Spinner(c).Size(10, 10)
 		}
 	})
-	for _, f := range st.content.Files {
+	flat := st.contentFlatRows()
+	ui.List(c, &st.contentList, len(flat), func(i int) {
+		fr := flat[i]
+		f := st.content.Files[fr.fileIdx]
 		abs := filepath.Join(root, f.Path)
-		dir := filesSearchDir(f.Path)
-		n := len(f.Matches)
-		_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
-			Key: "find-group:" + f.Path, Title: filepath.Base(f.Path), Label: tNowf("File {0}", f.Path), Tooltip: f.Path,
-			Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
-			Menu: s.filesSearchMenu(root, f.Path),
-			Trailing: func() {
-				filesSearchDirText(c, dir, nil)
-				ui.Text(c, itoa(n)).FontSize(Typography().Micro).TextColor(c.Theme().TextMuted).Shrink(0).Margin(0, 0, 0, 6)
-			},
-		})
-		if clicked && n > 0 {
-			s.openFileHit(abs, f.Matches[0])
-		}
-		for _, m := range f.Matches {
+		switch fr.kind {
+		case filesSearchFlatFile:
+			dir := filesSearchDir(f.Path)
+			n := len(f.Matches)
+			_, clicked := s.sidebarTreeRow(c, sidebarTreeSpec{
+				Key: "find-group:" + f.Path, Title: filepath.Base(f.Path), Label: tNowf("File {0}", f.Path), Tooltip: f.Path,
+				Glyph: iconFile, Current: s.rightPanel.selectedFilePath == abs,
+				Menu: s.filesSearchMenu(root, f.Path),
+				Trailing: func() {
+					filesSearchDirText(c, dir, nil)
+					ui.Text(c, itoa(n)).FontSize(Typography().Micro).TextColor(c.Theme().TextMuted).Shrink(0).Margin(0, 0, 0, 6)
+				},
+			})
+			if clicked && n > 0 {
+				s.openFileHit(abs, f.Matches[0])
+			}
+		case filesSearchFlatMatch:
+			m := f.Matches[fr.matchIdx]
 			if s.filesSearchMatchRow(c, abs, m) {
 				s.openFileHit(abs, m)
 			}
-		}
-		if f.More {
+		case filesSearchFlatMore:
 			filesSearchNote(c, T(c, "More matches in this file"))
 		}
-	}
+	}).Grow(1).MinHeight(0).Padding(0, 0, 12)
 }
 
 // filesSearchMatchRow is one hit: its line number and the line with the

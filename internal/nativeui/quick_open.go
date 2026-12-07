@@ -55,6 +55,10 @@ type quickOpenState struct {
 	loading bool
 	capped  bool // the rows are the newest N of more
 
+	// When the query was asked and when its answer was complete: the footer's
+	// "· N ms" (frame resolution: it is what the user waited for).
+	askedAt, doneAt time.Time
+
 	// The Commits and Branches & tags tabs' rows (quick_search.go) and the
 	// selected commit's whole message.
 	commits []quickCommitRow
@@ -62,6 +66,9 @@ type quickOpenState struct {
 	msgAsk  string
 	msg     string
 	msgGen  atomic.Uint64
+	// The files of the selected commit, read with its message (the preview's
+	// "N files" list).
+	files []gitworkbench.ChangeFile
 
 	// The selected branch or tag's tip commit (quick_search.go).
 	tipAsk string
@@ -79,6 +86,8 @@ type quickOpenState struct {
 	prev     *editor.State
 	prevNote string
 	prevGen  atomic.Uint64
+
+	list ui.ListState
 }
 
 // openQuickTab shows the palette on a tab with an empty query.
@@ -115,6 +124,54 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 	if changed {
 		q.sel = 0
 	}
+	q.qo.markDone(q.tab == quickTabAll)
+}
+
+// markDone stamps the moment every source of this state has answered.
+func (qo *quickOpenState) markDone(all bool) {
+	if qo == nil || !qo.doneAt.IsZero() {
+		return
+	}
+	states := []*quickOpenState{qo}
+	if all {
+		states = qo.kids[:]
+	}
+	for _, k := range states {
+		if k == nil || k.loading {
+			return
+		}
+	}
+	qo.doneAt = time.Now()
+	for _, k := range qo.kids {
+		if k != nil {
+			k.doneAt = qo.doneAt
+		}
+	}
+}
+
+// answeredIn is how long the last query took to answer; ok is false while it
+// is still being answered.
+func (qo *quickOpenState) answeredIn() (time.Duration, bool) {
+	if qo == nil || qo.doneAt.IsZero() {
+		return 0, false
+	}
+	asked := qo.askedAt
+	for _, k := range qo.kids {
+		if k != nil && k.askedAt.After(asked) {
+			asked = k.askedAt
+		}
+	}
+	return max(qo.doneAt.Sub(asked), 0), true
+}
+
+// quickScopeSplit reads a query's scope mark: "#" commit, "@" author, "/" path,
+// ">" action. rest is the query without it.
+func quickScopeSplit(query string) (mark, rest string) {
+	q := strings.TrimSpace(query)
+	if q != "" && strings.ContainsRune("#@/>", rune(q[0])) {
+		return q[:1], strings.TrimSpace(q[1:])
+	}
+	return "", q
 }
 
 // stop cancels this state's search and whatever its sources are running.
@@ -151,6 +208,10 @@ func (w *Window) quickSyncOne(sh *Shell, q *quickLaunch, qo *quickOpenState, tab
 		return false
 	}
 	qo.key = key
+	qo.askedAt, qo.doneAt = time.Now(), time.Time{}
+	if q.qo != nil {
+		q.qo.doneAt = time.Time{}
+	}
 	qo.gen.Add(1)
 	if qo.cancel != nil {
 		qo.cancel()
@@ -158,6 +219,15 @@ func (w *Window) quickSyncOne(sh *Shell, q *quickLaunch, qo *quickOpenState, tab
 	}
 	qo.rows, qo.commits, qo.refs, qo.total, qo.note, qo.loading, qo.capped = nil, nil, nil, 0, "", false, false
 	root := sh.rightPanel.currentRoot
+	mark, rest := quickScopeSplit(query)
+	switch {
+	case mark == ">": // an action is looked for, not a place
+		return true
+	case mark == "/" && tab != quickTabFiles && tab != quickTabRepos: // a path: Files only
+		return true
+	case mark == "/":
+		query = rest
+	}
 	switch tab {
 	case quickTabFiles:
 		switch {
@@ -339,9 +409,12 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	if q.tab == quickTabText {
 		placeholder = tNow("Find in files")
 	}
-	field := searchField(c, &q.query).FillWidth().AutoFocus().Label(T(c, "Quick open")).Placeholder(placeholder)
+	field := quickSearchBox(c, q, T(c, "Quick open"), placeholder)
 	w.quickOpenSync(sh, q)
 	qo := q.qo
+	if w.quickScopeBar(c, q) {
+		return
+	}
 	if field.Changed() {
 		q.sel, q.reveal = 0, true
 	}
@@ -386,44 +459,44 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	reveal := q.reveal
 	q.reveal = false
 
+	msg := ""
+	switch {
+	case qo.note != "":
+		msg = qo.note
+	case qo.loading:
+		msg = tNow("Searching…")
+	case n == 0 && strings.TrimSpace(q.query) == "" && q.tab == quickTabFiles:
+		msg = tNow("No files opened yet — type to search")
+	case n == 0 && q.tab == quickTabText && len([]rune(strings.TrimSpace(q.query))) < filesview.MinContentQuery:
+		msg = tNow("Type at least two characters")
+	case n == 0:
+		msg = tNow("No matches")
+	}
+	if reveal && n > 0 {
+		qo.list.ScrollTo(q.sel, ui.Center)
+	}
+	count := n
+	if msg != "" {
+		count++
+	}
+
 	ui.Row(c).FillWidth().Gap(Spacing().M).Children(func() {
-		scroll := ui.Scroll(c).Height(listH)
+		list := ui.List(c, &qo.list, count, func(i int) {
+			if i < n {
+				row := w.quickOpenRowView(c, k, &qo.rows[i], i == q.sel, i)
+				if row.Clicked() {
+					q.sel = i
+					w.quickOpenAct(sh, qo.rows[i])
+				}
+				return
+			}
+			ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
+		}).Height(listH)
 		if showPreview {
-			scroll.Width(340).Shrink(0)
+			list.Width(340).Shrink(0)
 		} else {
-			scroll.Grow(1).MinWidth(0)
+			list.Grow(1).MinWidth(0)
 		}
-		scroll.Children(func() {
-			ui.Column(c).FillWidth().Gap(1).Children(func() {
-				for i := range qo.rows {
-					row := w.quickOpenRowView(c, k, &qo.rows[i], i == q.sel, i)
-					if reveal && i == q.sel {
-						row.ScrollIntoView()
-					}
-					if row.Clicked() {
-						q.sel = i
-						w.quickOpenAct(sh, qo.rows[i])
-						return
-					}
-				}
-				msg := ""
-				switch {
-				case qo.note != "":
-					msg = qo.note
-				case qo.loading:
-					msg = tNow("Searching…")
-				case n == 0 && strings.TrimSpace(q.query) == "" && q.tab == quickTabFiles:
-					msg = tNow("No files opened yet — type to search")
-				case n == 0 && q.tab == quickTabText && len([]rune(strings.TrimSpace(q.query))) < filesview.MinContentQuery:
-					msg = tNow("Type at least two characters")
-				case n == 0:
-					msg = tNow("No matches")
-				}
-				if msg != "" {
-					ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
-				}
-			})
-		})
 		if showPreview {
 			quickFilePreview(c, qo, listH)
 		}
@@ -458,31 +531,37 @@ func (w *Window) quickOpenRowView(c *ui.Context, k *gorexColors, row *quickOpenR
 		el.Children(func() {
 			ui.Icon(c, iconFile).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0).PassThrough()
 			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).PassThrough().Children(func() {
-					if cut := len(row.rel) - len(name); row.line == 0 && len(row.hl) > 0 {
-						ui.RichText(c, markedSpans(row.rel, cut, len(row.rel), row.hl, mark)...).
-							FontSize(Typography().Section).SingleLine().Shrink(0).PassThrough()
-					} else {
-						ui.Text(c, name).FontSize(Typography().Section).SingleLine().Shrink(0).PassThrough()
-					}
-					if row.line > 0 {
-						ui.Text(c, ":"+itoa(row.line)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
-					}
-					if row.line == 0 && len(row.hl) > 0 && dir != "" {
-						ui.RichText(c, markedSpans(row.rel, 0, len(dir), row.hl, mark)...).FontSize(Typography().BodySmall).
-							TextColor(t.TextMuted).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
-					} else {
-						ui.Text(c, dir).FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().
-							Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
-					}
-				})
-				if row.text != "" {
+				if row.line > 0 {
+					// a text hit: where it is (path:line) over the line itself
+					ui.Row(c).Gap(0).AlignItems(ui.Center).PassThrough().Children(func() {
+						ui.Text(c, row.rel).Font(gdCodeFont()).FontSize(Typography().Caption).TextColor(t.TextMuted).
+							SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).PassThrough()
+						ui.Text(c, ":"+itoa(row.line)).Font(gdCodeFont()).FontSize(Typography().Caption).FontWeight(WeightSemibold).
+							TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
+					})
 					if len(row.hl) > 0 {
 						ui.RichText(c, markedSpans(row.text, 0, len(row.text), row.hl, mark)...).Font(gdCodeFont()).
-							FontSize(Typography().BodySmall).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
+							FontSize(Typography().BodySmall).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
 					} else {
-						ui.Text(c, row.text).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).
+						ui.Text(c, row.text).Font(gdCodeFont()).FontSize(Typography().BodySmall).
 							SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
+					}
+					return
+				}
+				// a file: its name over its folder (the design's two-line row)
+				if cut := len(row.rel) - len(name); len(row.hl) > 0 {
+					ui.RichText(c, markedSpans(row.rel, cut, len(row.rel), row.hl, mark)...).
+						FontSize(Typography().Section).FontWeight(WeightMedium).SingleLine().Shrink(0).PassThrough()
+				} else {
+					ui.Text(c, name).FontSize(Typography().Section).FontWeight(WeightMedium).SingleLine().Shrink(0).PassThrough()
+				}
+				if dir != "" {
+					if len(row.hl) > 0 {
+						ui.RichText(c, markedSpans(row.rel, 0, len(dir), row.hl, mark)...).FontSize(Typography().Caption).
+							TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
+					} else {
+						ui.Text(c, dir).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().
+							Ellipsis("…").MinWidth(0).PassThrough()
 					}
 				}
 			})
