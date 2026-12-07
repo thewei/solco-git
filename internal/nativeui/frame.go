@@ -470,7 +470,9 @@ func (s *Shell) stage(c *ui.Context) {
 				}
 			})
 		}
-		if s.gitMore.conflict.open {
+		if s.term.mode == termMax {
+			// A maximized terminal takes the whole stage: the page waits behind it.
+		} else if s.gitMore.conflict.open {
 			// Resolve Conflicts is a work surface: it takes the stage.
 			paneCardHost(c, T(c, "Conflict workspace"), func() { s.conflictWorkspace(c) })
 		} else if s.currentView() == viewFiles {

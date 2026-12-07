@@ -31,6 +31,7 @@ type menuState struct {
 	hideStashes    bool
 	hideMovedLines bool
 	inSolco        bool   // the Terminal item's wording
+	termMax        bool   // the Maximize Terminal item says Restore
 	locale         string // the menu's language: a new one builds the bar again
 	recent         string
 }
@@ -52,6 +53,7 @@ func (w *Window) currentMenuState() menuState {
 		canBack: w.nav.canBack(), canForward: w.nav.canForward(),
 		hideStashes: w.settings.Workbench.HideStashes, hideMovedLines: w.settings.Workbench.HideMovedLines,
 		inSolco: w.settings.Workbench.TerminalInSolco,
+		termMax: sh != nil && sh.term.mode == termMax,
 		locale:  i18n.Locale(),
 	}
 	for _, root := range w.settings.Window.Recent {
@@ -169,6 +171,17 @@ func (w *Window) MenuBar() *mygo.Menu {
 		repo(tNow("Redo Git Action…"), accelRedoGit, func(sh *Shell) { sh.requestReplay(true) }),
 	}
 
+	// New Terminal and Maximize Terminal are this app's own terminal's; with the
+	// terminal in Solco they have nothing to act on.
+	inSolco := w.settings.Workbench.TerminalInSolco
+	newTerm := repo(tNow("New Terminal"), accelNewTerminal, func(sh *Shell) { sh.newTerminal(sh.dir) })
+	maxLabel := tNow("Maximize Terminal")
+	if sh := w.activeShell(); sh != nil && sh.term.mode == termMax {
+		maxLabel = tNow("Restore Terminal")
+	}
+	maxTerm := repo(maxLabel, accelMaxTerminal, func(sh *Shell) { sh.toggleTerminalMax() })
+	newTerm.Disabled, maxTerm.Disabled = newTerm.Disabled || inSolco, maxTerm.Disabled || inSolco
+
 	back := do(tNow("Back"), accelBack, w.navBack)
 	back.Disabled = !w.nav.canBack()
 	forward := do(tNow("Forward"), accelForward, w.navForward)
@@ -198,6 +211,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 		// not have two ways to fire in one keystroke.
 		do(tNow("Toggle Sidebar"), "", w.toggleSidebar),
 		repo(terminalMenuLabel(w.settings.Workbench.TerminalInSolco), accelTerminal, func(sh *Shell) { sh.openTerminal() }),
+		newTerm,
+		maxTerm,
 		repo(tNow("Refresh"), accelRefresh, func(sh *Shell) { sh.refreshCurrent() }),
 		mygo.Separator(),
 		do(tNow("Show Next Repository"), accelNextRepository, func() { w.stepRepository(1) }),

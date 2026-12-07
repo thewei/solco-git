@@ -29,12 +29,15 @@ func (s *Shell) gitSplitReviewSurface(c *ui.Context) {
 		if s.commitsMode {
 			_, windowH := c.Size()
 			termH := float32(0)
-			if s.term.open {
+			switch s.term.mode {
+			case termDock:
 				termH = s.term.height
 				if termH == 0 {
 					termH = termDefaultHeight
 				}
 				termH += splitHitWidth
+			case termMin:
+				termH = termStripHeight
 			}
 			maxTop := windowH - termH - gitSplitMinBottom - 85
 			if maxTop < gitSplitMinTop {

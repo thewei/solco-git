@@ -511,15 +511,13 @@ func (w *Window) UnsavedEdits() []string {
 	return names
 }
 
-// BusyTerminals counts the repositories whose terminal drawer has a process
-// running under its shell (it runs pgrep once per terminal: asked when a quit
-// is attempted, never per frame).
+// BusyTerminals counts the terminal tabs, over every repository, that have a
+// process running under their shell (it runs pgrep once per tab: asked when a
+// quit is attempted, never per frame).
 func (w *Window) BusyTerminals() int {
 	n := 0
 	for _, ws := range w.repositories {
-		if ws.sh.termBusy() {
-			n++
-		}
+		n += ws.sh.termBusyCount()
 	}
 	return n
 }

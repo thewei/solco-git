@@ -1,9 +1,9 @@
 package nativeui
 
 /**
- * [INPUT]: MyGo 官方 plugins/terminal（Ghostty libghostty-vt，运行时加载，mygo build 放进 Contents/Resources）、shell.go 的 Shell 与舞台（frame.go stage）、window_repositories.go 的移除确认
- * [OUTPUT]: 底部终端抽屉（2026-11-13 决定第 (5) 条 In Solco Git）：⌃` 开关（View 菜单与标题带按钮），每个仓库一个用户登录 shell、工作目录 = 仓库根；抽屉头有 Restart / Close；还有进程在跑时 Close / Restart / 移除仓库先问；窗口收起 / 仓库移除时终端随之结束
- * [POS]: 这是本应用自己的本地 shell，不是 Herdr 也不是第二个运行时：不持久化、不恢复、不记录终端字节。插件没有"前台进程"接口，所以用一层 sh 包装先把自己的 pid 写到临时文件再 exec 成登录 shell（pid 不变），"有进程在跑" = 该 pid 有子进程（pgrep -P）
+ * [INPUT]: MyGo 官方 plugins/terminal（Ghostty libghostty-vt，运行时加载，mygo build 放进 Contents/Resources）、shell.go 的 Shell 与舞台（frame.go stage）、window_repositories.go 的移除确认、dialogs.go 的单字段对话框（重命名）
+ * [OUTPUT]: 底部终端（2026-11-13 决定第 (5) 条 In Solco Git；2026-12-07 设计稿 app-terminal 的本地部分）：每个仓库一组终端标签（会话），每个都是用户登录 shell、工作目录 = 仓库根或所选文件夹；四种形态 hidden / dock / max / min（⌃` 在 dock 与最小化条之间切换，⌃⇧` 新建，⌃⌥` 最大化 / 还原，× 只隐藏、会话继续跑）；关标签 / 重启 / 移除仓库 / 退出遇到还在跑的进程先问；窗口收起 / 仓库移除时全部结束
+ * [POS]: 这是本应用自己的本地 shell，不是 Herdr 也不是第二个运行时：不持久化、不恢复、不记录终端字节，"随应用关闭"。插件没有"前台进程"接口，所以用一层 sh 包装先把自己的 pid 写到临时文件再 exec 成登录 shell（pid 不变），"有进程在跑" = 该 pid 有子进程（pgrep -P）。分栏（split）与 Herdr 还没有做（设计稿第二步）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/terminal"
-	"github.com/egoist/mygo/ui"
 
 	"github.com/thewei/solco-git/internal/platform"
 )
@@ -29,7 +28,12 @@ const (
 	termDefaultHeight float32 = 280
 	termMinAbove      float32 = 160 // what the page above keeps
 	termPageChrome    float32 = 60  // the title band and its margins, out of the window height
+	termStripHeight   float32 = 28  // the minimized strip
 	termPidEnv                = "SOLCO_GIT_TERMINAL_PID_FILE"
+
+	// termBusyEvery is how often the tabs' running dots are re-read (pgrep per
+	// session), while the terminal is showing.
+	termBusyEvery = 2 * time.Second
 
 	// termWrapper writes its own pid, drops launching color-suppression env
 	// vars, ensures a UTF-8 locale when launched from Finder, and becomes the
@@ -37,23 +41,83 @@ const (
 	termWrapper = `printf %s "$$" > "$` + termPidEnv + `"; unset NO_COLOR FORCE_COLOR; [ "${TERM:-}" = "dumb" ] && unset TERM; [ -z "${LANG:-}" ] && [ -z "${LC_ALL:-}" ] && export LANG=en_US.UTF-8; sh=${SHELL:-/bin/zsh}; exec -a "-${sh##*/}" "$sh"`
 )
 
-// termDrawer is one repository's terminal: whether the drawer is showing, the
-// shell behind it and the sheets that ask before it ends.
-type termDrawer struct {
-	open     bool
+// termMode is how the terminal shows: not at all (the sessions keep running),
+// as a dock under the page, over the whole stage, or as a one-line strip.
+type termMode int
+
+const (
+	termHidden termMode = iota
+	termDock
+	termMax
+	termMin
+)
+
+// termSession is one terminal tab: a login shell and what the tab says of it.
+type termSession struct {
+	id       int
+	base     string // the default tab name: the shell's, numbered when it repeats
+	name     string // the user's rename; "" shows base
 	t        *terminal.Terminal
-	gen      int // names the current terminal; a late callback of an older one is dropped
+	dir      string
+	closed   bool // the session was ended
+	gen      int  // names the current shell: a late callback of an older one is dropped
 	exited   bool
 	exitCode int
-	title    string
+	title    string // what the program set (OSC): the tab's tooltip
 	err      string
 	pidFile  string
-	height   float32
+	busy     bool // a process runs under the shell, as of the last poll
 	focus    bool // the view takes the keyboard on the next frame
-	// ask is the sheet in front: "" none, "close" or "restart". askBusy is
-	// what pgrep said when it was raised (never per frame).
+}
+
+// label is the tab's name.
+func (x *termSession) label() string {
+	if x.name != "" {
+		return x.name
+	}
+	return x.base
+}
+
+// termDrawer is one repository's terminal: its tabs, how it shows and the
+// sheet that asks before a running process is ended.
+type termDrawer struct {
+	mode     termMode
+	sessions []*termSession
+	active   int // index into sessions
+	nextID   int
+	height   float32
+
+	// ask is the sheet in front: "" none, "close" (a tab) or "restart";
+	// askID is the session it is about. askBusy is what pgrep said for the
+	// whole terminal when a repository removal was raised (never per frame).
 	ask     string
+	askID   int
 	askBusy bool
+
+	busyAt      time.Time // the last busy poll
+	busyPolling bool
+}
+
+// shown is whether the dock or the maximized terminal is up (the title band's
+// button is "on" then).
+func (d *termDrawer) shown() bool { return d.mode == termDock || d.mode == termMax }
+
+// cur is the tab in front, or nil.
+func (d *termDrawer) cur() *termSession {
+	if d.active < 0 || d.active >= len(d.sessions) {
+		return nil
+	}
+	return d.sessions[d.active]
+}
+
+// byID finds a session.
+func (d *termDrawer) byID(id int) (int, *termSession) {
+	for i, x := range d.sessions {
+		if x.id == id {
+			return i, x
+		}
+	}
+	return -1, nil
 }
 
 // terminalInSolco is the Settings choice "Open Terminal goes to Solco".
@@ -67,9 +131,9 @@ func (s *Shell) solcoLink() *platform.SolcoLink {
 	return s.w.solco
 }
 
-// openTerminal is ⌃` and the band's button: this app's drawer, or — when the
+// openTerminal is ⌃` and the band's button: this app's terminal, or — when the
 // Settings choice says so — a terminal in Solco on this repository. It never
-// falls back to the drawer without being told to: Solco missing is said.
+// falls back to the dock without being told to: Solco missing is said.
 func (s *Shell) openTerminal() {
 	if !s.terminalInSolco() {
 		s.toggleTerminal()
@@ -88,13 +152,14 @@ func (s *Shell) openTerminal() {
 	}()
 }
 
-// syncTerminalTheme updates the drawer's terminal theme when appearance changes.
+// syncTerminalTheme updates every tab's terminal theme when appearance changes.
 func (s *Shell) syncTerminalTheme(dark bool) {
-	if s.term.t == nil {
-		return
-	}
 	t := terminalDrawerTheme(dark)
-	s.term.t.SetTheme(t, t)
+	for _, x := range s.term.sessions {
+		if x.t != nil {
+			x.t.SetTheme(t, t)
+		}
+	}
 }
 
 func terminalDrawerTheme(dark bool) *terminal.Theme {
@@ -105,19 +170,66 @@ func terminalDrawerTheme(dark bool) *terminal.Theme {
 	return light
 }
 
-// toggleTerminal shows or hides the drawer; the first time it starts the shell.
-func (s *Shell) toggleTerminal() {
-	d := &s.term
-	if d.open {
-		d.open = false
+// setTermMode moves the terminal to a mode; the menu follows (its Maximize
+// item says Restore while maximized).
+func (s *Shell) setTermMode(m termMode) {
+	if s.term.mode == m {
 		return
 	}
-	d.open = true
-	if d.t == nil {
-		s.startTerminal()
+	s.term.mode = m
+	if m == termDock || m == termMax {
+		if cur := s.term.cur(); cur != nil {
+			cur.focus = true
+		}
 	}
-	d.focus = true
+	if s.w != nil {
+		s.w.refreshMenu()
+	}
 }
+
+// toggleTerminal is ⌃`: hidden → the dock (starting the first tab), the dock or
+// the maximized terminal → the strip, the strip → the dock. The sessions run
+// through all of it.
+func (s *Shell) toggleTerminal() {
+	d := &s.term
+	switch d.mode {
+	case termHidden:
+		s.showTerminal()
+	case termMin:
+		s.setTermMode(termDock)
+	default:
+		s.setTermMode(termMin)
+	}
+}
+
+// showTerminal brings the dock up from hidden or the strip, starting the first
+// tab when there is none.
+func (s *Shell) showTerminal() {
+	d := &s.term
+	if len(d.sessions) == 0 {
+		s.newTerminal(s.dir)
+		return
+	}
+	if d.mode == termHidden || d.mode == termMin {
+		s.setTermMode(termDock)
+	}
+}
+
+// toggleTerminalMax is ⌃⌥`: the terminal over the whole stage, and back.
+func (s *Shell) toggleTerminalMax() {
+	d := &s.term
+	if d.mode == termMax {
+		s.setTermMode(termDock)
+		return
+	}
+	if len(d.sessions) == 0 {
+		s.newTerminal(s.dir)
+	}
+	s.setTermMode(termMax)
+}
+
+// hideTerminal is the × of the dock: it goes away, the tabs keep running.
+func (s *Shell) hideTerminal() { s.setTermMode(termHidden) }
 
 var sweepTerminalPIDsOnce sync.Once
 
@@ -136,85 +248,163 @@ func sweepStaleTerminalPIDFiles() {
 	})
 }
 
-// startTerminal ends the shell there is and starts a fresh one in the root.
-func (s *Shell) startTerminal() {
-	go sweepStaleTerminalPIDFiles()
+// shellBase is the default tab name: the login shell's own.
+func shellBase() string {
+	sh := os.Getenv("SHELL")
+	if sh == "" {
+		sh = "/bin/zsh"
+	}
+	return filepath.Base(sh)
+}
+
+// freshBase is a default tab name no other tab has: "zsh", then "zsh 2".
+func (d *termDrawer) freshBase() string {
+	base := shellBase()
+	taken := map[string]bool{}
+	for _, x := range d.sessions {
+		taken[x.label()] = true
+	}
+	if !taken[base] {
+		return base
+	}
+	for n := 2; ; n++ {
+		if name := base + " " + strconv.Itoa(n); !taken[name] {
+			return name
+		}
+	}
+}
+
+// newTerminal opens another tab running the login shell in dir and brings the
+// terminal up (a maximized one stays maximized).
+func (s *Shell) newTerminal(dir string) {
 	d := &s.term
-	d.stopTerminal()
-	d.err, d.title, d.exited = "", "", false
+	if dir == "" {
+		dir = s.dir
+	}
+	x := &termSession{id: d.nextID + 1, dir: dir}
+	d.nextID = x.id
+	x.base = d.freshBase()
+	d.sessions = append(d.sessions, x)
+	d.active = len(d.sessions) - 1
+	s.startSession(x)
+	if d.mode == termHidden || d.mode == termMin {
+		s.setTermMode(termDock)
+	}
+	x.focus = true
+}
+
+// startSession ends the shell the tab has and starts a fresh one in its folder.
+func (s *Shell) startSession(x *termSession) {
+	go sweepStaleTerminalPIDFiles()
+	x.stop()
+	x.closed = false
+	x.err, x.title, x.exited, x.busy = "", "", false, false
 	file, err := os.CreateTemp("", "solco-git-terminal-*.pid")
 	if err != nil {
-		d.err = tNowf("Can't start a terminal: {0}", err.Error())
+		x.err = tNowf("Can't start a terminal: {0}", err.Error())
 		return
 	}
 	file.Close()
-	d.pidFile = file.Name()
-	d.gen++
-	gen := d.gen
+	x.pidFile = file.Name()
 	dark := s.resolvedDark(s.win != nil && s.webTheme() == "dark")
+	gen := x.gen
 	t, err := terminal.New(terminal.Options{
 		Command: []string{"/bin/sh", "-c", termWrapper},
-		Dir:     s.dir,
-		Env:     []string{termPidEnv + "=" + d.pidFile},
+		Dir:     x.dir,
+		Env:     []string{termPidEnv + "=" + x.pidFile},
 		Theme:   terminalDrawerTheme(dark),
 		OnTitle: func(title string) {
 			s.applyOnUI(func() {
-				if gen == d.gen {
-					d.title = title
+				if x.gen == gen && !x.closed {
+					x.title = title
 				}
 			})
 		},
 		OnExit: func(code int) {
 			s.applyOnUI(func() {
-				if gen == d.gen {
-					d.exited, d.exitCode = true, code
+				if x.gen == gen && !x.closed {
+					x.exited, x.exitCode, x.busy = true, code, false
 				}
 			})
 		},
 	})
 	if err != nil {
-		os.Remove(d.pidFile)
-		d.pidFile = ""
-		d.err = tNowf("Can't start a terminal: {0}", err.Error())
+		os.Remove(x.pidFile)
+		x.pidFile = ""
+		x.err = tNowf("Can't start a terminal: {0}", err.Error())
 		slog.Warn("terminal start failed", "err_class", errClass(err))
 		return
 	}
-	d.t = t
-	d.focus = true
+	x.t = t
+	x.focus = true
 	slog.Info("terminal started")
 }
 
-// stopTerminal ends the shell and forgets it.
-func (d *termDrawer) stopTerminal() {
-	d.gen++ // whatever the old terminal still reports is dropped
-	if d.t != nil {
-		d.t.Close()
-		d.t = nil
+// stop ends the tab's shell and forgets it.
+func (x *termSession) stop() {
+	x.closed = true
+	x.gen++ // whatever the old terminal still reports is dropped
+	if x.t != nil {
+		x.t.Close()
+		x.t = nil
 		slog.Info("terminal ended")
 	}
-	if d.pidFile != "" {
-		os.Remove(d.pidFile)
-		d.pidFile = ""
+	if x.pidFile != "" {
+		os.Remove(x.pidFile)
+		x.pidFile = ""
 	}
-	d.exited = false
+	x.exited = false
 }
 
-// closeTerminal ends the shell and hides the drawer.
+// closeTerminal ends every tab and hides the terminal.
 func (s *Shell) closeTerminal() {
-	s.term.stopTerminal()
-	s.term.open = false
-	s.term.ask = ""
+	d := &s.term
+	for _, x := range d.sessions {
+		x.stop()
+	}
+	d.sessions, d.active = nil, 0
+	d.mode = termHidden
+	d.ask, d.askID = "", 0
 }
 
-// termBusy reports a process still running under the shell (a command, an
-// editor, a background job). It runs pgrep, so it is asked when the user acts,
-// never per frame.
-func (s *Shell) termBusy() bool {
+// removeSession ends tab id; the terminal hides when it was the last one.
+func (s *Shell) removeSession(id int) {
 	d := &s.term
-	if d.t == nil || d.exited || d.pidFile == "" {
+	i, x := d.byID(id)
+	if x == nil {
+		return
+	}
+	x.stop()
+	d.sessions = append(d.sessions[:i], d.sessions[i+1:]...)
+	switch {
+	case len(d.sessions) == 0:
+		d.active = 0
+		s.setTermMode(termHidden)
+	case d.active > i, d.active == len(d.sessions):
+		d.active--
+	}
+	if cur := d.cur(); cur != nil {
+		cur.focus = true
+	}
+}
+
+// activate brings tab id to the front.
+func (s *Shell) activate(id int) {
+	d := &s.term
+	if i, x := d.byID(id); x != nil {
+		d.active = i
+		x.focus = true
+	}
+}
+
+// sessionBusy reports a process still running under the tab's shell (a
+// command, an editor, a background job). It runs pgrep, so it is asked when the
+// user acts, never per frame.
+func sessionBusy(x *termSession) bool {
+	if x == nil || x.t == nil || x.exited || x.pidFile == "" {
 		return false
 	}
-	data, err := os.ReadFile(d.pidFile)
+	data, err := os.ReadFile(x.pidFile)
 	if err != nil {
 		return false
 	}
@@ -228,128 +418,96 @@ func (s *Shell) termBusy() bool {
 	return err == nil && len(strings.TrimSpace(string(out))) > 0
 }
 
-// askTerminal raises the close / restart sheet, or acts at once when nothing
-// runs under the shell.
-func (s *Shell) askTerminal(kind string) {
-	d := &s.term
-	d.askBusy = s.termBusy()
-	if !d.askBusy {
-		s.doTerminal(kind)
-		return
+// termBusy is whether any tab has a process running (a repository's removal
+// and a quit ask on it).
+func (s *Shell) termBusy() bool {
+	for _, x := range s.term.sessions {
+		if sessionBusy(x) {
+			return true
+		}
 	}
-	d.ask = kind
+	return false
 }
 
-func (s *Shell) doTerminal(kind string) {
-	s.term.ask = ""
+// termBusyCount is how many tabs have a process running.
+func (s *Shell) termBusyCount() int {
+	n := 0
+	for _, x := range s.term.sessions {
+		if sessionBusy(x) {
+			n++
+		}
+	}
+	return n
+}
+
+// pollTermBusy re-reads the tabs' running dots at most every termBusyEvery,
+// in the background; it is called from the frame while the terminal shows.
+func (s *Shell) pollTermBusy() {
+	d := &s.term
+	if d.busyPolling || len(d.sessions) == 0 || timeNow().Sub(d.busyAt) < termBusyEvery {
+		return
+	}
+	d.busyPolling, d.busyAt = true, timeNow()
+	sessions := append([]*termSession(nil), d.sessions...)
+	work := func() []bool {
+		out := make([]bool, len(sessions))
+		for i, x := range sessions {
+			out[i] = sessionBusy(x)
+		}
+		return out
+	}
+	apply := func(busy []bool) {
+		d.busyPolling = false
+		for i, x := range sessions {
+			if !x.closed {
+				x.busy = busy[i]
+			}
+		}
+	}
+	if s.win == nil && s.uiApplyOverride == nil {
+		apply(work())
+		return
+	}
+	go func() {
+		busy := work()
+		s.applyOnUI(func() { apply(busy) })
+	}()
+}
+
+// askTerminal raises the close-tab / restart sheet for tab id, or acts at once
+// when nothing runs under its shell.
+func (s *Shell) askTerminal(kind string, id int) {
+	d := &s.term
+	_, x := d.byID(id)
+	if x == nil {
+		return
+	}
+	if !sessionBusy(x) {
+		s.doTerminal(kind, id)
+		return
+	}
+	d.ask, d.askID = kind, id
+}
+
+func (s *Shell) doTerminal(kind string, id int) {
+	d := &s.term
+	d.ask, d.askID = "", 0
 	if kind == "restart" {
-		s.startTerminal()
-		return
-	}
-	s.closeTerminal()
-}
-
-// terminalDrawer is the drawer under the page: a resize handle, a head with
-// the shell's title and Restart / Close, and the terminal.
-func (s *Shell) terminalDrawer(c *ui.Context, pageH float32) {
-	d := &s.term
-	if !d.open {
-		return
-	}
-	t := c.Theme()
-	tokens := s.tokens(t.Dark)
-	k := gorexColorsOf(t.Dark)
-	if d.height == 0 {
-		d.height = termDefaultHeight
-	}
-	maxH := max(pageH-termMinAbove, termMinHeight)
-	height := clampF(d.height, termMinHeight, maxH)
-	drag := splitHandle(c, tokens, splitHorizontal, T(c, "Resize terminal"))
-	if drag.Reset {
-		d.height = clampF(termDefaultHeight, termMinHeight, maxH)
-		height = d.height
-	} else if drag.Held {
-		d.height = clampF(height-drag.DY, termMinHeight, maxH)
-		height = d.height
-	}
-	if s.splitFinished("terminal", drag) {
-		s.savePaneSize("terminal")
-	}
-	ui.Column(c).FillWidth().Height(height).Shrink(0).MinHeight(0).Children(func() {
-		ui.Row(c).FillWidth().Height(sectionHeadHeight).Shrink(0).Padding(0, 10).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, iconTerminal).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).Shrink(0)
-			ui.Text(c, T(c, "Terminal")).FontSize(Typography().BodySmall).FontWeight(WeightMedium).SingleLine().Shrink(0)
-			status := d.title
-			if d.exited {
-				status = tNowf("exited {0}", strconv.Itoa(d.exitCode))
-			}
-			ui.Text(c, status).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().
-				Ellipsis("…").Grow(1).MinWidth(0)
-			if gorexIconButton(c, k, iconRefresh, T(c, "Restart terminal"), T(c, "Restart terminal"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
-				s.askTerminal("restart")
-			}
-			if gorexIconButton(c, k, iconClose, T(c, "Close terminal"), T(c, "Close terminal"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
-				s.askTerminal("close")
-			}
-		})
-		switch {
-		case d.err != "":
-			ui.Text(c, d.err).FontSize(Typography().Caption).TextColor(t.Danger).Padding(Spacing().S, 12)
-		case d.t != nil:
-			view := terminal.View(c, d.t).Fill()
-			if d.focus {
-				view.AutoFocus()
-				d.focus = false
-			}
-		}
-	})
-	s.terminalAsk(c)
-}
-
-// terminalAsk is the sheet before a running process is ended (Cancel last:
-// Enter dismisses safely).
-func (s *Shell) terminalAsk(c *ui.Context) {
-	d := &s.term
-	if d.ask == "" {
-		return
-	}
-	title, verb := tNow("Close the terminal?"), tNow("Close Terminal")
-	if d.ask == "restart" {
-		title, verb = tNow("Restart the terminal?"), tNow("Restart Terminal")
-	}
-	open := true
-	msg := tNow("A process is still running in it; ending the terminal ends the process.")
-	if ui.AlertDialog(c, &open, title, msg, verb, T(c, "Cancel")) == 0 {
-		s.doTerminal(d.ask)
-		return
-	}
-	if !open {
-		d.ask = ""
-	}
-}
-
-// terminalToggle is the title band's button: the drawer's switch, or "Open in
-// Solco" when that is where the terminal lives (disabled, with the reason,
-// while Solco is not installed).
-func (s *Shell) terminalToggle(c *ui.Context) {
-	k := gorexColorsOf(c.Theme().Dark)
-	if s.terminalInSolco() {
-		if !s.solcoLink().Available() {
-			gorexIconButtonDisabled(c, k, iconTerminal, T(c, "Open terminal in Solco"), T(c, "Solco isn't installed"), gorexIconBtn, gorexIconGlyph)
-			return
-		}
-		if gorexIconButton(c, k, iconTerminal, T(c, "Open terminal in Solco"), T(c, "Open terminal in Solco"), false, gorexIconBtn, gorexIconGlyph).Clicked() {
-			s.openTerminal()
+		if _, x := d.byID(id); x != nil {
+			s.startSession(x)
 		}
 		return
 	}
-	label := tNow("Show terminal")
-	if s.term.open {
-		label = tNow("Hide terminal")
+	s.removeSession(id)
+}
+
+// renameSession is Rename Tab…; an empty name goes back to the default.
+func (s *Shell) renameSession(id, name string) {
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		return
 	}
-	btn := gorexIconButton(c, k, iconTerminal, label, "", s.term.open, gorexIconBtn, gorexIconGlyph)
-	tipped(c, btn, label, tipKeys(acceleratorKeycaps(accelTerminal)))
-	if btn.Clicked() {
-		s.openTerminal()
+	if _, x := s.term.byID(n); x != nil {
+		x.name = strings.TrimSpace(name)
 	}
 }

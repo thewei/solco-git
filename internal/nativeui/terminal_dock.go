@@ -1,0 +1,326 @@
+package nativeui
+
+/**
+ * [INPUT]: terminal_drawer.go 的会话与形态、gorex_style.go 的图标按钮、design_system.go 的状态色、dialogs.go 的单字段对话框、window.go 的文件夹选择
+ * [OUTPUT]: 终端的画面（设计稿 app-terminal）：dock / 最大化共用的「标签条 + 终端 + 状态行」（标签：图标、名字、运行点、×；＋ 与 ▾ 菜单：New Terminal / in Folder… / Rename Tab… / Restart Terminal；引擎徽标 Local；最大化 / 还原、最小化、× 隐藏）、最小化的单行条（标签 chip 点一下回到 dock）、关标签 / 重启前的询问、标题带的终端按钮
+ * [POS]: 只画界面；会话、形态切换、pgrep 都在 terminal_drawer.go。× 只是隐藏，会话继续跑；关某个标签才结束它的 shell
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+import (
+	"strconv"
+
+	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/ui"
+)
+
+// terminalDrawer is the terminal under the page (or over the stage, maximized,
+// or as a strip); the stage skips the page card while it is maximized.
+func (s *Shell) terminalDrawer(c *ui.Context, pageH float32) {
+	d := &s.term
+	switch d.mode {
+	case termMin:
+		s.pollTermBusy()
+		s.termStrip(c)
+	case termMax:
+		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() { s.termPanel(c) })
+	case termDock:
+		t := c.Theme()
+		tokens := s.tokens(t.Dark)
+		if d.height == 0 {
+			d.height = termDefaultHeight
+		}
+		maxH := max(pageH-termMinAbove, termMinHeight)
+		height := clampF(d.height, termMinHeight, maxH)
+		drag := splitHandle(c, tokens, splitHorizontal, T(c, "Resize terminal"))
+		if drag.Reset {
+			d.height = clampF(termDefaultHeight, termMinHeight, maxH)
+			height = d.height
+		} else if drag.Held {
+			d.height = clampF(height-drag.DY, termMinHeight, maxH)
+			height = d.height
+		}
+		if s.splitFinished("terminal", drag) {
+			s.savePaneSize("terminal")
+		}
+		ui.Column(c).FillWidth().Height(height).Shrink(0).MinHeight(0).Children(func() { s.termPanel(c) })
+	default:
+		return
+	}
+	s.terminalAsk(c)
+}
+
+// termPanel is the dock's body: the tab strip, the terminal, the status line.
+func (s *Shell) termPanel(c *ui.Context) {
+	d := &s.term
+	t := c.Theme()
+	s.pollTermBusy()
+	s.termTabs(c)
+	cur := d.cur()
+	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+		switch {
+		case cur == nil:
+		case cur.err != "":
+			ui.Text(c, cur.err).FontSize(Typography().Caption).TextColor(t.Danger).Padding(Spacing().S, 12)
+		case cur.t != nil:
+			ui.Column(c.Key("term-view:" + strconv.Itoa(cur.id))).FillWidth().Grow(1).MinHeight(0).Children(func() {
+				view := terminal.View(c, cur.t).Fill()
+				if cur.focus {
+					view.AutoFocus()
+					cur.focus = false
+				}
+			})
+		}
+	})
+	s.termStatus(c, cur)
+}
+
+// termDot is a tab's running light: busy while a process runs under its shell,
+// quiet once the shell has exited.
+func (s *Shell) termDot(c *ui.Context, x *termSession) {
+	t := c.Theme()
+	tokens := s.tokens(t.Dark)
+	tone := ToneSuccess
+	switch {
+	case x.exited && x.exitCode != 0:
+		tone = ToneError
+	case x.exited:
+		tone = ToneMuted
+	case x.busy:
+		tone = ToneWorking
+	}
+	ui.Box(c).Size(6, 6).Radius(Radius().Pill).Background(tokens.StatusColor(tone, t.Dark)).Shrink(0)
+}
+
+// termTabs is the strip over the terminal: the tabs, ＋ with its menu, the
+// engine chip, and maximize / minimize / hide.
+func (s *Shell) termTabs(c *ui.Context) {
+	d := &s.term
+	t := c.Theme()
+	tokens := s.tokens(t.Dark)
+	k := gorexColorsOf(t.Dark)
+	ui.Row(c).FillWidth().Height(sectionHeadHeight).Shrink(0).Padding(0, 8).Gap(4).AlignItems(ui.Center).Children(func() {
+		for i, x := range d.sessions {
+			selected := i == d.active
+			ui.Row(c.Key("term-tab:"+strconv.Itoa(x.id))).Height(24).MinWidth(0).Shrink(1).AlignItems(ui.Center).Padding(0, 2, 0, 0).
+				Radius(Radius().Row).Children(func() {
+				tab := ui.ButtonBase(c.Key("term-tab-face:"+strconv.Itoa(x.id))).Height(24).MinWidth(0).Shrink(1).Padding(0, 4, 0, 8).Gap(6).
+					Radius(Radius().Row).AlignItems(ui.Center).Label(x.label())
+				if tint, ok := rowTint(tokens, selected, tab.Hovered()); ok {
+					tab.Background(tint)
+				}
+				tab.Children(func() {
+					ui.Icon(c, iconTerminal).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
+					weight := WeightMedium
+					if selected {
+						weight = WeightSemibold
+					}
+					ui.Text(c, x.label()).FontSize(Typography().BodySmall).FontWeight(weight).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
+					s.termDot(c, x)
+				})
+				tip := x.title
+				if tip == "" {
+					tip = x.dir
+				}
+				tipped(c, tab, tip)
+				if tab.Clicked() {
+					s.activate(x.id)
+				}
+				if gorexIconButton(c, k, iconClose, tNowf("Close {0}", x.label()), T(c, "Close tab"), false, 20, 12).Clicked() {
+					s.askTerminal("close", x.id)
+				}
+			})
+		}
+		plus := gorexIconButton(c, k, iconPlus, T(c, "New terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
+		tipped(c, plus, T(c, "New terminal"), tipKeys(acceleratorKeycaps(accelNewTerminal)))
+		if plus.Clicked() {
+			s.newTerminal(s.dir)
+		}
+		more := gorexIconButton(c, k, iconChevronDown, T(c, "Terminal options"), T(c, "Terminal options"), false, 18, 12)
+		more.Menu(func(m *ui.Menu) {
+			if m.Item(T(c, "New Terminal")).Chosen() {
+				s.newTerminal(s.dir)
+			}
+			if m.Item(T(c, "New Terminal in Folder…")).Chosen() {
+				s.newTerminalInFolder()
+			}
+			m.Separator()
+			if cur := d.cur(); cur != nil {
+				if m.Item(T(c, "Rename Tab…")).Chosen() {
+					s.openTextDialog("term-rename", strconv.Itoa(cur.id), tNow("Rename Tab"), tNow("Tab name"), cur.label())
+					s.dialogAction = "Rename"
+				}
+				if m.Item(T(c, "Restart Terminal")).Chosen() {
+					s.askTerminal("restart", cur.id)
+				}
+			}
+		})
+		ui.Spacer(c)
+		s.termEngineChip(c)
+		ui.Box(c).Width(1).Height(16).Shrink(0).Background(tokens.BorderSubtle)
+		if d.mode == termMax {
+			restore := gorexIconButton(c, k, iconRestore, T(c, "Restore terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
+			tipped(c, restore, T(c, "Restore terminal"), tipKeys(acceleratorKeycaps(accelMaxTerminal)))
+			if restore.Clicked() {
+				s.toggleTerminalMax()
+			}
+		} else {
+			maximize := gorexIconButton(c, k, iconZoom, T(c, "Maximize terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
+			tipped(c, maximize, T(c, "Maximize terminal"), tipKeys(acceleratorKeycaps(accelMaxTerminal)))
+			if maximize.Clicked() {
+				s.toggleTerminalMax()
+			}
+		}
+		minimize := gorexIconButton(c, k, iconChevronDown, T(c, "Minimize terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
+		tipped(c, minimize, T(c, "Minimize terminal"), tipKeys(acceleratorKeycaps(accelTerminal)))
+		if minimize.Clicked() {
+			s.setTermMode(termMin)
+		}
+		if gorexIconButton(c, k, iconClose, T(c, "Hide terminal"), T(c, "Hide terminal — sessions keep running"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
+			s.hideTerminal()
+		}
+	})
+}
+
+// termEngineChip says whose shell this is: Solco Git's own, ending with the app.
+func (s *Shell) termEngineChip(c *ui.Context) {
+	t := c.Theme()
+	tokens := s.tokens(t.Dark)
+	chip := ui.Row(c).Height(20).Padding(0, 7).Gap(4).AlignItems(ui.Center).Radius(Radius().Pill).Shrink(0).
+		Background(tokens.SidebarSelect).Children(func() {
+		ui.Icon(c, iconTerminal).Size(12, 12).TextColor(t.TextMuted)
+		ui.Text(c, T(c, "Local")).FontSize(Typography().Caption).FontWeight(WeightMedium).TextColor(t.TextMuted).SingleLine()
+	})
+	tipped(c, chip, T(c, "Local shell · closes with the app"))
+}
+
+// termStatus is the line under the terminal.
+func (s *Shell) termStatus(c *ui.Context, cur *termSession) {
+	t := c.Theme()
+	tokens := s.tokens(t.Dark)
+	ui.Row(c).FillWidth().Height(26).Shrink(0).Padding(0, 12).Gap(6).AlignItems(ui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(tokens.BorderSubtle).Children(func() {
+		ui.Icon(c, iconInfo).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+		if cur != nil && cur.exited {
+			ui.Text(c, tNowf("exited {0}", strconv.Itoa(cur.exitCode))).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+			if compactButton(c, T(c, "Restart")).KeepFocus().Clicked() {
+				s.askTerminal("restart", cur.id)
+			}
+			return
+		}
+		ui.Text(c, T(c, "Local shell · closes with the app.")).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().
+			Ellipsis("…").MinWidth(0)
+	})
+}
+
+// termStrip is the minimized terminal: one line with a chip per tab — a click
+// brings the dock back on that tab.
+func (s *Shell) termStrip(c *ui.Context) {
+	d := &s.term
+	t := c.Theme()
+	tokens := s.tokens(t.Dark)
+	k := gorexColorsOf(t.Dark)
+	running := 0
+	for _, x := range d.sessions {
+		if x.busy {
+			running++
+		}
+	}
+	ui.Row(c).FillWidth().Height(termStripHeight).Shrink(0).Padding(0, 10).Gap(6).AlignItems(ui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(tokens.BorderSubtle).Children(func() {
+		ui.Icon(c, iconTerminal).Size(15, 15).TextColor(t.TextMuted).Shrink(0)
+		ui.Text(c, T(c, "Terminal")).FontSize(Typography().BodySmall).FontWeight(WeightSemibold).SingleLine().Shrink(0)
+		for _, x := range d.sessions {
+			chip := ui.ButtonBase(c.Key("term-chip:"+strconv.Itoa(x.id))).Height(22).MinWidth(0).Shrink(1).Padding(0, 8, 0, 7).Gap(5).
+				Radius(Radius().Pill).AlignItems(ui.Center).Background(tokens.SidebarSelect).Label(x.label())
+			chip.Children(func() {
+				ui.Icon(c, iconTerminal).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
+				ui.Text(c, x.label()).FontSize(Typography().Caption).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
+				s.termDot(c, x)
+			})
+			if chip.Clicked() {
+				s.activate(x.id)
+				s.setTermMode(termDock)
+			}
+		}
+		if running > 0 {
+			ui.Text(c, tNowf("{0} running", running)).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0)
+		}
+		ui.Spacer(c)
+		restore := gorexIconButton(c, k, iconChevronUp, T(c, "Restore terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
+		tipped(c, restore, T(c, "Restore terminal"), tipKeys(acceleratorKeycaps(accelTerminal)))
+		if restore.Clicked() {
+			s.setTermMode(termDock)
+		}
+		maximize := gorexIconButton(c, k, iconZoom, T(c, "Maximize terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
+		tipped(c, maximize, T(c, "Maximize terminal"), tipKeys(acceleratorKeycaps(accelMaxTerminal)))
+		if maximize.Clicked() {
+			s.toggleTerminalMax()
+		}
+		if gorexIconButton(c, k, iconClose, T(c, "Hide terminal"), T(c, "Hide terminal — sessions keep running"), false, gorexPaneBtn, gorexPaneGlyph).Clicked() {
+			s.hideTerminal()
+		}
+	})
+}
+
+// newTerminalInFolder asks for a folder and opens a tab there.
+func (s *Shell) newTerminalInFolder() {
+	if s.w == nil {
+		return
+	}
+	s.w.pickFolders("New Terminal in Folder", "Choose the folder the terminal starts in.", false, func(path string) {
+		s.onUI(func() { s.newTerminal(path) })
+	})
+}
+
+// terminalAsk is the sheet before a running process is ended (Cancel last:
+// Enter dismisses safely).
+func (s *Shell) terminalAsk(c *ui.Context) {
+	d := &s.term
+	if d.ask == "" {
+		return
+	}
+	title, verb := tNow("Close the terminal?"), tNow("Close Terminal")
+	if d.ask == "restart" {
+		title, verb = tNow("Restart the terminal?"), tNow("Restart Terminal")
+	}
+	open := true
+	msg := tNow("A process is still running in it; ending the terminal ends the process.")
+	if ui.AlertDialog(c, &open, title, msg, verb, T(c, "Cancel")) == 0 {
+		s.doTerminal(d.ask, d.askID)
+		return
+	}
+	if !open {
+		d.ask, d.askID = "", 0
+	}
+}
+
+// terminalToggle is the title band's button: the terminal's switch — show it,
+// hide it — or "Open in Solco" when that is where the terminal lives (disabled,
+// with the reason, while Solco is not installed).
+func (s *Shell) terminalToggle(c *ui.Context) {
+	k := gorexColorsOf(c.Theme().Dark)
+	if s.terminalInSolco() {
+		if !s.solcoLink().Available() {
+			gorexIconButtonDisabled(c, k, iconTerminal, T(c, "Open terminal in Solco"), T(c, "Solco isn't installed"), gorexIconBtn, gorexIconGlyph)
+			return
+		}
+		if gorexIconButton(c, k, iconTerminal, T(c, "Open terminal in Solco"), T(c, "Open terminal in Solco"), false, gorexIconBtn, gorexIconGlyph).Clicked() {
+			s.openTerminal()
+		}
+		return
+	}
+	label := tNow("Show terminal")
+	if s.term.shown() {
+		label = tNow("Hide terminal")
+	}
+	btn := gorexIconButton(c, k, iconTerminal, label, "", s.term.shown(), gorexIconBtn, gorexIconGlyph)
+	tipped(c, btn, label, tipKeys(acceleratorKeycaps(accelTerminal)))
+	if btn.Clicked() {
+		if s.term.shown() {
+			s.hideTerminal()
+		} else {
+			s.showTerminal()
+		}
+	}
+}

@@ -33,8 +33,8 @@ func solcoShell(t *testing.T, inSolco bool, installed bool) (*Window, *uiPump, *
 func TestOpenTerminalDefaultsToTheDrawer(t *testing.T) {
 	_, _, sh, got := solcoShell(t, false, true)
 	sh.openTerminal()
-	if !sh.term.open {
-		t.Error("by default Open Terminal is this app's drawer")
+	if !sh.term.shown() {
+		t.Error("by default Open Terminal is this app's terminal")
 	}
 	select {
 	case link := <-got:
@@ -55,8 +55,8 @@ func TestOpenTerminalInSolcoHandsTheRepositoryRootOverAndOpensNoDrawer(t *testin
 	case <-time.After(3 * time.Second):
 		t.Fatal("Solco was never asked")
 	}
-	if sh.term.open || sh.term.t != nil {
-		t.Errorf("no drawer of our own while the terminal is Solco's: open=%v term=%v", sh.term.open, sh.term.t != nil)
+	if sh.term.mode != termHidden || len(sh.term.sessions) != 0 {
+		t.Errorf("no terminal of our own while it is Solco's: mode=%v sessions=%d", sh.term.mode, len(sh.term.sessions))
 	}
 }
 
@@ -66,8 +66,8 @@ func TestOpenTerminalInSolcoWithoutSolcoSaysSoAndDoesNotFallBack(t *testing.T) {
 	if sh.pendingToast == "" {
 		t.Error("a missing Solco is said")
 	}
-	if sh.term.open || sh.term.t != nil {
-		t.Error("never silently falls back to the drawer")
+	if sh.term.mode != termHidden || len(sh.term.sessions) != 0 {
+		t.Error("never silently falls back to the dock")
 	}
 	select {
 	case link := <-got:
@@ -86,7 +86,7 @@ func TestTheSettingsPageChoosesTheTerminalOwnerAndMenuAndButtonFollow(t *testing
 	w.openSettings()
 	w.settingsPage = settingsPageTerminal
 	settle(tt, pump, 3)
-	if !tt.HasText("Where Open Terminal goes") || !tt.HasText("A drawer under the page") {
+	if !tt.HasText("Where Open Terminal goes") || !tt.HasText("Tabs run your login shell") {
 		t.Fatalf("the group explains the drawer: %q", tt.Texts())
 	}
 	if err := tt.Click("In Solco"); err != nil {

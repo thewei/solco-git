@@ -28,14 +28,18 @@ var sidebarToggleBinding = shortcutBinding{Modifiers: ui.Super, Key: ui.KeyB}
 
 // The menu bar's accelerators.
 const (
-	accelChanges        = "CmdOrCtrl+1"
-	accelCommits        = "CmdOrCtrl+2"
-	accelFiles          = "CmdOrCtrl+3"
-	accelOpen           = "CmdOrCtrl+O"
-	accelSave           = "CmdOrCtrl+S"
-	accelSaveAs         = "CmdOrCtrl+Shift+S"
-	accelQuickLaunch    = "CmdOrCtrl+Shift+O"
-	accelTerminal       = "Ctrl+`"
+	accelChanges     = "CmdOrCtrl+1"
+	accelCommits     = "CmdOrCtrl+2"
+	accelFiles       = "CmdOrCtrl+3"
+	accelOpen        = "CmdOrCtrl+O"
+	accelSave        = "CmdOrCtrl+S"
+	accelSaveAs      = "CmdOrCtrl+Shift+S"
+	accelQuickLaunch = "CmdOrCtrl+Shift+O"
+	accelTerminal    = "Ctrl+`"
+	// New Terminal and Maximize Terminal. The design draws both on ⌃⇧`; one chord
+	// cannot be two commands, so Maximize is ⌃⌥`.
+	accelNewTerminal    = "Ctrl+Shift+`"
+	accelMaxTerminal    = "Ctrl+Alt+`"
 	accelGoToFile       = "CmdOrCtrl+P"
 	accelFindInFiles    = "CmdOrCtrl+Shift+F"
 	accelCloseWindow    = "CmdOrCtrl+W"

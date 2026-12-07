@@ -234,6 +234,8 @@ func (s *Shell) submitTextDialog(kind, target, value string) {
 		s.lspRename(target, value)
 	case "files-new-file", "files-new-dir", "files-rename":
 		s.runFilesMutation(kind, target, value)
+	case "term-rename":
+		s.renameSession(target, value)
 	}
 }
 

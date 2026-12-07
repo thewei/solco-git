@@ -228,7 +228,7 @@ func (w *Window) languageGroup(c *ui.Context, cfg settings.Settings) {
 // Solco, where Herdr owns the terminal.
 func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 	inSolco := cfg.Workbench.TerminalInSolco
-	note := tNow("A drawer under the page runs your login shell in the repository folder. Closing it ends its processes; nothing is restored.")
+	note := tNow("Tabs run your login shell in the repository folder. Hiding the terminal keeps them running; closing a tab or quitting ends its processes. Nothing is restored.")
 	if inSolco {
 		note = tNow("Open Terminal hands the repository to Solco, where Herdr owns the terminal. Solco Git draws no terminal of its own.")
 		if !w.solco.Available() {
