@@ -5,6 +5,12 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.8.0 — 2026-12-08
+
+### Fixed
+
+- Terminal drawer showing a blank, unselectable area for both local shells and Herdr sessions in v0.7.0: the terminal view now fills the drawer again
+
 ## v0.7.0 — 2026-12-08
 
 ### New
