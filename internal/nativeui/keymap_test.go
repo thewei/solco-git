@@ -75,7 +75,7 @@ func TestEveryContextHasASheet(t *testing.T) {
 // clone that can push to it.
 func simpleRemote(t *testing.T) (root, bare, other string) {
 	t.Helper()
-	base := t.TempDir()
+	base := tempDir(t)
 	bare = filepath.Join(base, "origin.git")
 	if err := os.MkdirAll(bare, 0o755); err != nil {
 		t.Fatal(err)

@@ -23,7 +23,7 @@ func remoteFixture(t *testing.T) (root, bare string) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git unavailable")
 	}
-	base := t.TempDir()
+	base := tempDir(t)
 	bare = filepath.Join(base, "origin.git")
 	if err := os.MkdirAll(bare, 0o755); err != nil {
 		t.Fatal(err)

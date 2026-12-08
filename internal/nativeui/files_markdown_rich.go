@@ -221,8 +221,9 @@ func diagramOf(src string, t *ui.Theme, services ui.Services) mermaidDiagram {
 		d = &mermaidDiagram{}
 		mermaidCache.items[key] = d
 		theme := *t
+		draw := drawMermaidFn
 		go func() {
-			bmp, w, h, err := drawMermaid(src, &theme)
+			bmp, w, h, err := draw(src, &theme)
 			mermaidCache.Lock()
 			d.bmp, d.w, d.h, d.err, d.done = bmp, w, h, err, true
 			mermaidCache.Unlock()
@@ -233,6 +234,9 @@ func diagramOf(src string, t *ui.Theme, services ui.Services) mermaidDiagram {
 	mermaidCache.Unlock()
 	return snapshot
 }
+
+// drawMermaidFn is drawMermaid; tests hold it to see the first frame before the drawing.
+var drawMermaidFn = drawMermaid
 
 // drawMermaid draws src as a bitmap of Mermaid's diagram, or says why not.
 func drawMermaid(src string, t *ui.Theme) (bmp *ui.Bitmap, w, h float32, why string) {

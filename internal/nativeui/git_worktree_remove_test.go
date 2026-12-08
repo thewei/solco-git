@@ -59,7 +59,7 @@ func TestWorktreeRemovePromptSaysWhatIsAtStake(t *testing.T) {
 // one edited file and one untracked file, as the report's wt-commit had.
 func detachedDirtyWorktree(t *testing.T, root string) string {
 	t.Helper()
-	wt := filepath.Join(t.TempDir(), "wt-commit")
+	wt := filepath.Join(tempDir(t), "wt-commit")
 	gitRun(t, root, "worktree", "add", "--detach", wt)
 	writeFile(t, filepath.Join(wt, "README.md"), "# demo\n\nedited in the checkout\n")
 	writeFile(t, filepath.Join(wt, "notes.txt"), "todo\n")
@@ -135,7 +135,7 @@ func TestDiscardAndRemoveDeletesWithoutAStash(t *testing.T) {
 
 func TestACleanDetachedWorktreeIsJustRemoved(t *testing.T) {
 	root := gitFixture(t, "wt-clean")
-	wt := filepath.Join(t.TempDir(), "wt-commit")
+	wt := filepath.Join(tempDir(t), "wt-commit")
 	gitRun(t, root, "worktree", "add", "--detach", wt)
 	w, pump := newTestWindow(t)
 	sh := openAndLoad(t, w, pump, root)

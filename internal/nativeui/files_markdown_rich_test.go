@@ -10,6 +10,7 @@ package nativeui
 import (
 	"image"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -217,6 +218,17 @@ func resetMermaid() {
 
 func TestMermaidDrawsInTheBackgroundThenShowsThePicture(t *testing.T) {
 	resetMermaid()
+	// Hold the drawing until the first frame is seen: on a fast runner it would
+	// otherwise finish inside that frame (CI, 2026-12-08).
+	gate := make(chan struct{})
+	real := drawMermaidFn
+	drawMermaidFn = func(src string, th *ui.Theme) (*ui.Bitmap, float32, float32, string) {
+		<-gate
+		return real(src, th)
+	}
+	var once sync.Once
+	release := func() { once.Do(func() { close(gate) }) }
+	t.Cleanup(func() { release(); drawMermaidFn = real })
 	s, _, root := filesOpsTestShell(t)
 	doc := "before\n\n```mermaid\nflowchart LR\n  A[Start] --> B{Ok?}\n  B -->|yes| C[Done]\n```\n\nafter\n"
 	mp := newMarkdownPreview(root+"/m.md", root, doc, nil)
@@ -226,6 +238,7 @@ func TestMermaidDrawsInTheBackgroundThenShowsThePicture(t *testing.T) {
 	if !tester.HasText("Drawing diagram…") {
 		t.Fatalf("the first frame must not wait for the drawing: %q", tester.Texts())
 	}
+	release()
 	waitDiagram(t, tester, "Drawing diagram…")
 	if tester.HasText("flowchart LR") || tester.HasText("A[Start] --> B{Ok?}") {
 		t.Errorf("a drawn diagram shows no source: %q", tester.Texts())

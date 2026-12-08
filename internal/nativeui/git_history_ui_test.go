@@ -293,7 +293,7 @@ func TestPreviewRefusalsReachTheUserAsAToast(t *testing.T) {
 
 func TestPublishedCommitsAreWarnedAbout(t *testing.T) {
 	root := historyRepo(t, "hist-published", 4)
-	remote := t.TempDir() + "/remote.git"
+	remote := tempDir(t) + "/remote.git"
 	gitRun(t, root, "init", "-q", "--bare", remote)
 	gitRun(t, root, "remote", "add", "origin", remote)
 	gitRun(t, root, "push", "-q", "origin", "work:work")

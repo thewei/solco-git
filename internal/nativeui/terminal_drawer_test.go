@@ -61,7 +61,7 @@ func TestTerminalRunsTheShellInTheRepositoryRootAndItsPidIsTheShells(t *testing.
 	if d.mode != termDock || cur == nil || cur.t == nil {
 		t.Fatalf("⌃` opens the dock and starts a shell: mode=%v", d.mode)
 	}
-	out := filepath.Join(t.TempDir(), "out")
+	out := filepath.Join(tempDir(t), "out")
 	cur.t.Send([]byte("pwd > " + out + ".pwd; echo $$ > " + out + ".pid\n"))
 	if got := waitFile(t, pump, tt, out+".pwd"); got != root {
 		t.Errorf("the shell starts in the repository root: %q, want %q", got, root)
@@ -181,7 +181,7 @@ func TestTerminalTabsAreSeparateShells(t *testing.T) {
 	if len(pids) != 3 {
 		t.Errorf("each tab is its own shell: %v", pids)
 	}
-	out := filepath.Join(t.TempDir(), "pwd")
+	out := filepath.Join(tempDir(t), "pwd")
 	d.cur().t.Send([]byte("pwd > " + out + "\n"))
 	if got := waitFile(t, pump, tt, out); got != sub {
 		t.Errorf("a tab opened in a folder starts there: %q, want %q", got, sub)

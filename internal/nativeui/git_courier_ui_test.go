@@ -39,7 +39,7 @@ func courierRepo(t *testing.T, name string, dests ...string) (root string, dest 
 	gitRun(t, root, "commit", "-q", "-m", "doc")
 	dest = map[string]string{}
 	for _, d := range dests {
-		p := filepath.Join(t.TempDir(), d)
+		p := filepath.Join(tempDir(t), d)
 		gitRun(t, root, "worktree", "add", "-q", "-b", d, p)
 		real, err := filepath.EvalSymlinks(p)
 		if err != nil {
@@ -284,7 +284,7 @@ func TestSendingNeedsAnotherWorktree(t *testing.T) {
 
 func TestCustomPatchChoiceOfACommitCanBeSentAndMoved(t *testing.T) {
 	root := patchRepo(t, "courier-commit")
-	dest := filepath.Join(t.TempDir(), "elsewhere")
+	dest := filepath.Join(tempDir(t), "elsewhere")
 	gitRun(t, root, "worktree", "add", "-q", "-b", "elsewhere", dest, "HEAD~2") // at c1: where c2's changes fit
 	dest, _ = filepath.EvalSymlinks(dest)
 	w, pump := newTestWindow(t)

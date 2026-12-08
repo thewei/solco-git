@@ -53,7 +53,7 @@ func TestSplitMakesRealHerdrPanesInTheCurrentFolderAndMovesTheKeyboard(t *testin
 
 	// the folder the new pane starts in is the one the current pane is in
 	sub := filepath.Join(realDir(t, root), "sub")
-	marker := filepath.Join(t.TempDir(), "cd")
+	marker := filepath.Join(tempDir(t), "cd")
 	x.t.Send([]byte("mkdir -p " + sub + " && cd " + sub + " && echo ok > " + marker + "\n"))
 	waitFile(t, pump, tt, marker)
 	pump.until(t, "Herdr to see the folder", func() bool {
@@ -75,7 +75,7 @@ func TestSplitMakesRealHerdrPanesInTheCurrentFolderAndMovesTheKeyboard(t *testin
 	if n := herdrPaneCount(t, sh, x); n != 2 {
 		t.Fatalf("Herdr has two panes: %d", n)
 	}
-	out := filepath.Join(t.TempDir(), "pwd")
+	out := filepath.Join(tempDir(t), "pwd")
 	x.t.Send([]byte("pwd > " + out + "\n"))
 	if got := waitFile(t, pump, tt, out); got != sub {
 		t.Errorf("the new pane starts where the old one was: %q, want %q", got, sub)

@@ -149,7 +149,7 @@ func TestSaveAsByASymlinkToTheRepositoryIsStillInside(t *testing.T) {
 	_, pump, sh, tt, path := editShell(t, map[string][]byte{"a.txt": []byte("one\n")}, "a.txt")
 	sh.toggleEditing()
 	typeAtEnd(sh, "two\n")
-	alias := filepath.Join(t.TempDir(), "alias")
+	alias := filepath.Join(tempDir(t), "alias")
 	if err := os.Symlink(filepath.Dir(path), alias); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestSaveAsOutsideTheRepositoryOnlyWritesACopy(t *testing.T) {
 	_, _, sh, _, path := editShell(t, map[string][]byte{"a.txt": []byte("one\n")}, "a.txt")
 	sh.toggleEditing()
 	typeAtEnd(sh, "two\n")
-	dest := filepath.Join(t.TempDir(), "copy.txt")
+	dest := filepath.Join(tempDir(t), "copy.txt")
 	sh.saveAsTo(dest)
 	if read(t, dest) != "one\ntwo\n" || read(t, path) != "one\n" {
 		t.Fatal("the copy is written, the original is not")

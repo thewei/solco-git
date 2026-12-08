@@ -57,7 +57,7 @@ func TestTerminalHelpersFontStackZoomLinksAndPaste(t *testing.T) {
 		t.Errorf("zoom reset = %v, want %v", got, defaultTermFontSize)
 	}
 
-	dir := t.TempDir()
+	dir := tempDir(t)
 	sub := filepath.Join(dir, "src")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func TestWorkspaceScriptsNestedDiscoveryRunAndStopInTerminal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	marker := filepath.Join(t.TempDir(), "nested-script-ran")
+	marker := filepath.Join(tempDir(t), "nested-script-ran")
 	writeF("package.json", `{"name":"root-app","scripts":{"build":"echo root-build"}}`)
 	writeF("apps/web/package.json", `{"name":"@demo/web","scripts":{"dev":"pwd > `+marker+` && sleep 30"}}`)
 	writeF("apps/api/Makefile", "serve:\n\techo api\n")

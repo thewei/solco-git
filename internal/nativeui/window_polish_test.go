@@ -91,7 +91,7 @@ func TestViewedIsAWordedPillOnlyWhereThereIsRoom(t *testing.T) {
 // "1 commits" read as a typo above a one-row list (2026-11-08).
 func TestCommitCountAgreesWithItsNumber(t *testing.T) {
 	root := gitFixture(t, "count") // three commits
-	one := filepath.Join(t.TempDir(), "one")
+	one := filepath.Join(tempDir(t), "one")
 	if err := os.MkdirAll(one, 0o755); err != nil {
 		t.Fatal(err)
 	}

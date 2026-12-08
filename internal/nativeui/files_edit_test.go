@@ -133,7 +133,7 @@ func TestSaveFollowsASymlinkAndStaysInsideTheRepository(t *testing.T) {
 	if read(t, path) != "y\n" {
 		t.Error("the target takes the text")
 	}
-	outside := filepath.Join(t.TempDir(), "out.txt")
+	outside := filepath.Join(tempDir(t), "out.txt")
 	os.WriteFile(outside, []byte("o"), 0o644)
 	esc := filepath.Join(filepath.Dir(path), "esc.txt")
 	if err := os.Symlink(outside, esc); err != nil {

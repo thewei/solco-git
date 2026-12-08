@@ -34,12 +34,12 @@ func TestTerminalRunsTheShellChosenInSettingsInNewTabsOnly(t *testing.T) {
 	if first.label() != "sh" || second.label() != "bash" {
 		t.Fatalf("the new tab is named for its shell, the old one keeps its: %q %q", first.label(), second.label())
 	}
-	out := filepath.Join(t.TempDir(), "zero")
+	out := filepath.Join(tempDir(t), "zero")
 	second.t.Send([]byte("echo $0 > " + out + "\n"))
 	if got := waitFile(t, pump, tt, out); got != "-bash" {
 		t.Errorf("the new tab runs the chosen shell as a login shell: %q", got)
 	}
-	out2 := filepath.Join(t.TempDir(), "zero")
+	out2 := filepath.Join(tempDir(t), "zero")
 	first.t.Send([]byte("echo $0 > " + out2 + "\n"))
 	if got := waitFile(t, pump, tt, out2); got != "-sh" {
 		t.Errorf("the tab that was running stays as it was: %q", got)
@@ -69,7 +69,7 @@ func TestStartInLastFolderFollowsTheTabInFront(t *testing.T) {
 	if got := d.cur().dir; got != sub {
 		t.Fatalf("Last folder: the tab in front was in %q, the new one starts in %q", sub, got)
 	}
-	out := filepath.Join(t.TempDir(), "pwd")
+	out := filepath.Join(tempDir(t), "pwd")
 	d.cur().t.Send([]byte("pwd > " + out + "\n"))
 	if got := waitFile(t, pump, tt, out); got != sub {
 		t.Errorf("and its shell really is there: %q", got)

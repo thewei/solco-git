@@ -80,7 +80,7 @@ func TestCommandLogClearOnlyForgetsThisRepository(t *testing.T) {
 	sh := openAndLoad(t, w, pump, root)
 	settle(tt, pump, 3)
 
-	other := t.TempDir() + "/not-this-repo"
+	other := tempDir(t) + "/not-this-repo"
 	sharedCommandLog().Record(gitworkbench.CommandEntry{Root: other, Args: []string{"add", "x"}, Class: gitworkbench.OpMutate})
 	sharedCommandLog().Record(gitworkbench.CommandEntry{Root: sh.git.root, Args: []string{"add", "y"}, Class: gitworkbench.OpMutate})
 

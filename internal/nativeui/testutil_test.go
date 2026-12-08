@@ -58,7 +58,7 @@ func gitFixture(t *testing.T, name string) string {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git unavailable")
 	}
-	root := filepath.Join(t.TempDir(), name)
+	root := filepath.Join(tempDir(t), name)
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -198,4 +198,26 @@ func saveEvidence(t *testing.T, name string, tt *ui.Tester) {
 	if err := png.Encode(file, tt.Image()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// tempDir is t.TempDir for fixtures a window works on: the app's background Git
+// reads can still be finishing when the test ends and write into the repository
+// while it is removed ("directory not empty", seen on CI), so removal retries.
+func tempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())+"-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		var err error
+		for i := 0; i < 50; i++ {
+			if err = os.RemoveAll(dir); err == nil {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Errorf("remove %s: %v", dir, err)
+	})
+	return dir
 }

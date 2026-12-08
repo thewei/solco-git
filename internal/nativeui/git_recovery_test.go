@@ -134,7 +134,7 @@ func TestAppliedPatchAndClearedStashesComeBackFromRecovery(t *testing.T) {
 	writeFile(t, root+"/README.md", "patched\n")
 	patch := gitRun(t, root, "diff")
 	gitRun(t, root, "checkout", "--", "README.md")
-	patchFile := t.TempDir() + "/p.patch"
+	patchFile := tempDir(t) + "/p.patch"
 	writeFile(t, patchFile, patch+"\n")
 	original := readFileT(t, root+"/README.md")
 	for _, name := range []string{"one", "two"} {

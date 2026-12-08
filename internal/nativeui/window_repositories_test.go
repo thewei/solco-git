@@ -133,7 +133,7 @@ func TestTheRepositoryListIsDrivenByKeysAndClicks(t *testing.T) {
 func TestTheRepositoryListHasAMaxHeightAndScrolls(t *testing.T) {
 	w, pump := newTestWindow(t)
 	for i := 0; i < 30; i++ {
-		w.addRepository(filepath.Join(t.TempDir(), fmt.Sprintf("repo-%02d", i)), "", false)
+		w.addRepository(filepath.Join(tempDir(t), fmt.Sprintf("repo-%02d", i)), "", false)
 	}
 	openAndLoad(t, w, pump, gitFixture(t, "front")) // the last of 31, and in front
 	tt := newTester(w, 1280, 800, true)
@@ -347,7 +347,7 @@ func TestAddingARepositoryJoinsTheListWithoutTakingTheFront(t *testing.T) {
 	if len(w.repositories) != 2 || !strings.Contains(w.toast, "is already open") {
 		t.Errorf("adding it again: repositories=%d toast=%q", len(w.repositories), w.toast)
 	}
-	w.addRepositoryPath(t.TempDir())
+	w.addRepositoryPath(tempDir(t))
 	if len(w.repositories) != 2 || !strings.Contains(w.toast, "is not a Git repository") {
 		t.Errorf("adding a plain folder: repositories=%d toast=%q", len(w.repositories), w.toast)
 	}
@@ -392,7 +392,7 @@ func TestEveryWayOfOpeningAddsARepository(t *testing.T) {
 // order with the same front, and the next save writes the new key only.
 func TestAnOldTabListComesBackAsRepositories(t *testing.T) {
 	a, b := gitFixture(t, "old-a"), gitFixture(t, "old-b")
-	dir := t.TempDir()
+	dir := tempDir(t)
 	store := settings.NewFileStore(dir)
 	legacy := `{"window":{"tabs":[{"root":` + strconv.Quote(a) + `,"view":"files"},{"root":` + strconv.Quote(b) + `}],"active":1}}`
 	if err := os.WriteFile(store.Path(), []byte(legacy), 0o600); err != nil {

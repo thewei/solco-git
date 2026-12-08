@@ -101,7 +101,7 @@ func TestHerdrEngineOpensTheFoldersWorkspaceAndAttachesAPane(t *testing.T) {
 	if x.label() != "sh" {
 		t.Errorf("the first tab is named for the shell, not \"1\": %q", x.label())
 	}
-	out := filepath.Join(t.TempDir(), "pwd")
+	out := filepath.Join(tempDir(t), "pwd")
 	x.t.Send([]byte("pwd > " + out + "\n"))
 	if got := waitFile(t, pump, tt, out); got != realDir(t, root) {
 		t.Errorf("the pane starts in the repository: %q, want %q", got, realDir(t, root))
@@ -130,7 +130,7 @@ func TestHerdrSessionsSurviveLeavingAndAreAdopted(t *testing.T) {
 	x := openHerdr(t, pump, tt, sh)
 	d := &sh.term
 	terminalID, tab := x.hx.ap().terminalID, x.hx.tabID
-	mark := filepath.Join(t.TempDir(), "mark")
+	mark := filepath.Join(tempDir(t), "mark")
 	x.t.Send([]byte("SOLCOMARK=42; export SOLCOMARK; echo ready > " + mark + ".ready\n"))
 	waitFile(t, pump, tt, mark+".ready")
 
@@ -244,7 +244,7 @@ func TestHerdrTabListFollowsHerdr(t *testing.T) {
 	d := &sh.term
 	ctx := context.Background()
 
-	tab, _, err := c.CreateTab(ctx, d.hws.id, t.TempDir(), "logs")
+	tab, _, err := c.CreateTab(ctx, d.hws.id, tempDir(t), "logs")
 	if err != nil {
 		t.Fatal(err)
 	}

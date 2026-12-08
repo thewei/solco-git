@@ -53,7 +53,7 @@ func TestOpeningARepositoryTwiceSelectsItsRepository(t *testing.T) {
 
 func TestOpeningAFolderThatIsNotARepositoryOnlyExplains(t *testing.T) {
 	w, _ := newTestWindow(t)
-	plain := t.TempDir()
+	plain := tempDir(t)
 	w.OpenRepository(plain, "", "")
 	if len(w.repositories) != 0 || w.active != -1 {
 		t.Errorf("a plain folder opened a repository: repositories=%d active=%d", len(w.repositories), w.active)
@@ -260,7 +260,7 @@ func TestSteppingRepositoriesWraps(t *testing.T) {
 func TestRepositoriesAndRecentsPersistAndComeBack(t *testing.T) {
 	a, b := gitFixture(t, "keep-a"), gitFixture(t, "keep-b")
 	gone := gitFixture(t, "will-vanish")
-	dir := t.TempDir()
+	dir := tempDir(t)
 
 	w, _ := newTestWindow(t)
 	w.store = settings.NewFileStore(dir)
@@ -297,7 +297,7 @@ func TestRepositoriesAndRecentsPersistAndComeBack(t *testing.T) {
 // the window restores it and the next save writes "repositories" only.
 func TestAnOlderSettingsFileWithTheWorkspacesKeyStillRestoresAndIsRewritten(t *testing.T) {
 	a, b := gitFixture(t, "old-a"), gitFixture(t, "old-b")
-	dir := t.TempDir()
+	dir := tempDir(t)
 	store := settings.NewFileStore(dir)
 	old := `{"schema_version":1,"window":{"workspaces":[{"root":` + strconv.Quote(a) + `,"view":"files"},{"root":` + strconv.Quote(b) + `,"view":"commits"}],"active":1}}`
 	if err := os.WriteFile(store.Path(), []byte(old), 0o600); err != nil {

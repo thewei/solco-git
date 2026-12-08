@@ -25,11 +25,11 @@ import (
 	"github.com/thewei/solco-gitkit/filesview"
 )
 
-// realTempDir is t.TempDir() with its symlinks resolved (macOS' /var is one),
+// realTempDir is tempDir(t) with its symlinks resolved (macOS' /var is one),
 // the form the project root takes in the shell.
 func realTempDir(t *testing.T) string {
 	t.Helper()
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := filepath.EvalSymlinks(tempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
