@@ -5,6 +5,27 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.7.0 — 2026-12-08
+
+### New
+
+- Workspace scripts in the terminal: automatically discovers scripts across single and nested monorepo directories (`package.json` with lockfile-aware bun/pnpm/yarn/npm detection, `Makefile`, `justfile`, `Taskfile.yml`, `composer.json`), integrated into a collapsible Scripts rail inside the terminal drawer with search, directory grouping, a pinned Running section, and one-click run, stop, restart, and tab switching
+- Terminal find bar (⌘F): native highlighted search across terminal output with match counts, Enter / Shift+Enter stepping, and Esc dismissal
+- Terminal appearance and behavior settings: choose from Ghostty's bundled color themes or the default light/dark palette, configure font family, font size (with ⌘+ / ⌘- / ⌘0 zoom), line height, cursor style, cursor blink, Option as Alt, and copy on select — all applied live without restarting shells
+- Terminal shortcuts and links: ⌘+click file paths (including `:line:col`) to open them directly in the Files view, macOS ⌘ line-editing shortcuts, ⌘K clear, double-click tab rename, and a right-click context menu on terminal tabs
+
+### Improved
+
+- Much faster terminal polling: Herdr sessions now read tabs, panes, scroll bounds, and split layouts in a single Unix-socket snapshot RPC with parallel foreground process checks, and local shells detect running foreground processes directly via PTY process groups instead of spawning `pgrep` every two seconds
+- Cleaner font rendering and legibility: built-in coding and Nerd Font fallback stack, 1.2 default line height, macOS font thickening, minimum WCAG contrast enforcement, and seamless edge padding for full-screen TUIs
+
+### Fixed
+
+- Terminal ANSI colors rendering as pitch black due to an uninitialized 16-color palette
+- Garbled prompt wrapping on resize in local zsh shells (direct login PTY with zsh shell integration and UTF-8 line discipline)
+- Split terminal panes clipping the bottom prompt row by 24 points and shrinking issues on narrow windows
+- Herdr attach scrollback wheel support, bare hover-motion escape leakage, and multiline bracketed paste doubling newlines
+
 ## v0.6.0 — 2026-12-07
 
 ### New
