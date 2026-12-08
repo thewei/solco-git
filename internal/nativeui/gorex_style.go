@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
@@ -267,19 +268,73 @@ func gorexIconFace(c *ui.Context, b ui.Element, k *gorexColors, svg *ui.SVG, too
 	return b
 }
 
-// gorexTerminalThemes returns light and dark terminal palettes aligned with Solco.app.
+// gorexTerminalThemes returns light and dark terminal palettes aligned with
+// Solco.app, including full 16-color ANSI palettes (previously omitted, which
+// rendered all 16 ANSI colors as pitch black #000000).
 func gorexTerminalThemes() (light, dark *terminal.Theme) {
 	return &terminal.Theme{
 			Foreground: ui.Hex("#2a2d31"),
 			Background: designRoles(false).Surface,
 			Cursor:     ui.Hex("#3a3d42"),
 			Selection:  ui.RGBA(46, 111, 208, 0.2),
+			Palette: [16]ui.Color{
+				ui.Hex("#2a2d31"), ui.Hex("#c2465a"), ui.Hex("#4e8e5f"), ui.Hex("#b07a1e"),
+				ui.Hex("#2e6fd0"), ui.Hex("#9050c8"), ui.Hex("#1e8c9c"), ui.Hex("#8a8d93"),
+				ui.Hex("#6e7178"), ui.Hex("#d9566b"), ui.Hex("#5ba671"), ui.Hex("#c89026"),
+				ui.Hex("#4a8fe0"), ui.Hex("#a56bd8"), ui.Hex("#2ba2b3"), ui.Hex("#b5b8be"),
+			},
 		}, &terminal.Theme{
-			Foreground: ui.Hex("#d8dae0"),
+			Foreground: ui.Hex("#e6e6ea"),
 			Background: designRoles(true).Surface,
-			Cursor:     ui.Hex("#c8ccd4"),
-			Selection:  ui.RGBA(88, 152, 240, 0.28),
+			Cursor:     ui.Hex("#e6e6ea"),
+			Selection:  ui.RGBA(108, 178, 255, 0.28),
+			Palette: [16]ui.Color{
+				ui.Hex("#3a3a40"), ui.Hex("#ff6b7f"), ui.Hex("#7bd88f"), ui.Hex("#e5c07b"),
+				ui.Hex("#6cb2ff"), ui.Hex("#c792ea"), ui.Hex("#56d4dd"), ui.Hex("#d0d0d6"),
+				ui.Hex("#6e6e78"), ui.Hex("#ff8c9c"), ui.Hex("#9be8a8"), ui.Hex("#f2d28a"),
+				ui.Hex("#8ec5ff"), ui.Hex("#d7a8f2"), ui.Hex("#7fe3ea"), ui.Hex("#ffffff"),
+			},
 		}
+}
+
+// applyTerminalTheme configures Theme, DarkTheme and MinimumContrast on opts:
+// an explicit Ghostty theme pins that palette; otherwise the Gorex light/dark
+// palettes follow the window appearance automatically.
+func applyTerminalTheme(opts *terminal.Options, appearance, themeName string) {
+	opts.MinimumContrast = 1.3
+	if themeName != "" {
+		if th, err := terminal.GhosttyTheme(themeName); err == nil {
+			opts.Theme, opts.DarkTheme = th, th
+			return
+		}
+	}
+	light, dark := gorexTerminalThemes()
+	switch appearance {
+	case "light":
+		opts.Theme, opts.DarkTheme = light, light
+	case "dark":
+		opts.Theme, opts.DarkTheme = dark, dark
+	default:
+		opts.Theme, opts.DarkTheme = light, dark
+	}
+}
+
+var (
+	terminalThemeChoicesOnce sync.Once
+	terminalThemeChoicesList []string
+)
+
+// terminalThemeChoices returns the cached list of theme choices for Settings:
+// Default first, then Ghostty's bundled themes.
+func terminalThemeChoices() []string {
+	terminalThemeChoicesOnce.Do(func() {
+		names := terminal.GhosttyThemes()
+		out := make([]string, 0, len(names)+1)
+		out = append(out, terminalThemeDefault)
+		out = append(out, names...)
+		terminalThemeChoicesList = out
+	})
+	return terminalThemeChoicesList
 }
 
 // terminalThemeDefault names the follow-appearance gorex palettes in the
@@ -295,14 +350,26 @@ func terminalThemeDisplay(name string) string {
 	return name
 }
 
+var (
+	userHomeOnce sync.Once
+	userHomeDir  string
+)
+
+func cachedHomeDir() string {
+	userHomeOnce.Do(func() {
+		userHomeDir, _ = os.UserHomeDir()
+	})
+	return userHomeDir
+}
+
 // tildePath shortens an absolute path under the home directory to a ~
 // form, as pane headers and path rows show it.
 func tildePath(path string) string {
 	if path == "" {
 		return ""
 	}
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" || !filepath.IsAbs(path) {
+	home := cachedHomeDir()
+	if home == "" || !filepath.IsAbs(path) {
 		return path
 	}
 	if path == home {

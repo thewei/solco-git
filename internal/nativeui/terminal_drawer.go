@@ -68,13 +68,16 @@ type termSession struct {
 	title    string // what the program set (OSC): the tab's tooltip
 	err      string
 	pidFile  string
-	busy     bool // a process runs under the shell, as of the last poll
-	focus    bool // the view takes the keyboard on the next frame
+	pty      *localPtyConn // fast macOS PTY (IUTF8 + TIOCGPGRP busy + zsh shell integration)
+	busy     bool          // a process runs under the shell, as of the last poll
+	focus    bool          // the view takes the keyboard on the next frame
+	scriptID string        // non-empty when this tab was launched from a workspace script
 
 	// hx is set when the tab is a Herdr tab: the shell lives in Herdr and t is
 	// only a client attached to it. connecting is a Herdr tab being made.
 	hx         *herdrTab
 	connecting bool
+	pendingCmd string // command queued to send once the shell/attach is live
 }
 
 // label is the tab's name.
@@ -110,6 +113,15 @@ type termDrawer struct {
 	hws     *herdrWorkspace
 	opening bool
 	note    string
+
+	// In-terminal native search bar (⌘F).
+	find termFindState
+
+	// Workspace scripts panel integrated into the terminal drawer.
+	scripts          termScriptsState
+	scriptsOpen      bool
+	scriptsFilter    string
+	scriptsCollapsed map[string]bool
 }
 
 // shown is whether the dock or the maximized terminal is up (the title band's
@@ -166,29 +178,10 @@ func (s *Shell) openTerminal() {
 	}()
 }
 
-// syncTerminalTheme updates every tab's terminal theme when appearance changes.
-func (s *Shell) syncTerminalTheme(dark bool) {
-	t := terminalDrawerTheme(dark)
-	for _, x := range s.term.sessions {
-		if x.t != nil {
-			x.t.SetTheme(t, t)
-		}
-		if x.hx != nil {
-			for _, p := range x.hx.panes {
-				if p.t != nil && p.t != x.t {
-					p.t.SetTheme(t, t)
-				}
-			}
-		}
-	}
-}
-
-func terminalDrawerTheme(dark bool) *terminal.Theme {
-	light, darkTheme := gorexTerminalThemes()
-	if dark {
-		return darkTheme
-	}
-	return light
+// syncTerminalTheme updates every tab's terminal theme and live options when
+// appearance or terminal settings change.
+func (s *Shell) syncTerminalTheme(_ bool) {
+	s.syncTerminalOptions()
 }
 
 // setTermMode moves the terminal to a mode; the menu follows (its Maximize
@@ -372,37 +365,60 @@ func (s *Shell) startSession(x *termSession) {
 	}
 	file.Close()
 	x.pidFile = file.Name()
-	dark := s.resolvedDark(s.win != nil && s.webTheme() == "dark")
 	gen := x.gen
-	t, err := terminal.New(terminal.Options{
-		Command: []string{"/bin/sh", "-c", termWrapper},
-		Dir:     x.dir,
-		Env:     []string{termPidEnv + "=" + x.pidFile, "SHELL=" + s.shellPath()},
-		Theme:   terminalDrawerTheme(dark),
-		OnTitle: func(title string) {
-			s.applyOnUI(func() {
-				if x.gen == gen && !x.closed {
-					x.title = title
-				}
-			})
-		},
-		OnExit: func(code int) {
+	opts := s.baseTerminalOptions(x.liveDir, func() *terminal.Terminal { return x.t })
+	opts.Dir = x.dir
+	opts.OnTitle = func(title string) {
+		s.applyOnUI(func() {
+			if x.gen == gen && !x.closed {
+				x.title = title
+			}
+		})
+	}
+	var ptyConn *localPtyConn
+	if conn, perr := newLocalPtyConn(s.shellPath(), x.dir, 100, 24); perr == nil {
+		ptyConn = conn
+		_ = os.WriteFile(x.pidFile, []byte(strconv.Itoa(conn.Pid())), 0o600)
+		opts.Conn = conn
+		opts.ShellIntegration = conn.integrated
+		opts.OnExit = func(_ int) {
+			code := conn.ExitCode()
 			s.applyOnUI(func() {
 				if x.gen == gen && !x.closed {
 					x.exited, x.exitCode, x.busy = true, code, false
 				}
 			})
-		},
-	})
+		}
+	} else {
+		opts.Command = []string{"/bin/sh", "-c", termWrapper}
+		opts.Env = []string{termPidEnv + "=" + x.pidFile, "SHELL=" + s.shellPath()}
+		opts.OnExit = func(code int) {
+			s.applyOnUI(func() {
+				if x.gen == gen && !x.closed {
+					x.exited, x.exitCode, x.busy = true, code, false
+				}
+			})
+		}
+	}
+	t, err := terminal.New(opts)
 	if err != nil {
+		if ptyConn != nil {
+			ptyConn.Close()
+		}
 		os.Remove(x.pidFile)
 		x.pidFile = ""
 		x.err = tNowf("Can't start a terminal: {0}", err.Error())
 		slog.Warn("terminal start failed", "err_class", errClass(err))
 		return
 	}
+	x.pty = ptyConn
 	x.t = t
 	x.focus = true
+	if x.pendingCmd != "" {
+		cmd := x.pendingCmd
+		x.pendingCmd = ""
+		t.Send([]byte(cmd))
+	}
 	slog.Info("terminal started")
 }
 
@@ -419,6 +435,10 @@ func (x *termSession) stop() {
 		x.t.Close() // (a Herdr pane's is closed already: Close is safe twice)
 		x.t = nil
 		slog.Info("terminal ended")
+	}
+	if x.pty != nil {
+		x.pty.Close()
+		x.pty = nil
 	}
 	if x.pidFile != "" {
 		os.Remove(x.pidFile)
@@ -482,7 +502,13 @@ func (s *Shell) sessionBusy(x *termSession) bool {
 }
 
 func localBusy(x *termSession) bool {
-	if x == nil || x.t == nil || x.exited || x.pidFile == "" {
+	if x == nil || x.t == nil || x.exited {
+		return false
+	}
+	if x.pty != nil {
+		return x.pty.Busy()
+	}
+	if x.pidFile == "" {
 		return false
 	}
 	data, err := os.ReadFile(x.pidFile)

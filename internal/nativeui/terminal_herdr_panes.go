@@ -305,14 +305,16 @@ func (s *Shell) herdrPaneView(c *ui.Context, x *termSession, p *herdrPane, alone
 		}
 		switch {
 		case p.t != nil:
-			view := terminal.View(c.Key("hx-view:"+key), p.t).Fill()
-			switch {
-			case active && x.focus:
-				view.AutoFocus()
-				x.focus = false
-			case view.Focused() && !active:
-				s.focusPane(x, p) // a click in a pane brings the keyboard to it
-			}
+			ui.Box(c.Key("hx-slot:" + key)).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Clip().Children(func() {
+				view := terminal.View(c.Key("hx-view:"+key), p.t).Fill()
+				switch {
+				case active && x.focus:
+					view.AutoFocus()
+					x.focus = false
+				case view.Focused() && !active:
+					s.focusPane(x, p) // a click in a pane brings the keyboard to it
+				}
+			})
 		case p.exited:
 			ui.Text(c, T(c, "Disconnected from Herdr")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S, 12)
 		}

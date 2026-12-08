@@ -105,6 +105,17 @@ type WorkbenchSettings struct {
 	// is in instead of the repository root; stored this way round so the
 	// default is the repository root.
 	ShellStartLast bool `json:"shell_start_last,omitempty"`
+	// Terminal appearance & behavior cosmetics (2026-12-08 terminal audit).
+	// Zero values resolve to the tuned defaults (follow-window Gorex palette,
+	// monospace+Nerd Font stack, 13 pt, 1.2 line height, block cursor, blink on).
+	TerminalTheme        string  `json:"terminal_theme,omitempty"`
+	TerminalFontFamily   string  `json:"terminal_font_family,omitempty"`
+	TerminalFontSize     float64 `json:"terminal_font_size,omitempty"`
+	TerminalLineHeight   float64 `json:"terminal_line_height,omitempty"`
+	TerminalCursorStyle  string  `json:"terminal_cursor_style,omitempty"`
+	TerminalNoBlink      bool    `json:"terminal_no_blink,omitempty"`
+	TerminalOptionAsAlt  bool    `json:"terminal_option_as_alt,omitempty"`
+	TerminalCopyOnSelect bool    `json:"terminal_copy_on_select,omitempty"`
 	// FormatOnSave formats the open file through its language server before ⌘S
 	// and the Save button write it. Off by default: formatting only happens
 	// when the user chose it (2026-11-13 decision, item 4).

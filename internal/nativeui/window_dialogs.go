@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -378,6 +379,76 @@ func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 		}),
 	)
 	w.shellGroup(c, wb)
+	w.terminalAppearanceGroup(c, wb)
+}
+
+// terminalAppearanceGroup is Settings → Terminal → Appearance: Ghostty theme,
+// font family, size, line height, cursor style/blink, Option as Alt and copy on
+// select. Every change updates live terminals immediately.
+func (w *Window) terminalAppearanceGroup(c *ui.Context, wb settings.WorkbenchSettings) {
+	themeVal := terminalThemeDisplay(wb.TerminalTheme)
+	sizeChoices := []string{"11", "12", "13", "14", "15", "16", "18", "20"}
+	sizeVal := strconv.Itoa(int(effectiveTermFontSize(wb.TerminalFontSize)))
+	lhChoices := []string{"1.0", "1.1", "1.2", "1.3", "1.4", "1.5"}
+	lhVal := strconv.FormatFloat(effectiveTermLineHeight(wb.TerminalLineHeight), 'f', 1, 64)
+	settingsGroup(c, T(c, "Appearance & behavior"),
+		row(T(c, "Theme"), T(c, "Color palette for the terminal. Default follows the window appearance with a full 16-color ANSI palette."), func() {
+			if selectField(c.Key("term-theme"), &themeVal, terminalThemeChoices()).Width(200).Label(T(c, "Theme")).Changed() {
+				next := themeVal
+				if next == terminalThemeDefault {
+					next = ""
+				}
+				w.change(func(v *settings.Settings) { v.Workbench.TerminalTheme = next })
+			}
+		}),
+		row(T(c, "Font family"), T(c, "Preferred monospace font. Empty uses the system coding & Nerd Font fallback stack."), func() {
+			w.deferredText(c, "term-font", wb.TerminalFontFamily, false, 200, T(c, "Font family"), "SF Mono, Menlo", func(value string) {
+				w.change(func(v *settings.Settings) { v.Workbench.TerminalFontFamily = strings.TrimSpace(value) })
+			})
+		}),
+		row(T(c, "Font size"), T(c, "Text size in points (⌘+ / ⌘- / ⌘0 also zooms)."), func() {
+			if selectField(c.Key("term-font-size"), &sizeVal, sizeChoices).Width(100).Label(T(c, "Font size")).Changed() {
+				if n, err := strconv.Atoi(sizeVal); err == nil {
+					w.change(func(v *settings.Settings) { v.Workbench.TerminalFontSize = float64(n) })
+				}
+			}
+		}),
+		row(T(c, "Line height"), T(c, "Vertical spacing multiplier between terminal rows."), func() {
+			if selectField(c.Key("term-line-height"), &lhVal, lhChoices).Width(100).Label(T(c, "Line height")).Changed() {
+				if f, err := strconv.ParseFloat(lhVal, 64); err == nil {
+					w.change(func(v *settings.Settings) { v.Workbench.TerminalLineHeight = f })
+				}
+			}
+		}),
+		row(T(c, "Cursor"), T(c, "Default cursor shape for new tabs."), func() {
+			chosen := 0
+			switch wb.TerminalCursorStyle {
+			case "bar":
+				chosen = 1
+			case "underline":
+				chosen = 2
+			}
+			if segmentedControl(c, &chosen, T(c, "Block"), T(c, "Bar"), T(c, "Underline")).Label(T(c, "Cursor")).Changed() {
+				styles := []string{"", "bar", "underline"}
+				w.change(func(v *settings.Settings) { v.Workbench.TerminalCursorStyle = styles[chosen] })
+			}
+		}),
+		row(T(c, "Blinking cursor"), T(c, "Blink the cursor while the terminal has focus."), func() {
+			if on, changed := settingSwitch(c, T(c, "Blinking cursor"), !wb.TerminalNoBlink); changed {
+				w.change(func(v *settings.Settings) { v.Workbench.TerminalNoBlink = !on })
+			}
+		}),
+		row(T(c, "Option as Alt"), T(c, "Send macOS Option as Meta/Alt for terminal editors and readline shortcuts."), func() {
+			if on, changed := settingSwitch(c, T(c, "Option as Alt"), wb.TerminalOptionAsAlt); changed {
+				w.change(func(v *settings.Settings) { v.Workbench.TerminalOptionAsAlt = on })
+			}
+		}),
+		row(T(c, "Copy on select"), T(c, "Automatically copy selected terminal text to the clipboard."), func() {
+			if on, changed := settingSwitch(c, T(c, "Copy on select"), wb.TerminalCopyOnSelect); changed {
+				w.change(func(v *settings.Settings) { v.Workbench.TerminalCopyOnSelect = on })
+			}
+		}),
+	)
 }
 
 // shellGroup is the shell new terminal tabs run and where they start. An empty
@@ -461,6 +532,7 @@ func (w *Window) change(edit func(*settings.Settings)) {
 	prevAppearance := w.settings.General.Appearance
 	prevOpacity := w.settings.General.EffectiveOpacity()
 	prevLanguage := w.settings.General.Language
+	prevWB := w.settings.Workbench
 	updated, err := w.mutateSettings(func(cfg *settings.Settings) error {
 		edit(cfg)
 		return nil
@@ -474,6 +546,14 @@ func (w *Window) change(edit func(*settings.Settings)) {
 		}
 		if updated.General.Language != prevLanguage {
 			w.syncLanguage()
+		}
+		ub := updated.Workbench
+		if ub.TerminalTheme != prevWB.TerminalTheme ||
+			ub.TerminalFontFamily != prevWB.TerminalFontFamily ||
+			ub.TerminalFontSize != prevWB.TerminalFontSize ||
+			ub.TerminalLineHeight != prevWB.TerminalLineHeight ||
+			ub.TerminalCopyOnSelect != prevWB.TerminalCopyOnSelect {
+			w.syncTerminalsOptions()
 		}
 	}
 }

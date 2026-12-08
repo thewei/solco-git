@@ -51,31 +51,36 @@ func (s *Shell) terminalDrawer(c *ui.Context, pageH float32) {
 	s.terminalAsk(c)
 }
 
-// termPanel is the dock's body: the tab strip, the terminal, the status line.
+// termPanel is the dock's body: the tab strip, optional find bar, optional
+// scripts rail beside the terminal view, and the status line.
 func (s *Shell) termPanel(c *ui.Context) {
 	d := &s.term
 	t := c.Theme()
 	s.pollTermBusy()
 	s.termTabs(c)
+	s.termFindBar(c)
 	cur := d.cur()
-	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-		switch {
-		case cur == nil && d.opening, cur != nil && cur.connecting:
-			ui.Text(c, T(c, "Connecting to Herdr…")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S, 12)
-		case cur == nil:
-		case cur.err != "":
-			ui.Text(c, cur.err).FontSize(Typography().Caption).TextColor(t.Danger).Padding(Spacing().S, 12)
-		case cur.hx != nil && len(cur.hx.panes) > 0:
-			ui.Column(c.Key("term-view:" + strconv.Itoa(cur.id))).FillWidth().Grow(1).MinHeight(0).Children(func() { s.herdrPanes(c, cur) })
-		case cur.t != nil:
-			ui.Column(c.Key("term-view:" + strconv.Itoa(cur.id))).FillWidth().Grow(1).MinHeight(0).Children(func() {
-				view := terminal.View(c, cur.t).Fill()
-				if cur.focus {
-					view.AutoFocus()
-					cur.focus = false
-				}
-			})
-		}
+	ui.Row(c).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+		s.termScriptsRail(c)
+		ui.Column(c).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+			switch {
+			case cur == nil && d.opening, cur != nil && cur.connecting:
+				ui.Text(c, T(c, "Connecting to Herdr…")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S, 12)
+			case cur == nil:
+			case cur.err != "":
+				ui.Text(c, cur.err).FontSize(Typography().Caption).TextColor(t.Danger).Padding(Spacing().S, 12)
+			case cur.hx != nil && len(cur.hx.panes) > 0:
+				ui.Column(c.Key("term-view:" + strconv.Itoa(cur.id))).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() { s.herdrPanes(c, cur) })
+			case cur.t != nil:
+				ui.Column(c.Key("term-view:" + strconv.Itoa(cur.id))).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Clip().Children(func() {
+					view := terminal.View(c, cur.t).Fill()
+					if cur.focus {
+						view.AutoFocus()
+						cur.focus = false
+					}
+				})
+			}
+		})
 	})
 	s.termStatus(c, cur)
 }
@@ -142,6 +147,34 @@ func (s *Shell) termTabs(c *ui.Context) {
 				if tab.Clicked() {
 					s.activate(x.id)
 				}
+				if tab.DoubleClicked() {
+					s.openTextDialog("term-rename", strconv.Itoa(x.id), tNow("Rename Tab"), tNow("Tab name"), x.label())
+					s.dialogAction = "Rename"
+				}
+				session := x
+				tab.ContextMenu(func(m *ui.Menu) {
+					if m.Item(T(c, "Rename Tab…")).Icon(menuIconOf(iconEdit)).Chosen() {
+						s.openTextDialog("term-rename", strconv.Itoa(session.id), tNow("Rename Tab"), tNow("Tab name"), session.label())
+						s.dialogAction = "Rename"
+					}
+					if session.t != nil && m.Item(T(c, "Clear Terminal")).Chosen() {
+						if session.hx != nil {
+							session.t.Send([]byte{0x0c})
+						} else {
+							session.t.ClearScreen()
+						}
+					}
+					if m.Item(T(c, "New Terminal in Same Folder")).Icon(menuIconOf(iconFolderOpen)).Chosen() {
+						s.newTerminal(session.liveDir())
+					}
+					if session.hx == nil && m.Item(T(c, "Restart Terminal")).Icon(menuIconOf(iconRefresh)).Chosen() {
+						s.askTerminal("restart", session.id)
+					}
+					m.Separator()
+					if m.Item(T(c, "Close Tab")).Icon(menuIconOf(iconClose)).Chosen() {
+						s.askTerminal("close", session.id)
+					}
+				})
 				if gorexIconButton(c, k, iconClose, tNowf("Close {0}", x.label()), T(c, "Close tab"), false, 18, 12).Clicked() {
 					s.askTerminal("close", x.id)
 				}
@@ -181,6 +214,18 @@ func (s *Shell) termTabs(c *ui.Context) {
 			}
 		})
 		ui.Spacer(c)
+		s.termScriptsButton(c, k)
+		if cur := d.cur(); cur != nil && cur.t != nil {
+			findBtn := gorexIconButton(c, k, iconSearch, T(c, "Find in terminal"), "", d.find.open, gorexPaneBtn, gorexPaneGlyph)
+			tipped(c, findBtn, T(c, "Find in terminal"), tipKeys([]string{"⌘", "F"}))
+			if findBtn.Clicked() {
+				if d.find.open {
+					s.closeTermFind()
+				} else {
+					s.openTermFind()
+				}
+			}
+		}
 		s.termEngineChip(c)
 		ui.Box(c).Width(1).Height(16).Shrink(0).Background(tokens.BorderSubtle)
 		if d.mode == termMax {
@@ -269,6 +314,12 @@ func (s *Shell) termStatus(c *ui.Context, cur *termSession) {
 		case cur != nil && cur.exited:
 			caption(tNowf("exited {0}", strconv.Itoa(cur.exitCode)))
 			if compactButton(c, T(c, "Restart")).KeepFocus().Clicked() {
+				if cur.scriptID != "" {
+					if sc, ok := s.scriptByID(cur.scriptID); ok {
+						s.runScript(sc)
+						return
+					}
+				}
 				s.askTerminal("restart", cur.id)
 			}
 		default:
@@ -290,6 +341,18 @@ func (s *Shell) termStatus(c *ui.Context, cur *termSession) {
 				}
 				if compactButton(c, label).KeepFocus().Clicked() {
 					s.w.openSettingsAt(settingsPageTerminal)
+				}
+			}
+			if cur != nil && cur.scriptID != "" {
+				ui.Spacer(c)
+				if cur.busy {
+					if compactButton(c, T(c, "Stop")).KeepFocus().Clicked() {
+						s.stopScriptSession(cur)
+					}
+				} else if sc, ok := s.scriptByID(cur.scriptID); ok {
+					if compactButton(c, T(c, "Re-run")).KeepFocus().Clicked() {
+						s.runScript(sc)
+					}
 				}
 			}
 		}

@@ -258,6 +258,7 @@ func TestTerminalModesHideMaximizeAndFold(t *testing.T) {
 	// the minimized strip: a chip per tab, a count of what runs
 	sh.setTermMode(termMin)
 	d.busyAt = time.Time{}
+	settle(tt, pump, 2)
 	for i := 0; i < 20 && !second.busy; i++ {
 		settle(tt, pump, 1)
 		time.Sleep(20 * time.Millisecond)

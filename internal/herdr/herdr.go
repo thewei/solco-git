@@ -169,6 +169,25 @@ type Status struct {
 
 // Status asks whether the session's server runs and how many workspaces it has.
 func (c *Client) Status(ctx context.Context) (Status, error) {
+	if c.Bin != "" {
+		if _, err := os.Stat(c.Bin); err != nil {
+			return Status{}, fmt.Errorf("herdr binary: %w", err)
+		}
+	}
+	// Fast path: direct Unix-socket ping + snapshot (~0.3ms, zero fork+exec).
+	if raw, err := c.callRPC(ctx, "ping", nil); err == nil {
+		var pong struct {
+			Type     string `json:"type"`
+			Protocol int    `json:"protocol"`
+		}
+		if json.Unmarshal(raw, &pong) == nil && pong.Type == "pong" {
+			st := Status{Running: true, Compatible: pong.Protocol >= 22}
+			if snap, serr := c.Snapshot(ctx); serr == nil {
+				st.Workspaces = len(snap.Workspaces)
+			}
+			return st, nil
+		}
+	}
 	out, err := exec.CommandContext(ctx, c.Bin, "session", "list", "--json").Output()
 	if err != nil {
 		return Status{}, fmt.Errorf("herdr session list: %w", err)
@@ -260,17 +279,18 @@ type Tab struct {
 }
 
 type Pane struct {
-	ID            string `json:"pane_id"`
-	TabID         string `json:"tab_id"`
-	WorkspaceID   string `json:"workspace_id"`
-	TerminalID    string `json:"terminal_id"`
-	CWD           string `json:"cwd"`
-	ForegroundCWD string `json:"foreground_cwd"`
-	Focused       bool   `json:"focused"`
-	Agent         string `json:"agent"`                   // the agent Herdr knows runs here ("claude"); "" for a plain shell
-	AgentStatus   string `json:"agent_status"`            // idle, working, blocked or unknown
-	Label         string `json:"label"`                   // the name given with pane rename
-	Title         string `json:"terminal_title_stripped"` // what the program set
+	ID            string      `json:"pane_id"`
+	TabID         string      `json:"tab_id"`
+	WorkspaceID   string      `json:"workspace_id"`
+	TerminalID    string      `json:"terminal_id"`
+	CWD           string      `json:"cwd"`
+	ForegroundCWD string      `json:"foreground_cwd"`
+	Focused       bool        `json:"focused"`
+	Agent         string      `json:"agent"`                   // the agent Herdr knows runs here ("claude"); "" for a plain shell
+	AgentStatus   string      `json:"agent_status"`            // idle, working, blocked or unknown
+	Label         string      `json:"label"`                   // the name given with pane rename
+	Title         string      `json:"terminal_title_stripped"` // what the program set
+	Scroll        *PaneScroll `json:"scroll,omitempty"`        // scrollback viewport from session.snapshot
 }
 
 func decode(raw json.RawMessage, into any) error {
@@ -282,6 +302,9 @@ func decode(raw json.RawMessage, into any) error {
 
 // Workspaces lists them all.
 func (c *Client) Workspaces(ctx context.Context) ([]Workspace, error) {
+	if snap, err := c.Snapshot(ctx); err == nil {
+		return snap.Workspaces, nil
+	}
 	raw, err := c.call(ctx, "workspace", "list")
 	if err != nil {
 		return nil, err
@@ -294,6 +317,15 @@ func (c *Client) Workspaces(ctx context.Context) ([]Workspace, error) {
 
 // Tabs lists a workspace's tabs.
 func (c *Client) Tabs(ctx context.Context, workspace string) ([]Tab, error) {
+	if snap, err := c.Snapshot(ctx); err == nil {
+		var out []Tab
+		for _, t := range snap.Tabs {
+			if workspace == "" || t.WorkspaceID == workspace {
+				out = append(out, t)
+			}
+		}
+		return out, nil
+	}
 	raw, err := c.call(ctx, "tab", "list", "--workspace", workspace)
 	if err != nil {
 		return nil, err
@@ -306,6 +338,18 @@ func (c *Client) Tabs(ctx context.Context, workspace string) ([]Tab, error) {
 
 // Panes lists a workspace's panes ("" lists every workspace's).
 func (c *Client) Panes(ctx context.Context, workspace string) ([]Pane, error) {
+	if snap, err := c.Snapshot(ctx); err == nil {
+		if workspace == "" {
+			return snap.Panes, nil
+		}
+		var out []Pane
+		for _, p := range snap.Panes {
+			if p.WorkspaceID == workspace {
+				out = append(out, p)
+			}
+		}
+		return out, nil
+	}
 	a := []string{"pane", "list"}
 	if workspace != "" {
 		a = append(a, "--workspace", workspace)
@@ -332,11 +376,24 @@ func real(dir string) string {
 // workspaces have no folder of their own; the panes' working directories say
 // where they were opened). ok is false when there is none.
 func (c *Client) FindWorkspace(ctx context.Context, root string) (Workspace, bool, error) {
+	want := real(root)
+	if snap, err := c.Snapshot(ctx); err == nil {
+		for _, p := range snap.Panes {
+			if real(p.CWD) != want {
+				continue
+			}
+			for _, w := range snap.Workspaces {
+				if w.ID == p.WorkspaceID {
+					return w, true, nil
+				}
+			}
+		}
+		return Workspace{}, false, nil
+	}
 	panes, err := c.Panes(ctx, "")
 	if err != nil {
 		return Workspace{}, false, err
 	}
-	want := real(root)
 	for _, p := range panes {
 		if real(p.CWD) != want {
 			continue
@@ -395,18 +452,36 @@ func (c *Client) CreateTab(ctx context.Context, workspace, dir, label string, en
 
 // RenameTab gives a tab a name.
 func (c *Client) RenameTab(ctx context.Context, tab, label string) error {
+	if _, err := c.callRPC(ctx, "tab.rename", map[string]any{"tab_id": tab, "label": label}); err == nil {
+		return nil
+	} else if !errors.Is(err, errSocketUnavailable) {
+		return err
+	}
 	_, err := c.call(ctx, "tab", "rename", tab, label)
 	return err
 }
 
 // CloseTab ends a tab and what runs in it.
 func (c *Client) CloseTab(ctx context.Context, tab string) error {
+	if _, err := c.callRPC(ctx, "tab.close", map[string]any{"tab_id": tab}); err == nil {
+		return nil
+	} else if !errors.Is(err, errSocketUnavailable) {
+		return err
+	}
 	_, err := c.call(ctx, "tab", "close", tab)
 	return err
 }
 
 // PaneExists is whether the pane is still in Herdr.
 func (c *Client) PaneExists(ctx context.Context, pane string) (bool, error) {
+	if snap, err := c.Snapshot(ctx); err == nil {
+		for _, p := range snap.Panes {
+			if p.ID == pane {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
 	_, err := c.call(ctx, "pane", "get", pane)
 	if IsCode(err, "pane_not_found") {
 		return false, nil
@@ -424,7 +499,10 @@ type Process struct {
 // foreground process group (it also is while it reads its rc files), a command
 // gets a group of its own.
 func (c *Client) Process(ctx context.Context, pane string) (Process, error) {
-	raw, err := c.call(ctx, "pane", "process-info", "--pane", pane)
+	raw, err := c.callRPC(ctx, "pane.process_info", map[string]any{"pane_id": pane})
+	if errors.Is(err, errSocketUnavailable) {
+		raw, err = c.call(ctx, "pane", "process-info", "--pane", pane)
+	}
 	if err != nil {
 		return Process{}, err
 	}
@@ -497,6 +575,15 @@ type Split struct {
 
 // Layout reads the split layout of the tab the pane is in.
 func (c *Client) Layout(ctx context.Context, pane string) (Layout, error) {
+	if snap, err := c.Snapshot(ctx); err == nil {
+		for _, p := range snap.Panes {
+			if p.ID == pane {
+				if l, ok := snap.Layouts[p.TabID]; ok {
+					return l, nil
+				}
+			}
+		}
+	}
 	raw, err := c.call(ctx, "pane", "layout", "--pane", pane)
 	if err != nil {
 		return Layout{}, err
@@ -685,6 +772,11 @@ func (n *Node) EdgePane() string {
 
 // ClosePane ends one pane and what runs in it.
 func (c *Client) ClosePane(ctx context.Context, pane string) error {
+	if _, err := c.callRPC(ctx, "pane.close", map[string]any{"pane_id": pane}); err == nil {
+		return nil
+	} else if !errors.Is(err, errSocketUnavailable) {
+		return err
+	}
 	_, err := c.call(ctx, "pane", "close", pane)
 	return err
 }

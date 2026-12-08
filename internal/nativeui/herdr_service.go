@@ -78,9 +78,14 @@ func (w *Window) herdrInfo() (info herdr.Info, ok bool) {
 }
 
 // probeHerdr re-reads, at most every herdrProbeEvery, whether herdr is on this
-// Mac and its server runs. It starts nothing.
+// Mac and its server runs. It starts nothing. When Local shell is chosen and
+// Settings → Terminal is not open, periodic re-probing is skipped so local
+// users pay zero background work.
 func (w *Window) probeHerdr() {
 	h := w.herdr
+	if w.settings.Workbench.TerminalLocal && !(w.settingsOpen && w.settingsPage == settingsPageTerminal) && h.probed {
+		return
+	}
 	if h.probing || (h.probed && time.Since(h.probeAt) < herdrProbeEvery) {
 		return
 	}

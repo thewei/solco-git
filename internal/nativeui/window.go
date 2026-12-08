@@ -888,6 +888,14 @@ func (w *Window) syncThemeSource() {
 	w.syncTerminalsTheme()
 }
 
+// syncTerminalsOptions refreshes all open terminal drawers (theme, font,
+// contrast, copy-on-select) without restarting shells.
+func (w *Window) syncTerminalsOptions() {
+	for _, ws := range w.repositories {
+		ws.sh.syncTerminalOptions()
+	}
+}
+
 // syncTerminalsTheme refreshes any open terminal drawers and AVIF/ICO WebViews when appearance changes.
 func (w *Window) syncTerminalsTheme() {
 	dark := w.resolvedDark(mygo.Theme.IsDark())

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/plugins/terminal"
@@ -37,18 +38,21 @@ type herdrTab struct {
 
 // herdrPane is one pane of a Herdr tab and the client attached to it.
 type herdrPane struct {
-	id         string
-	terminalID string
-	t          *terminal.Terminal
-	gen        int
-	exited     bool
-	exitCode   int
-	label      string // the name given in Herdr (pane rename)
-	title      string // what the program set
-	cwd        string // where Herdr last saw the foreground process
-	proc       string // the command running in the foreground, "" at the prompt
-	busy       bool
-	agent      string // the agent Herdr knows runs here, "" for a plain shell
+	id           string
+	terminalID   string
+	t            *terminal.Terminal
+	conn         *herdrAttachConn
+	gen          int
+	exited       bool
+	exitCode     int
+	label        string // the name given in Herdr (pane rename)
+	title        string // what the program set
+	cwd          string // where Herdr last saw the foreground process
+	proc         string // the command running in the foreground, "" at the prompt
+	busy         bool
+	agent        string // the agent Herdr knows runs here, "" for a plain shell
+	scrollOffset uint64 // Herdr scrollback offset from bottom
+	scrollMax    uint64 // max scrollback rows reported by session.snapshot
 }
 
 // ap is the pane that has the keyboard (nil for a tab with none yet).
@@ -98,6 +102,10 @@ func (p *herdrPane) stop() {
 	if p.t != nil {
 		p.t.Close()
 		p.t = nil
+	}
+	if p.conn != nil {
+		p.conn.Close()
+		p.conn = nil
 	}
 	p.exited = false
 }
@@ -367,7 +375,12 @@ func herdrTabOf(t herdr.Tab, panes []herdr.Pane) *herdrTab {
 }
 
 func newHerdrPane(p herdr.Pane) *herdrPane {
-	return &herdrPane{id: p.ID, terminalID: p.TerminalID, label: p.Label, title: p.Title, cwd: p.ForegroundCWD, agent: p.Agent}
+	hp := &herdrPane{id: p.ID, terminalID: p.TerminalID, label: p.Label, title: p.Title, cwd: p.ForegroundCWD, agent: p.Agent}
+	if p.Scroll != nil {
+		hp.scrollOffset = p.Scroll.OffsetFromBottom
+		hp.scrollMax = p.Scroll.MaxOffsetFromBottom
+	}
+	return hp
 }
 
 // herdrEnv is what a new Herdr tab's shell is told: the shell chosen in
@@ -435,45 +448,126 @@ func (s *Shell) attachHerdr(x *termSession) {
 		return
 	}
 	x.closed, x.err = false, ""
-	dark := s.resolvedDark(s.win != nil && s.webTheme() == "dark")
 	for _, p := range todo {
-		s.attachHerdrPane(x, p, c, dark)
+		s.attachHerdrPane(x, p, c)
 	}
 	s.syncActivePane(x)
+	if x.pendingCmd != "" && x.t != nil {
+		cmd := x.pendingCmd
+		x.pendingCmd = ""
+		x.t.Send([]byte(cmd))
+	}
 	x.focus = true
 }
 
-func (s *Shell) attachHerdrPane(x *termSession, p *herdrPane, c *herdr.Client, dark bool) {
+func (s *Shell) attachHerdrPane(x *termSession, p *herdrPane, c *herdr.Client) {
 	gen := p.gen
-	t, err := terminal.New(terminal.Options{
-		Command: c.AttachCommand(p.terminalID),
-		Dir:     x.dir,
-		Theme:   terminalDrawerTheme(dark),
-		OnTitle: func(title string) {
-			s.applyOnUI(func() {
-				if p.gen == gen && !x.closed {
-					p.title = title
-					if x.hx.ap() == p {
-						x.title = title
-					}
-				}
-			})
+	opts := s.baseTerminalOptions(
+		func() string {
+			if p.cwd != "" {
+				return p.cwd
+			}
+			return x.dir
 		},
-		OnExit: func(code int) {
-			s.applyOnUI(func() {
-				if p.gen == gen && !x.closed {
-					s.herdrDetached(x, p, code)
+		func() *terminal.Terminal { return p.t },
+	)
+	opts.Dir = x.dir
+	opts.OnTitle = func(title string) {
+		s.applyOnUI(func() {
+			if p.gen == gen && !x.closed {
+				p.title = title
+				if x.hx.ap() == p {
+					x.title = title
 				}
-			})
-		},
-	})
+			}
+		})
+	}
+	opts.OnExit = func(code int) {
+		s.applyOnUI(func() {
+			if p.gen == gen && !x.closed {
+				s.herdrDetached(x, p, code)
+			}
+		})
+	}
+	opts.OnClear = func(terminal.Clear) bool {
+		if p.scrollOffset > 0 {
+			p.scrollOffset = 0
+			s.dispatchHerdrScroll(p.id, 0)
+		}
+		if p.t != nil {
+			p.t.Send([]byte{0x0c})
+		}
+		return true
+	}
+	var attachConn *herdrAttachConn
+	if conn, cerr := newHerdrAttachConn(c.AttachCommand(p.terminalID), x.dir, 100, 24, func(seq string) {
+		s.applyOnUI(func() { s.routeHerdrMouse(p, seq) })
+	}); cerr == nil {
+		attachConn = conn
+		opts.Conn = conn
+	} else {
+		opts.Command = c.AttachCommand(p.terminalID)
+	}
+	t, err := terminal.New(opts)
 	if err != nil {
+		if attachConn != nil {
+			attachConn.Close()
+		}
 		x.err = tNowf("Can't start a terminal: {0}", err.Error())
 		slog.Warn("herdr attach failed", "err_class", errClass(err))
 		return
 	}
+	p.conn = attachConn
 	p.t = t
 	slog.Info("herdr pane attached")
+}
+
+// routeHerdrMouse translates wheel events from Herdr's forced SGR mouse mode
+// into Herdr pane.scroll calls over the fast Unix socket, while dropping hover
+// noise so scrollback works smoothly.
+func (s *Shell) routeHerdrMouse(p *herdrPane, seq string) {
+	if p == nil || p.id == "" || s.w == nil {
+		return
+	}
+	btn, wheel, ok := parseSGRMouse(seq)
+	if !ok || !wheel {
+		return
+	}
+	base := btn &^ 28
+	if base != 64 && base != 65 {
+		return
+	}
+	const step = 3
+	next := int(p.scrollOffset)
+	if base == 64 {
+		next += step
+	} else {
+		next -= step
+	}
+	if next < 0 {
+		next = 0
+	}
+	if p.scrollMax > 0 && uint64(next) > p.scrollMax {
+		next = int(p.scrollMax)
+	}
+	if uint64(next) == p.scrollOffset {
+		return
+	}
+	p.scrollOffset = uint64(next)
+	s.dispatchHerdrScroll(p.id, next)
+}
+
+func (s *Shell) dispatchHerdrScroll(paneID string, offset int) {
+	if s.w == nil || paneID == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+		defer cancel()
+		if c, err := s.w.herdrClient(ctx); err == nil {
+			_ = c.ScrollPane(ctx, paneID, offset)
+		}
+	}()
 }
 
 // syncActivePane makes the tab speak for the pane that has the keyboard: its
@@ -648,33 +742,72 @@ func (s *Shell) pollTermBusy() {
 		got.busy = make([]bool, len(sessions))
 		got.procs = make([][]herdr.Process, len(sessions))
 		var c *herdr.Client
+		for _, x := range sessions {
+			if x.hx != nil && !x.connecting {
+				c, _ = s.w.herdrClient(ctx)
+				break
+			}
+		}
+		var wg sync.WaitGroup
+		var mu sync.Mutex
 		for i, x := range sessions {
 			if x.hx == nil {
 				got.busy[i] = localBusy(x)
 				continue
-			}
-			if c == nil {
-				c, _ = s.w.herdrClient(ctx)
 			}
 			if c == nil || x.connecting {
 				continue
 			}
 			got.procs[i] = make([]herdr.Process, len(snaps[i]))
 			for j, p := range snaps[i] {
-				got.procs[i][j], _ = c.Process(ctx, p.id)
-				got.busy[i] = got.busy[i] || got.procs[i][j].Busy
+				i, j, paneID := i, j, p.id
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					proc, _ := c.Process(ctx, paneID)
+					mu.Lock()
+					got.procs[i][j] = proc
+					got.busy[i] = got.busy[i] || proc.Busy
+					mu.Unlock()
+				}()
 			}
-			if len(snaps[i]) > 1 {
-				if l, err := c.Layout(ctx, snaps[i][0].id); err == nil {
-					got.layouts[x.hx.tabID] = l
+		}
+		// Single session.snapshot RPC reads all tabs, panes, scroll bounds,
+		// and split layouts in ~0.3ms instead of N sequential CLI spawns.
+		if c != nil && ws != "" {
+			if snap, err := c.Snapshot(ctx); err == nil {
+				for _, t := range snap.Tabs {
+					if t.WorkspaceID == ws {
+						got.tabs = append(got.tabs, t)
+					}
+				}
+				for _, p := range snap.Panes {
+					if p.WorkspaceID == ws {
+						got.panes = append(got.panes, p)
+					}
+				}
+				for _, x := range sessions {
+					if x.hx != nil && len(x.hx.panes) > 1 {
+						if l, ok := snap.Layouts[x.hx.tabID]; ok {
+							got.layouts[x.hx.tabID] = l
+						}
+					}
+				}
+				got.synced = true
+			} else {
+				tabs, terr := c.Tabs(ctx, ws)
+				panes, perr := c.Panes(ctx, ws)
+				got.tabs, got.panes, got.synced = tabs, panes, terr == nil && perr == nil
+				for i, x := range sessions {
+					if x.hx != nil && len(snaps[i]) > 1 {
+						if l, lerr := c.Layout(ctx, snaps[i][0].id); lerr == nil {
+							got.layouts[x.hx.tabID] = l
+						}
+					}
 				}
 			}
 		}
-		if c != nil && ws != "" {
-			tabs, terr := c.Tabs(ctx, ws)
-			panes, perr := c.Panes(ctx, ws)
-			got.tabs, got.panes, got.synced = tabs, panes, terr == nil && perr == nil
-		}
+		wg.Wait()
 	}, func() {
 		d.busyPolling = false
 		for i, x := range sessions {
@@ -815,6 +948,10 @@ func (s *Shell) syncHerdrPanes(x *termSession, all []herdr.Pane) {
 		live[p.ID] = p
 		if q := hx.pane(p.ID); q != nil {
 			q.label, q.cwd, q.agent = p.Label, p.ForegroundCWD, p.Agent
+			if p.Scroll != nil {
+				q.scrollOffset = p.Scroll.OffsetFromBottom
+				q.scrollMax = p.Scroll.MaxOffsetFromBottom
+			}
 			if q.title == "" {
 				q.title = p.Title
 			}
