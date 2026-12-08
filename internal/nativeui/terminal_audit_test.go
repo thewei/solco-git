@@ -205,3 +205,62 @@ func TestWorkspaceScriptsNestedDiscoveryRunAndStopInTerminal(t *testing.T) {
 	// Check Escape closes find bar cleanly
 	_ = ui.KeyEscape
 }
+
+// dockInk counts the pixels in the terminal dock's body that differ from its
+// background: 0 means the terminal view painted nothing (collapsed to no height).
+func dockInk(tt *ui.Tester) int {
+	tt.Frame()
+	img := tt.Image()
+	b := img.Bounds()
+	// The dock is the lower third; skip its tab strip and status line.
+	y0, y1 := b.Dy()*3/4+10, b.Dy()-40
+	x0, x1 := b.Dx()/4, b.Dx()-10
+	bg := img.RGBAAt(x1-2, y0+2)
+	n := 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			if img.RGBAAt(x, y) != bg {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// Regression (2026-12-08): the dock body became a Row (scripts rail + terminal)
+// whose terminal column did not fill the Row's height, so the view collapsed and
+// both local and Herdr terminals showed nothing and could not be selected.
+func TestTerminalViewPaintsTextInTheDock(t *testing.T) {
+	_, pump, sh, tt, _ := termShell(t)
+	tt.SetSize(1100, 760)
+	x := sh.term.cur()
+	up(t, pump, x)
+	x.t.Send([]byte("echo HELLO_PAINT\n"))
+	for i := 0; i < 15; i++ {
+		settle(tt, pump, 2)
+		time.Sleep(100 * time.Millisecond)
+	}
+	if _, rows := x.t.Size(); rows < 4 {
+		t.Fatalf("the local terminal view collapsed: %d rows", rows)
+	}
+	if n := dockInk(tt); n < 200 {
+		t.Errorf("the local terminal painted no text in the dock: %d ink pixels", n)
+	}
+}
+
+func TestHerdrTerminalViewPaintsTextInTheDock(t *testing.T) {
+	_, pump, sh, tt, _, _ := herdrShell(t)
+	tt.SetSize(1100, 760)
+	x := openHerdr(t, pump, tt, sh)
+	x.t.Send([]byte("echo HELLO_PAINT\n"))
+	for i := 0; i < 15; i++ {
+		settle(tt, pump, 2)
+		time.Sleep(100 * time.Millisecond)
+	}
+	if _, rows := x.t.Size(); rows < 4 {
+		t.Fatalf("the Herdr terminal view collapsed: %d rows", rows)
+	}
+	if n := dockInk(tt); n < 200 {
+		t.Errorf("the Herdr terminal painted no text in the dock: %d ink pixels", n)
+	}
+}

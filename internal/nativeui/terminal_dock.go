@@ -62,7 +62,8 @@ func (s *Shell) termPanel(c *ui.Context) {
 	cur := d.cur()
 	ui.Row(c).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 		s.termScriptsRail(c)
-		ui.Column(c).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+		// 行内的列必须显式 FillHeight：Row 默认不拉伸交叉轴，终端 View 的 100% 高度会塌成 0（空白终端）
+		ui.Column(c).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Children(func() {
 			switch {
 			case cur == nil && d.opening, cur != nil && cur.connecting:
 				ui.Text(c, T(c, "Connecting to Herdr…")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S, 12)
