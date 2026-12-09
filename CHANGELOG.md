@@ -5,7 +5,7 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
-## Unreleased
+## v0.10.1 — 2026-12-09
 
 ### Improved
 
