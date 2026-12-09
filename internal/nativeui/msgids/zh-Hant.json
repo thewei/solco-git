@@ -1551,5 +1551,18 @@
   "⇥ next scope": "⇥ 下一個範圍",
   "⌘↵ locate in Files": "⌘↵ 在檔案中定位",
   "⌘↵ reveal in tree": "⌘↵ 在樹中定位",
-  "⌥↵ Finder": "⌥↵ Finder"
+  "⌥↵ Finder": "⌥↵ Finder",
+  "Move Solco Git to the Applications folder and open it from there, then install again": "請先把 Solco Git 移到「應用程式」檔案夾並從那裡開啟，然後再安裝",
+  "Installed solco-git in {0}. Checking your terminal's PATH…": "已把 solco-git 安裝到 {0}。正在檢查終端機的 PATH…",
+  "Installed solco-git in {0}. If a terminal does not find it, add that folder to your PATH": "已把 solco-git 安裝到 {0}。如果終端機找不到它，請把該檔案夾加入 PATH",
+  "No authors read yet": "還沒有讀到作者",
+  "No files found": "沒有找到檔案",
+  "Reading the files…": "正在讀取檔案…",
+  "No known match — Enter applies what you typed": "沒有已知的符合項——按 Enter 使用你輸入的內容",
+  "Open in…": "開啟方式…",
+  "Open in Terminal": "在終端機中開啟",
+  "Open in {0}": "在 {0} 中開啟",
+  "Open in Finder": "在 Finder 中開啟",
+  "View {0} on {1}": "在 {1} 上檢視 {0}",
+  "Could not open the repository there": "無法在那裡開啟該儲存庫"
 }

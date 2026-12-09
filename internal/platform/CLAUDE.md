@@ -9,6 +9,10 @@
 - `solco_link_test.go`：链接形状（首条字面量与 Solco 的 `TestParseTerminalURL` 各钉一次）、查找顺序 / 缓存 / 重新检查 / 非 macOS / 非 .app、打开用的包与链接、先拒绝后问系统。
 - `gitlink.go`：`SolcoGitOpenURL`（`solcogit://open?repo=&view=&file=` 的唯一构造者：绝对路径、无 NUL、≤8192 字节；命令行工具用它，字面量与 nativeui 的 `TestOpenURLParsing` 及 Solco 的构造者各钉一次）、`SolcoGitBundleID`（`open -b` 的目标）。
 - `cli_install.go`：命令行工具的安装：`FindBundledCLI`（只认 `Contents/Resources/solco-git`，开发运行直接说不是打包版）、`InstallCLI`（链到 `/usr/local/bin`，不可写回退 `~/.local/bin`，返回目录是否在 PATH 上；旧符号链接会被换掉，**真实文件绝不覆盖且不回退**）。
+  - 2026-12-09 加固：从磁盘映像（`/Volumes/…`）或隔离副本（`AppTranslocation`）运行时拒绝（`ErrUnstableLocation`，链接下次启动就悬空）；失败只给每个目录一句简短原因（`linkFailure`，不是系统调用的 `symlink a b: …`，permission 原因保留给 `errors.Is`）；挡路的真实文件（`ErrFileInTheWay`）说"移走或删掉再装"。
+- `cli_path.go`：`TerminalPathHas(dir)`：终端会不会找到它。应用进程的 PATH 是 launchd 的，几乎总不含 `~/.local/bin`，所以问用户的 shell：先 `-lc`（约 40 ms，读 .zprofile），没有再 `-ilc`（读 .zshrc，可能几秒，4 s 超时）；超时是"不知道"，不是"没有"。输出用标记夹住，profile 自己的横幅不干扰。
+- `open_in.go`：右上角 Open in… 菜单的系统侧：`OpenWith`（`open -a`）、`OpenFolder` / `OpenPath`、`InstalledApps`（在 /Applications、/System/Applications、~/Applications 等里找候选 App 是否安装）、`XcodeProjects`（仓库顶层的 `.xcworkspace` / `.xcodeproj`）。argv 调用，不拼 shell。
+- `open_in_test.go`：安装探测与 Xcode 工程列表。
 - `gitlink_test.go`、`cli_install_test.go`：链接形状与拒绝、主目录/回退/旧链接/真实文件/缺失工具、非打包运行找不到。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 ../../CLAUDE.md
