@@ -1568,5 +1568,12 @@
   "Filter branches": "筛选分支",
   "Branch, remote branch or tag": "分支、远程分支或标签",
   "No branches read yet": "尚未读到分支",
-  "No branch, remote branch or tag matches": "没有匹配的分支、远程分支或标签"
+  "No branch, remote branch or tag matches": "没有匹配的分支、远程分支或标签",
+  "Automatic": "自动",
+  "System default": "系统默认",
+  "Default": "默认",
+  "Terminal app": "终端应用",
+  "Open in… editor": "「打开方式…」的编辑器",
+  "The editor the Open in… menu lists first. Automatic is the first one found on this Mac.": "「打开方式…」菜单里排在最前的编辑器。自动 = 这台 Mac 上找到的第一个。",
+  "The terminal the Open in… menu lists first. System default is macOS's Terminal.": "「打开方式…」菜单里排在最前的终端。系统默认是 macOS 自带的“终端”。"
 }

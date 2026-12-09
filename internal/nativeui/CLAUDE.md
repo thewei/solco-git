@@ -25,6 +25,7 @@ Solco Git 的全部呈现层；每个文件开头的 L3 头（`[INPUT]/[OUTPUT]/
 - `quick_open.go`：快开的 Files（⌘P，子序列排名、空输入列最近打开的）与 Text（⇧⌘F，内容搜索、停顿后才起进程）两标签：↑↓ / ↵ 打开（Text 落在命中行）、右侧只读预览（读前 256 KiB）；文件索引与侧栏搜索共用，不需要 fzf（2026-11-13 决定第 (3) 条）。
 - `external_open.go`：`solcogit://open?repo=&view=&file=` 与 `open -a` 的唯一入口（解析、校验、不记日志）。
 - `open_in.go`、`open_in_test.go`：标题栏 Terminal 右边的 Open in… 图标按钮与菜单（终端、Finder、Xcode 工程、已安装的编辑器、在 GitHub 等站点上查看）；已安装的 App 只在菜单列出，探测按 5 s 缓存（菜单打开时每帧重建）。
+  - 2026-12-09：默认终端 / 编辑器 = 设置里选的（Settings → Terminal → Open in… 的 Terminal app、Settings → Editor 的 Open in… editor；`OpenInTerminal` / `OpenInEditor`，空 = 系统 Terminal / 第一个已装的编辑器；选的 App 没装就退回默认），菜单里排第一并标 Default；View … on GitHub 打开当前分支的页面（`webBranchPage`：跟踪的分支优先，其次远端同名分支，没推过就退回仓库页；`webBranchURL` 按站点写 /tree/、/-/tree/、/src/）。测试接缝 `openInInstalled`。
 - `find_flow.go`、`find_flow_test.go`：⌘F 的窗口级兜底（`Window.findShortcut`：命令面板或受保护弹窗开着时不接；各视图自带 ⌘F 的表面优先）与整条键盘流：`findHere` 按当前视图打开对应搜索框并聚焦、`findGlow` 画一圈扩散淡出的强调环作为"已聚焦"指示、`findHandoff` / `findTakeHandoff` 让 ↓ / Enter 把键盘从输入框交给列表。
 - `commit_time.go`、`commit_time_test.go`（2026-12-09）：提交的具体时间 `gdCommitStamp`（"2026-12-09 14:32"，本机时区；Commits 的日期列 112 px、⌘P 提交行、提交选择表用它），悬停给带秒的完整时刻与相对说法；审阅信息行的 `gdCommitTime`（"Jan 2, 2006 15:04"）不动，blame / reflog / Recovery 仍是相对时间。
 - `commit_filter_branch.go`、`commit_filter_branch_test.go`（2026-12-09）：Commits 头的 Branch 下拉：弹层 = 输入 + 两个范围行（All branches / Current branch only）+ 已读入的本地 / 远程分支与标签；选一条引用即 `CommitFilter.Ref`（solco-gitkit v0.5.0，只读那条引用的历史，优先于 Current branch only），范围行清掉它，Filters 弹层勾 Current branch only 也清掉它。

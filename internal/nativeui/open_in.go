@@ -2,19 +2,23 @@ package nativeui
 
 /**
  * [INPUT]: internal/platform 的 OpenWith / OpenFolder / OpenPath / InstalledApps / XcodeProjects、git_fork_more2.go 的 commitWebRepo（远端的网页）、chrome_parts.go 的 headerActions 同款图标按钮、icons.go 的 iconShare
- * [OUTPUT]: 对外提供标题带上终端按钮右边的"Open in…"按钮（Shell.openInButton）与它的菜单（Shell.openInItems）：Open in Terminal / 已装的 iTerm、Ghostty、Warp，Open in Finder；分隔；仓库根上的 .xcworkspace / .xcodeproj（至多两个）与已装的编辑器（Zed、VS Code、Cursor、Windsurf、Sublime Text、Xcode）；分隔；View <仓库> on GitHub（远端不是网页托管则没有这一项）
+ * [OUTPUT]: 对外提供标题带上终端按钮右边的"Open in…"按钮（Shell.openInButton）与它的菜单（Shell.openInItems）：终端（系统 Terminal 加已装的 iTerm、Ghostty、Warp，设置里选的那个排第一并标 Default），Open in Finder；分隔；仓库根上的 .xcworkspace / .xcodeproj（至多两个）与已装的编辑器（Zed、VS Code、Cursor、Windsurf、Sublime Text、Xcode；默认的排第一并标 Default：设置里选的，否则第一个已装的）；分隔；View <分支> on GitHub（当前分支在远端上就是分支页，否则 View <仓库> 是仓库页；远端不是网页托管则没有这一项；webBranchURL 按站点写 /tree/、/-/tree/、/src/）
  * [POS]: 仓库交给本机别的应用的唯一入口；探测（应用在不在、根上有没有 Xcode 工程）菜单打开时每帧都会重建，所以按时间缓存，不在 UI 线程上反复读磁盘；只用 argv 调 open，不拼 shell 串；菜单只列本机真有的
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import (
 	"log/slog"
+	neturl "net/url"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/thewei/solco-git/internal/platform"
+	"github.com/thewei/solco-gitkit/gitworkbench"
 )
 
 // Candidates, in menu order. Terminal and Finder are always offered; the rest
@@ -32,6 +36,8 @@ var (
 	openInWith   = platform.OpenWith
 	openInFolder = platform.OpenFolder
 	openInPath   = platform.OpenPath
+	// openInInstalled says which of the named apps are on this Mac.
+	openInInstalled = platform.InstalledApps
 )
 
 // openInProbe is what the menu knows of this machine and repository.
@@ -57,8 +63,8 @@ func installedOpenInApps() (terminals, editors []string) {
 	openInMu.Lock()
 	defer openInMu.Unlock()
 	if openInApps.at.IsZero() || timeNow().Sub(openInApps.at) > openInTTL {
-		openInApps.terminals = platform.InstalledApps(openInTerminals)
-		openInApps.editors = platform.InstalledApps(openInEditors)
+		openInApps.terminals = openInInstalled(openInTerminals)
+		openInApps.editors = openInInstalled(openInEditors)
 		openInApps.at = timeNow()
 	}
 	return openInApps.terminals, openInApps.editors
@@ -85,21 +91,66 @@ func (s *Shell) openInButton(c *ui.Context) {
 	trigger.Menu(s.openInItems)
 }
 
+// openInSystemTerminal is the terminal macOS always has; it is offered even
+// though it is not in the probe.
+const openInSystemTerminal = "Terminal"
+
+// openInOrder puts the default app first and keeps the others in their order.
+func openInOrder(apps []string, def string) []string {
+	out := make([]string, 0, len(apps))
+	out = append(out, def)
+	for _, a := range apps {
+		if a != def {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// openInTerminalChoices is the terminal apps the menu offers, the chosen default
+// first (Terminal unless Settings picked an installed one).
+func (s *Shell) openInTerminalChoices(installed []string) []string {
+	all := append([]string{openInSystemTerminal}, installed...)
+	def := openInSystemTerminal
+	if want := s.settings.Workbench.OpenInTerminal; want != "" && slices.Contains(all, want) {
+		def = want
+	}
+	return openInOrder(all, def)
+}
+
+// openInEditorChoices is the editors the menu offers, the chosen default first
+// (the first installed one unless Settings picked an installed one).
+func (s *Shell) openInEditorChoices(installed []string) []string {
+	if len(installed) == 0 {
+		return nil
+	}
+	def := installed[0]
+	if want := s.settings.Workbench.OpenInEditor; want != "" && slices.Contains(installed, want) {
+		def = want
+	}
+	return openInOrder(installed, def)
+}
+
 // openInItems is the menu of the button.
 func (s *Shell) openInItems(m *ui.Menu) {
 	p := s.openInSnapshot()
-	if m.Item(tNow("Open in Terminal")).Icon(menuIconOf(iconTerminal)).Chosen() {
-		s.openInApp("Terminal", s.dir)
-	}
-	for _, app := range p.terminals {
-		if m.Item(tNowf("Open in {0}", app)).Icon(menuIconOf(iconTerminal)).Chosen() {
+	terminals, editors := s.openInTerminalChoices(p.terminals), s.openInEditorChoices(p.editors)
+	appItem := func(app string, glyph *ui.SVG, i, n int) {
+		item := m.Item(tNowf("Open in {0}", app)).Icon(menuIconOf(glyph))
+		if i == 0 && n > 1 {
+			item.Trailing(tNow("Default"))
+		}
+		if item.Chosen() {
 			s.openInApp(app, s.dir)
 		}
+	}
+	for i, app := range terminals {
+		appItem(app, iconTerminal, i, len(terminals))
 	}
 	if m.Item(tNow("Open in Finder")).Icon(menuIconOf(iconFolderOpen)).Chosen() {
 		s.openInDone(openInFolder(s.dir))
 	}
-	if len(p.projects) > 0 || len(p.editors) > 0 {
+	if len(p.projects) > 0 || len(editors) > 0 {
 		m.Separator()
 	}
 	for _, name := range p.projects {
@@ -107,10 +158,8 @@ func (s *Shell) openInItems(m *ui.Menu) {
 			s.openInDone(openInPath(filepath.Join(s.dir, name)))
 		}
 	}
-	for _, app := range p.editors {
-		if m.Item(tNowf("Open in {0}", app)).Icon(menuIconOf(iconFileText)).Chosen() {
-			s.openInApp(app, s.dir)
-		}
+	for i, app := range editors {
+		appItem(app, iconFileText, i, len(editors))
 	}
 	if s.git == nil {
 		return
@@ -120,13 +169,62 @@ func (s *Shell) openInItems(m *ui.Menu) {
 		return
 	}
 	m.Separator()
-	name := filepath.Base(s.git.root)
-	if name == "." || name == "" {
-		name = filepath.Base(s.dir)
+	// The branch page when the current branch is on the remote, else the
+	// repository's.
+	target, link := filepath.Base(s.git.root), web.Base
+	if target == "." || target == "" {
+		target = filepath.Base(s.dir)
 	}
-	if m.Item(tNowf("View {0} on {1}", name, web.Name())).Icon(menuIconOf(iconGlobe)).Chosen() {
-		s.openExternalURL(web.Base)
+	if branch, url, ok := s.webBranchPage(web); ok {
+		target, link = branch, url
 	}
+	if m.Item(tNowf("View {0} on {1}", target, web.Name())).Icon(menuIconOf(iconGlobe)).Chosen() {
+		s.openExternalURL(link)
+	}
+}
+
+// webBranchPage is the hosting site's page of the current branch, when the
+// branch exists on the remote: the branch it tracks, else the remote branch of
+// the same name. A detached HEAD or an unpushed branch has none (the caller
+// falls back to the repository's page).
+func (s *Shell) webBranchPage(web gitworkbench.WebRepo) (branch, url string, ok bool) {
+	name := s.currentBranchName()
+	if s.git == nil || name == "" || name == "HEAD" || strings.HasPrefix(name, "(") {
+		return "", "", false
+	}
+	remote := s.tagRemote()
+	onRemote := ""
+	if up := s.git.upstream; up.OK && up.Branch != "" {
+		onRemote = up.Branch
+	} else {
+		for _, b := range s.git.remoteBranches {
+			if b.Remote == remote && b.Name == name {
+				onRemote = name
+				break
+			}
+		}
+	}
+	if onRemote == "" {
+		return "", "", false
+	}
+	return onRemote, webBranchURL(web, onRemote), true
+}
+
+// webBranchURL is the branch's page on a hosting site: /tree/ on GitHub and
+// alike, /-/tree/ on GitLab, /src/ on Bitbucket. Each path segment is escaped.
+func webBranchURL(web gitworkbench.WebRepo, branch string) string {
+	parts := strings.Split(branch, "/")
+	for i, p := range parts {
+		parts[i] = neturl.PathEscape(p)
+	}
+	escaped := strings.Join(parts, "/")
+	switch {
+	case strings.Contains(web.Host, "gitlab"):
+		return web.Base + "/-/tree/" + escaped
+	case web.Host == "bitbucket.org":
+		return web.Base + "/src/" + escaped
+	}
+	return web.Base + "/tree/" + escaped
 }
 
 // openInApp hands the repository folder to an application and says so when

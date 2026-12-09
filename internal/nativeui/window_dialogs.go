@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -379,6 +380,7 @@ func (w *Window) terminalGroup(c *ui.Context, cfg settings.Settings) {
 		}),
 	)
 	w.shellGroup(c, wb)
+	w.openInTerminalGroup(c, wb)
 	w.terminalAppearanceGroup(c, wb)
 }
 
@@ -485,6 +487,36 @@ func (w *Window) shellGroup(c *ui.Context, wb settings.WorkbenchSettings) {
 	)
 }
 
+// openInTerminalGroup is Settings → Terminal → Open in…: the terminal app the
+// Open in… menu lists first (this app's own terminal is not affected).
+func (w *Window) openInTerminalGroup(c *ui.Context, wb settings.WorkbenchSettings) {
+	terminals, _ := installedOpenInApps()
+	settingsGroup(c, T(c, "Open in…"),
+		w.openInAppRow(c, "open-in-terminal", T(c, "Terminal app"),
+			T(c, "The terminal the Open in… menu lists first. System default is macOS's Terminal."),
+			T(c, "System default"), terminals, wb.OpenInTerminal,
+			func(v *settings.Settings, app string) { v.Workbench.OpenInTerminal = app }),
+	)
+}
+
+// openInAppRow is one "which app" choice: the automatic entry, then what is
+// installed. A stored name that is no longer installed shows as automatic.
+func (w *Window) openInAppRow(c *ui.Context, key, title, note, auto string, installed []string, stored string, set func(*settings.Settings, string)) settingsRow {
+	return row(title, note, func() {
+		shown := auto
+		if slices.Contains(installed, stored) {
+			shown = stored
+		}
+		if selectField(c.Key(key), &shown, append([]string{auto}, installed...)).Width(200).Label(title).Changed() {
+			app := shown
+			if app == auto {
+				app = ""
+			}
+			w.change(func(v *settings.Settings) { set(v, app) })
+		}
+	})
+}
+
 // executableFile is whether path is an absolute path to a file that can run.
 func executableFile(path string) bool {
 	if !filepath.IsAbs(path) {
@@ -494,9 +526,15 @@ func executableFile(path string) bool {
 	return err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0
 }
 
-// editorGroup is Settings → Editor: when an edited file is written.
+// editorGroup is Settings → Editor: when an edited file is written, and the
+// editor the Open in… menu offers first.
 func (w *Window) editorGroup(c *ui.Context, cfg settings.Settings) {
+	_, editors := installedOpenInApps()
 	settingsGroup(c, "",
+		w.openInAppRow(c, "open-in-editor", T(c, "Open in… editor"),
+			T(c, "The editor the Open in… menu lists first. Automatic is the first one found on this Mac."),
+			T(c, "Automatic"), editors, cfg.Workbench.OpenInEditor,
+			func(v *settings.Settings, app string) { v.Workbench.OpenInEditor = app }),
 		row(T(c, "Auto-save"), T(c, "Writes the open file one second after you stop typing. Never while a Git operation is running; off, ⌘S is the only way."), func() {
 			if on, changed := settingSwitch(c, T(c, "Auto-save"), cfg.Workbench.AutoSave); changed {
 				w.change(func(v *settings.Settings) { v.Workbench.AutoSave = on })

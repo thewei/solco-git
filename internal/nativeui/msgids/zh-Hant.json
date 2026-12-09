@@ -1568,5 +1568,12 @@
   "Filter branches": "篩選分支",
   "Branch, remote branch or tag": "分支、遠端分支或標籤",
   "No branches read yet": "尚未讀到分支",
-  "No branch, remote branch or tag matches": "沒有符合的分支、遠端分支或標籤"
+  "No branch, remote branch or tag matches": "沒有符合的分支、遠端分支或標籤",
+  "Automatic": "自動",
+  "System default": "系統預設",
+  "Default": "預設",
+  "Terminal app": "終端機 App",
+  "Open in… editor": "「開啟方式…」的編輯器",
+  "The editor the Open in… menu lists first. Automatic is the first one found on this Mac.": "「開啟方式…」選單裡排在最前的編輯器。自動 = 這台 Mac 上找到的第一個。",
+  "The terminal the Open in… menu lists first. System default is macOS's Terminal.": "「開啟方式…」選單裡排在最前的終端機。系統預設是 macOS 內建的「終端機」。"
 }

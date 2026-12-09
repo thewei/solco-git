@@ -105,6 +105,12 @@ type WorkbenchSettings struct {
 	// is in instead of the repository root; stored this way round so the
 	// default is the repository root.
 	ShellStartLast bool `json:"shell_start_last,omitempty"`
+	// OpenInTerminal is the terminal app the Open in… menu puts first and calls
+	// the default ("" = the system's Terminal). OpenInEditor is the editor
+	// there ("" = the first installed one). A name that is not installed any
+	// more is ignored, not an error (2026-12-09).
+	OpenInTerminal string `json:"open_in_terminal,omitempty"`
+	OpenInEditor   string `json:"open_in_editor,omitempty"`
 	// Terminal appearance & behavior cosmetics (2026-12-08 terminal audit).
 	// Zero values resolve to the tuned defaults (follow-window Gorex palette,
 	// monospace+Nerd Font stack, 13 pt, 1.2 line height, block cursor, blink on).
