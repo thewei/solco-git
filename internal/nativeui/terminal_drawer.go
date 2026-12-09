@@ -107,6 +107,7 @@ type termDrawer struct {
 
 	busyAt      time.Time // the last busy poll
 	busyPolling bool
+	watch       termWatchState
 
 	// Herdr: the workspace the tabs live in, whether a workspace is being
 	// looked for, and why the local shell stands in for it.

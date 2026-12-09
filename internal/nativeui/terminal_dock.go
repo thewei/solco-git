@@ -512,8 +512,20 @@ func (s *Shell) terminalToggle(c *ui.Context) {
 	if s.term.shown() {
 		label = tNow("Hide terminal")
 	}
-	btn := gorexIconButton(c, k, iconTerminal, label, "", s.term.shown(), gorexIconBtn, gorexIconGlyph)
-	tipped(c, btn, label, tipKeys(acceleratorKeycaps(accelTerminal)))
+	s.armTermWatch()
+	running := s.servicesRunning()
+	tip := label
+	if running > 0 {
+		tip += " · " + tNowf("{0} running", running)
+	}
+	var btn ui.Element
+	ui.Box(c.Key("term-toggle")).Size(gorexIconBtn, gorexIconBtn).Shrink(0).Children(func() {
+		btn = gorexIconButton(c, k, iconTerminal, label, "", s.term.shown(), gorexIconBtn, gorexIconGlyph)
+		if running > 0 {
+			termBadge(c, running)
+		}
+	})
+	tipped(c, btn, tip, tipKeys(acceleratorKeycaps(accelTerminal)))
 	if btn.Clicked() {
 		if s.term.shown() {
 			s.hideTerminal()

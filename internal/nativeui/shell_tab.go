@@ -138,6 +138,7 @@ func (s *Shell) selectChangedFile(file string) {
 // Close lets go of what the repository started: timers, in-flight operations,
 // searches, preview windows/servers, embedded WebView, terminal, and LSP.
 func (s *Shell) Close() {
+	s.stopTermWatch()
 	if s.gitMore.autoFetchTimer != nil {
 		s.gitMore.autoFetchTimer.Stop()
 		s.gitMore.autoFetchTimer = nil
