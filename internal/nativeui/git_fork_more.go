@@ -611,7 +611,7 @@ func (s *Shell) fileHistoryList(c *ui.Context) {
 			ui.Text(c, cm.Short).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Width(64).SingleLine()
 			ui.Text(c, cm.Subject).FontSize(Typography().Body).Grow(1).MinWidth(0).SingleLine()
 			ui.Text(c, cm.Author).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Width(110).SingleLine()
-			ui.Text(c, gdRelativeTime(c.Locale(), cm.Time)).FontSize(Typography().BodySmall).TextColor(t.TextMuted).Width(70).SingleLine()
+			ui.Row(c).Width(commitDateColW).Shrink(0).Children(func() { commitTimeText(c, cm.Time, Typography().BodySmall, t.TextMuted) })
 		})
 	}).Grow(1).MinHeight(0)
 }

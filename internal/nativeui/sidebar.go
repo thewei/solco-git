@@ -317,7 +317,7 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 				case "hash":
 					highlightedText(c, cm.Short, hashMatchRanges(cm.Hash, cm.Short, s.gitCommitFilter)).Font(gdCodeFont()).FontSize(Typography().BodySmall).TextColor(ref).Width(w).Shrink(0)
 				case "date":
-					ui.Text(c, gdRelativeTime(c.Locale(), cm.Time)).FontSize(Typography().BodySmall).TextColor(muted).Width(w).Shrink(0).SingleLine()
+					ui.Row(c).Width(w).Shrink(0).Children(func() { commitTimeText(c, cm.Time, Typography().BodySmall, muted) })
 				}
 			}
 		})

@@ -497,7 +497,7 @@ func (w *Window) quickCommitRowView(c *ui.Context, row *quickCommitRow, selected
 		}
 		ui.RichText(c, markedSpans(row.c.Author, 0, len(row.c.Author), row.authorHL, mark)...).
 			FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MaxWidth(110).PassThrough()
-		ui.Text(c, gdRelativeTime(c.Locale(), row.c.Time)).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Shrink(0).PassThrough()
+		commitTimeText(c, row.c.Time, Typography().Caption, t.TextMuted).PassThrough()
 	})
 }
 

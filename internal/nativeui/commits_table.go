@@ -26,7 +26,7 @@ var commitsTable = tableSpec{Name: "commits", Cols: []tableColumn{
 	{ID: "author", Title: "Author", TitleKey: "commits.col.author", Width: commitAuthorColW, Min: 40, Max: 260, Sortable: true, Optional: true,
 		ShowFrom: gitCommitsShowAuthor, Auto: commitAuthorAuto},
 	{ID: "hash", Title: "Commit", TitleKey: "commits.col.commit", Width: commitHashColW, Min: 56, Max: 120, Optional: true},
-	{ID: "date", Title: "Date", TitleKey: "commits.col.date", Width: commitDateColW, Min: 48, Max: 140, Sortable: true, Optional: true,
+	{ID: "date", Title: "Date", TitleKey: "commits.col.date", Width: commitDateColW, Min: 96, Max: 180, Sortable: true, Optional: true,
 		ShowFrom: gitCommitsShowAge},
 }}
 

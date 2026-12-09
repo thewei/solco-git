@@ -48,7 +48,7 @@ const (
 	// name fits.
 	commitAuthorWideW float32 = 140
 	commitHashColW    float32 = 64
-	commitDateColW    float32 = 62
+	commitDateColW    float32 = 112 // "2026-12-09 14:32"
 	commitAvatarSize  float32 = 16
 	commitRowGap      float32 = 8
 	commitRowInset    float32 = 16 // list padding 8 + row padding 8
