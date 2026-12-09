@@ -15,7 +15,7 @@ const settingsContentMaxWidth float32 = 760
 // flipped it this frame and the new value.
 func settingSwitch(c *ui.Context, label string, on bool) (bool, bool) {
 	value := on
-	changed := ui.Switch(c, &value).Label(label).Changed()
+	changed := switchControl(c, &value).Label(label).Changed()
 	return value, changed
 }
 
