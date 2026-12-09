@@ -416,6 +416,7 @@ func (s *Shell) titleTools(c *ui.Context) {
 	ui.Row(c).Gap(sp.XS).AlignItems(ui.Center).Shrink(0).Children(func() {
 		s.syncButtons(c)
 		s.terminalToggle(c)
+		s.openInButton(c)
 		switch s.currentView() {
 		case viewFiles:
 			headerActions(c, s.filesActionItems)

@@ -30,6 +30,8 @@ type Shell struct {
 	w *Window
 	// iconDone is the icon action just pressed, drawn as a check for a second (icon_action.go).
 	iconDone iconDoneState
+	// openIn is the Open in… menu's cached probe of this machine and folder (open_in.go).
+	openIn openInProbe
 	// win is the window handle every UI-lane hop goes through; nil without a
 	// window (headless tests), which then run inline.
 	win *mygo.Window
