@@ -108,10 +108,8 @@ github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+
 github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/thewei/solco-gitkit v0.3.0 h1:SYGoyX9JfPHc39p149ZO5RZcy130QwX1yIKv3qbLKYg=
-github.com/thewei/solco-gitkit v0.3.0/go.mod h1:TiNO05Lw70LAzN2zL0895JPjpjIqJ53fQTl8uEF+sng=
-github.com/thewei/solco-gitkit v0.4.0 h1:GECspAvNKXA94vyr5d3vSXep3aOAKNtBhLs7m02XBXk=
-github.com/thewei/solco-gitkit v0.4.0/go.mod h1:TiNO05Lw70LAzN2zL0895JPjpjIqJ53fQTl8uEF+sng=
+github.com/thewei/solco-gitkit v0.5.0 h1:WatR8gODlVpe8aQ0M8Ojeo8B3mNv7GwZYdxO2nQEpFo=
+github.com/thewei/solco-gitkit v0.5.0/go.mod h1:TiNO05Lw70LAzN2zL0895JPjpjIqJ53fQTl8uEF+sng=
 github.com/thewei/solco-gitkit/engine v0.1.0 h1:dQ/ejWjj5261y7RBPoSCrRtUR9jEAnti7lbtFCabgFg=
 github.com/thewei/solco-gitkit/engine v0.1.0/go.mod h1:6fTwffy9fInhrsRN513rtlJR0yjB5VN5gLxTYXE4q4s=
 github.com/ulikunitz/xz v0.5.15 h1:9DNdB5s+SgV3bQ2ApL10xRc35ck0DuIX/isZvIk+ubY=

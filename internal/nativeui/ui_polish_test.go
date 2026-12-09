@@ -106,8 +106,21 @@ func TestAuthorNameNeedsRoom(t *testing.T) {
 		tt := newTester(w, tc.width, 800, true)
 		sh.showGitCommits()
 		pump.until(t, "the commit list", func() bool { return len(sh.git.commits) > 0 })
+		// The open commit's own header names its author too (once its read is
+		// in, which is now quick): wait for it, then count only the list's.
+		pump.until(t, "the open commit's header", func() bool {
+			settle(tt, pump, 1)
+			return sh.git.commitMeta != nil
+		})
 		settle(tt, pump, 3)
-		if got := tt.HasText("Test"); got != tc.named {
+		inList := 0
+		for _, text := range tt.Texts() {
+			if text == "Test" {
+				inList++
+			}
+		}
+		inList-- // the header's
+		if got := inList > 0; got != tc.named {
 			t.Errorf("at %d wide the author name shows = %v, want %v (center %.0f)", tc.width, got, tc.named, sh.gitCenterWidth(float32(tc.width)))
 		}
 		if tc.width == 1100 {

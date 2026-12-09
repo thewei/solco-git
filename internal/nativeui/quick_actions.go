@@ -85,11 +85,7 @@ func (w *Window) quickActionsBody(c *ui.Context, q *quickLaunch, sh *Shell, fiel
 	}
 	reveal := q.reveal
 	q.reveal = false
-	_, windowH := c.Size()
-	listH := float32(switcherListMaxHeight + 120)
-	if windowH > 0 {
-		listH = clampF(windowH-220, 180, switcherListMaxHeight+120)
-	}
+	listH := quickListHeight(c)
 	ui.Scroll(c).FillWidth().Height(listH).Children(func() {
 		ui.Column(c).FillWidth().Gap(1).Children(func() {
 			ui.Row(c).FillWidth().Height(secHeadHeight).Padding(0, 10).AlignItems(ui.Center).Children(func() {

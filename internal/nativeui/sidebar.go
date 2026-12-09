@@ -212,6 +212,7 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 		case row.Hovered():
 			row.Background(designTokens(t.Dark).SidebarHover)
 			halo = designTokens(t.Dark).SidebarHover.Over(t.Background)
+			s.hoverCommit(cm.Hash) // read ahead once the pointer rests here
 		}
 		if row.Clicked() {
 			s.commitCursorRelease()

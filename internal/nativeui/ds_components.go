@@ -408,7 +408,9 @@ func sheetFooter(c *ui.Context, inset bool, hints []string, actions func()) {
 	t := c.Theme()
 	row := ui.Row(c).FillWidth().Gap(Spacing().M).AlignItems(ui.Center)
 	if inset {
-		row.Padding(4, 10, 0)
+		// The palettes' footer is one height whether or not a button sits in it,
+		// so the panel does not change size from tab to tab.
+		row.Padding(4, 10, 0).MinHeight(Controls().CompactHeight + 4)
 	}
 	row.Children(func() {
 		for i, h := range hints {

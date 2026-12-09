@@ -233,7 +233,7 @@ func TestQuickCommandReturnLocatesInTheTreeWithoutOpeningAndOptionReturnShowsInF
 	old := revealInFinder
 	revealInFinder = func(path string) { shown = path }
 	t.Cleanup(func() { revealInFinder = old })
-	w.openQuickTab(quickTabFiles)
+	openQuickFresh(w, quickTabFiles)
 	settle(tt, pump, 3)
 	tt.Type("zeta")
 	settle(tt, pump, 4)

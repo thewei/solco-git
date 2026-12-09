@@ -16,6 +16,21 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// The palette keeps one size on every tab (2026-12-09: it jumped between tabs):
+// one width, one list height, one list column beside the preview.
+const (
+	quickPanelWidth = float32(900)
+	quickListWidth  = float32(440)
+)
+
+// quickListHeight is the height of every tab's list and preview.
+func quickListHeight(c *ui.Context) float32 {
+	if _, windowH := c.Size(); windowH > 0 {
+		return clampF(windowH-220, 180, switcherListMaxHeight+120)
+	}
+	return switcherListMaxHeight + 120
+}
+
 // quickLaunch is the palette's state: open, the query, the highlighted row.
 type quickLaunch struct {
 	open   bool
@@ -23,7 +38,10 @@ type quickLaunch struct {
 	query  string
 	sel    int
 	reveal bool
-	qo     *quickOpenState // the Files / Text tabs' rows and preview (quick_open.go)
+	// resumeSel keeps sel through the first answer after the palette came back
+	// (an answer otherwise puts the highlight on the first row).
+	resumeSel bool
+	qo        *quickOpenState // the Files / Text tabs' rows and preview (quick_open.go)
 }
 
 // quickItem is one row of Quick Launch.
@@ -159,10 +177,7 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 	if !hasRepo {
 		q.tab = quickTabRepos
 	}
-	width := float32(560)
-	if q.tab != quickTabRepos {
-		width = 900
-	}
+	width := quickPanelWidth
 	if windowW, _ := c.Size(); windowW > 0 {
 		width = min(width, max(windowW-64, 320))
 	}
@@ -213,11 +228,7 @@ func (w *Window) quickReposBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	}
 	reveal := q.reveal
 	q.reveal = false
-	listMaxH := float32(switcherListMaxHeight + 60)
-	if _, windowH := c.Size(); windowH > 0 {
-		listMaxH = clampF(windowH-200, 140, switcherListMaxHeight+60)
-	}
-	ui.Scroll(c).FillWidth().MaxHeight(listMaxH).Children(func() {
+	ui.Scroll(c).FillWidth().Height(quickListHeight(c)).Children(func() {
 		ui.Column(c).FillWidth().Gap(1).Children(func() {
 			section := ""
 			for i, item := range items {

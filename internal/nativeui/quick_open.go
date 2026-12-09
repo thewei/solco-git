@@ -90,7 +90,12 @@ type quickOpenState struct {
 	list ui.ListState
 }
 
-// openQuickTab shows the palette on a tab with an empty query.
+// openQuickTab shows the palette on a tab. It comes back where it was left
+// (2026-12-09: a closed palette forgot the tab, the text and the row): ⌘P
+// (All) returns to the tab the user last chose, with its query and row; a
+// tab's own shortcut (⇧⌘F, ⇧⌘O) opens that tab, with its text when that
+// was the tab left. Repos never comes back through ⌘P — it is the one tab
+// that is not a search of the repository in front.
 func (w *Window) openQuickTab(tab int) {
 	if w.hasProtectedModal() {
 		return
@@ -99,9 +104,40 @@ func (w *Window) openQuickTab(tab int) {
 	if tab != quickTabRepos && w.activeShell() == nil {
 		tab = quickTabRepos // no repository to look into
 	}
-	w.quick.qo.stop()
-	w.quick = quickLaunch{open: true, tab: tab}
+	prev := w.quick
+	prev.qo.stop()
+	next := quickLaunch{open: true, tab: tab}
+	// Only a closed palette comes back; a shortcut pressed with it open is a
+	// switch of tab and starts clean, as it always did.
+	resume := !prev.open
+	if resume && tab == quickTabAll && prev.tab != quickTabRepos && w.activeShell() != nil {
+		next.tab = prev.tab
+	}
+	if resume && next.tab == prev.tab {
+		next.query, next.sel, next.reveal = prev.query, prev.sel, true
+		if next.tab != quickTabRepos {
+			next.resumeSel = true
+			next.qo = prev.qo.forgetAnswers()
+		}
+	}
+	w.quick = next
 	w.loadRecentBranches()
+}
+
+// forgetAnswers keeps a state's rows on screen but marks them stale, so the
+// next pass asks again (the search was cancelled when the palette closed, and
+// the index or history may have moved since).
+func (qo *quickOpenState) forgetAnswers() *quickOpenState {
+	if qo == nil {
+		return nil
+	}
+	qo.key, qo.doneAt = "", time.Time{}
+	for _, k := range qo.kids {
+		if k != nil {
+			k.key, k.doneAt = "", time.Time{}
+		}
+	}
+	return qo
 }
 
 // quickOpenSync keeps the rows in step with the query, the tab and the index.
@@ -122,8 +158,12 @@ func (w *Window) quickOpenSync(sh *Shell, q *quickLaunch) {
 		changed = w.quickSyncOne(sh, q, q.qo, q.tab)
 	}
 	if changed {
-		q.sel = 0
-		q.qo.list.ScrollTo(0, ui.Start)
+		if q.resumeSel {
+			q.resumeSel = false // the row left on is the row shown
+		} else {
+			q.sel = 0
+			q.qo.list.ScrollTo(0, ui.Start)
+		}
 	}
 	q.qo.markDone(q.tab == quickTabAll)
 }
@@ -446,12 +486,9 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		w.quickOpenAct(sh, qo.rows[q.sel])
 		return
 	}
-	windowW, windowH := c.Size()
+	windowW, _ := c.Size()
 	showPreview := windowW <= 0 || windowW >= 720
-	listH := float32(switcherListMaxHeight + 120)
-	if windowH > 0 {
-		listH = clampF(windowH-200, 180, switcherListMaxHeight+120)
-	}
+	listH := quickListHeight(c)
 	var selected *quickOpenRow
 	if n > 0 && showPreview {
 		selected = &qo.rows[q.sel]
@@ -494,7 +531,7 @@ func (w *Window) quickOpenBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 			ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
 		}).Height(listH)
 		if showPreview {
-			list.Width(340).Shrink(0)
+			list.Width(quickListWidth).Shrink(0)
 		} else {
 			list.Grow(1).MinWidth(0)
 		}

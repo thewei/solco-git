@@ -34,6 +34,8 @@ type Shell struct {
 	openIn openInProbe
 	// find is the ⌘F flow: which field glows and which list is to take the keyboard (find_flow.go).
 	find findFlow
+	// commitCache remembers the commits read for review and reads their neighbours ahead (commit_review_cache.go).
+	commitCache commitReadCache
 	// win is the window handle every UI-lane hop goes through; nil without a
 	// window (headless tests), which then run inline.
 	win *mygo.Window

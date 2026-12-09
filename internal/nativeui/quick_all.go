@@ -161,12 +161,9 @@ func (w *Window) quickAllBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		w.quickAllAct(sh, qo, *cur)
 		return
 	}
-	windowW, windowH := c.Size()
+	windowW, _ := c.Size()
 	showPreview := windowW <= 0 || windowW >= 720
-	listH := float32(switcherListMaxHeight + 120)
-	if windowH > 0 {
-		listH = clampF(windowH-220, 180, switcherListMaxHeight+120)
-	}
+	listH := quickListHeight(c)
 	var selectedCommit *quickCommitRow
 	var selectedFile *quickOpenRow
 	if cur != nil && showPreview {
@@ -191,7 +188,7 @@ func (w *Window) quickAllBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 	ui.Row(c).FillWidth().Gap(Spacing().M).Children(func() {
 		scroll := ui.Scroll(c).Height(listH)
 		if showPreview {
-			scroll.Width(460).Shrink(0)
+			scroll.Width(quickListWidth).Shrink(0)
 		} else {
 			scroll.Grow(1).MinWidth(0)
 		}

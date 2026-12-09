@@ -100,7 +100,7 @@ func TestQuickCommitsScopesAreHonoured(t *testing.T) {
 		t.Errorf("# marks only the hash: %v", qo.commits[0].subjectHL)
 	}
 
-	w.openQuickTab(quickTabCommits)
+	openQuickFresh(w, quickTabCommits)
 	settle(tt, pump, 3)
 	qo = w.quick.qo
 	tt.Type("@test")
@@ -109,7 +109,7 @@ func TestQuickCommitsScopesAreHonoured(t *testing.T) {
 		t.Fatalf("@ finds by author and marks it: %d rows, %v", len(qo.commits), qo.commits)
 	}
 
-	w.openQuickTab(quickTabCommits)
+	openQuickFresh(w, quickTabCommits)
 	settle(tt, pump, 3)
 	qo = w.quick.qo
 	tt.Type("#document")
@@ -138,7 +138,7 @@ func TestQuickRefsFindsBranchesAndTagsAndLocatesTheTip(t *testing.T) {
 		t.Fatalf("a prefix finds the branch and marks it: %q %v", got, qo.refs)
 	}
 
-	w.openQuickTab(quickTabRefs)
+	openQuickFresh(w, quickTabRefs)
 	settle(tt, pump, 3)
 	qo = w.quick.qo
 	tt.Type("ftr")
@@ -147,7 +147,7 @@ func TestQuickRefsFindsBranchesAndTagsAndLocatesTheTip(t *testing.T) {
 		t.Fatalf("letters in order still find it: %q", got)
 	}
 
-	w.openQuickTab(quickTabRefs)
+	openQuickFresh(w, quickTabRefs)
 	settle(tt, pump, 3)
 	qo = w.quick.qo
 	tt.Type("v1")

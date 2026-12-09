@@ -201,6 +201,7 @@ func (s *Shell) loadCommitGraph(after func()) {
 			if totalErr == nil {
 				s.git.commitTotal = total
 			}
+			s.prefetchTip(commits)
 			if after != nil {
 				after()
 			}

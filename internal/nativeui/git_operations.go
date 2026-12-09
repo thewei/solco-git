@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -561,7 +560,6 @@ func (s *Shell) reviewCommitVs(hash string, compare bool, base string) {
 		s.clearPatchSelection()
 	}
 	root := s.git.root
-	isStash := slices.ContainsFunc(s.git.stashes, func(st gitworkbench.Stash) bool { return st.Hash == hash })
 	s.git.source = gdSourceCommit
 	s.git.commitHash = hash
 	s.gitCommitBodyOpen = false
@@ -579,44 +577,52 @@ func (s *Shell) reviewCommitVs(hash string, compare bool, base string) {
 	s.git.gdHScroll = map[string]float32{}
 	s.git.gdFileMatches = map[int]bool{}
 
+	// Commits do not change: a plain review (not a comparison) read before is
+	// shown at once, one being read ahead is waited for, and what the keyboard
+	// will want next is read behind it.
+	cacheable := !compare && base == ""
+	if cacheable {
+		if p, ok := s.commitCache.get(root, hash); ok {
+			s.showCommitParts(hash, true, p)
+			return
+		}
+		if s.commitCache.inflight[commitCacheKey(root, hash)] {
+			s.prefetchAhead(hash)
+			return // commitLanded shows it
+		}
+	}
+	read := s.commitReaderFor(hash, compare, base)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout*2)
-		defer cancel()
-		snapshot := s.git.runner.CommitSnapshot
-		if compare {
-			snapshot = s.git.runner.CompareToWorktree
-		}
-		if base != "" {
-			snapshot = func(ctx context.Context, root, hash string) (*gitworkbench.ChangesSnapshot, error) {
-				return s.git.runner.CompareCommits(ctx, root, base, hash)
-			}
-		}
-		if isStash && !compare {
-			// A stash reads as a whole: tracked changes plus untracked files.
-			snapshot = s.git.runner.StashSnapshot
-		}
-		snap, err := snapshot(ctx, root, hash)
-		body, _ := s.git.runner.CommitMessage(ctx, root, hash)
-		var meta *gitworkbench.CommitInfo
-		if found, cerr := s.git.runner.CommitByHash(ctx, root, hash); cerr == nil {
-			meta = found
-		}
+		p := read(root, hash)
 		s.applyOnUI(func() {
+			if cacheable && p.err == nil && p.snap != nil {
+				s.commitCache.put(root, hash, p) // kept even if the user has moved on
+			}
 			if s.git == nil || s.git.root != root || s.git.source != gdSourceCommit ||
 				s.git.commitHash != hash || s.git.compare != compare || s.git.pairBase != base {
 				return
 			}
-			if err != nil {
-				s.pendingToast = tNowf("Could not read commit: {0}", firstErrLine(err))
-				s.reviewLocalChanges()
-				return
-			}
-			s.git.commitSnap = snap
-			s.git.commitMeta = meta
-			s.git.commitBody = body
-			s.gdSetFiles()
+			s.showCommitParts(hash, cacheable, p)
 		})
 	}()
+}
+
+// showCommitParts puts a finished read on screen (or, for a failed one, says
+// so and goes back to the local changes); a plain commit also starts the reads
+// ahead.
+func (s *Shell) showCommitParts(hash string, plain bool, p commitParts) {
+	if p.err != nil {
+		s.pendingToast = tNowf("Could not read commit: {0}", firstErrLine(p.err))
+		s.reviewLocalChanges()
+		return
+	}
+	s.git.commitSnap = p.snap
+	s.git.commitMeta = p.meta
+	s.git.commitBody = p.body
+	s.gdSetFiles()
+	if plain {
+		s.prefetchAhead(hash)
+	}
 }
 
 // reviewLocalChanges switches the review back to the worktree (and refreshes

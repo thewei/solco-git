@@ -256,35 +256,38 @@ func (w *Window) quickLoadMessage(sh *Shell, qo *quickOpenState, row *quickCommi
 	qo.msgAsk, qo.msg, qo.files = row.c.Hash, "", nil
 	gen := qo.msgGen.Add(1)
 	runner, root, hash := sh.git.runner, sh.git.root, row.c.Hash
-	apply := func(msg string, files []gitworkbench.ChangeFile) {
-		if gen == qo.msgGen.Load() {
-			qo.msg, qo.files = msg, files
-		}
-	}
-	read := func() (string, []gitworkbench.ChangeFile) {
-		ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout)
-		defer cancel()
-		msg, err := runner.CommitMessage(ctx, root, hash)
-		if err != nil {
-			return "", nil
-		}
+	// The preview lists names and statuses; the patches stay behind.
+	names := func(p commitParts) (string, []gitworkbench.ChangeFile) {
 		var files []gitworkbench.ChangeFile
-		if snap, err := runner.CommitSnapshot(ctx, root, hash); err == nil && snap != nil {
-			// The preview lists names and statuses; the patches stay behind.
-			for _, f := range snap.Files {
+		if p.snap != nil {
+			for _, f := range p.snap.Files {
 				f.Patch, f.Hunks, f.StagedHunks, f.UnstagedHunks = nil, nil, nil, nil
 				files = append(files, f)
 			}
 		}
-		return msg, files
+		return p.body, files
 	}
+	// A commit read for review (or by an earlier preview) is already here.
+	if p, ok := sh.commitCache.get(root, hash); ok {
+		qo.msg, qo.files = names(p)
+		return
+	}
+	apply := func(p commitParts) {
+		if p.err == nil && p.snap != nil {
+			sh.commitCache.put(root, hash, p) // the Commits view opens it at once if it is chosen
+		}
+		if gen == qo.msgGen.Load() {
+			qo.msg, qo.files = names(p)
+		}
+	}
+	read := func() commitParts { return plainCommitReader(runner)(root, hash) }
 	if w.win == nil {
 		apply(read())
 		return
 	}
 	go func() {
-		msg, files := read()
-		w.onUI(func() { apply(msg, files) })
+		p := read()
+		w.onUI(func() { apply(p) })
 	}()
 }
 
@@ -371,12 +374,9 @@ func (w *Window) quickGraphBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		act(q.sel)
 		return
 	}
-	windowW, windowH := c.Size()
+	windowW, _ := c.Size()
 	showPreview := windowW <= 0 || windowW >= 720
-	listH := float32(switcherListMaxHeight + 120)
-	if windowH > 0 {
-		listH = clampF(windowH-200, 180, switcherListMaxHeight+120)
-	}
+	listH := quickListHeight(c)
 	var selected *quickCommitRow
 	if commits && n > 0 && showPreview {
 		selected = &qo.commits[q.sel]
@@ -437,7 +437,7 @@ func (w *Window) quickGraphBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 			ui.Text(c, msg).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(Spacing().S)
 		}).Height(listH)
 		if showPreview {
-			list.Width(440).Shrink(0)
+			list.Width(quickListWidth).Shrink(0)
 		} else {
 			list.Grow(1).MinWidth(0)
 		}
