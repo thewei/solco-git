@@ -2,10 +2,12 @@
 //
 //	solco-git [folder] [--view changes|commits|files] [--file <path in the repository>]
 //
-// It does nothing but build the app's own solcogit:// link and hand it to the
-// installed app with `open -b`, so a running Solco Git just brings that
-// repository forward and a closed one starts. It reads no repository, never
-// prints the link, and carries no command to run.
+// Opening does nothing but build the app's own solcogit:// link and hand it to
+// the installed app with `open -b`, so a running Solco Git just brings that
+// repository forward and a closed one starts; it reads no repository and never
+// prints the link. The one command the tool carries is `solco-git commit`
+// (commit.go): it reads the repository, and talks to an AI endpoint only when
+// AI Commit is on in the app's settings.
 package main
 
 import (
@@ -24,9 +26,12 @@ import (
 var version = "dev"
 
 const usage = `Usage: solco-git [folder] [--view changes|commits|files] [--file <path>]
+       solco-git commit [folder] [-m <message>] [-a] [-y] [-n]
 
 Open the Git repository containing folder (default: the current folder) in
-Solco Git.
+Solco Git. "solco-git commit" commits the staged changes with a message from AI
+Commit (once it is on in Settings) or from -m; see "solco-git commit -h".
+(To open a folder that is called commit, write ./commit.)
 
   --view v     show Changes, Commits or Files (default: the repository's view)
   --file path  reveal a file in Files; path is relative to the repository root
@@ -38,6 +43,9 @@ func main() {
 	cwd, _ := os.Getwd()
 	os.Exit(run(os.Args[1:], cwd, openLink, os.Stdout, os.Stderr))
 }
+
+// newCommitEnv is the machine `solco-git commit` runs on (a seam for tests).
+var newCommitEnv = defaultCommitEnv
 
 // openLink asks macOS to hand link to Solco Git, whatever copy of it is
 // installed. argv only, no shell.
@@ -113,6 +121,9 @@ func parseArgs(args []string) (options, error) {
 // run is main without the process: it returns the exit status. 0 opened, 1 the
 // app could not be asked or the folder is not there, 2 the command line is wrong.
 func run(args []string, cwd string, open func(link string) error, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "commit" {
+		return runCommit(args[1:], cwd, newCommitEnv(), stdout, stderr)
+	}
 	o, err := parseArgs(args)
 	if err != nil {
 		fmt.Fprintf(stderr, "solco-git: %v\n\n%s", err, usage)

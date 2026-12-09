@@ -85,6 +85,8 @@ func (w *Window) aiGroups(c *ui.Context) {
 					w.change(func(v *settings.Settings) { v.AI.Enabled = on })
 				}
 			}),
+		row(T(c, "In a terminal"),
+			T(c, "“solco-git commit” uses these settings to write the message and commit the staged changes; -n only prints the message."), func() {}),
 	)
 
 	// Provider.

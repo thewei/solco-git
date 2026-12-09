@@ -1560,7 +1560,6 @@
   "Reading the files…": "正在讀取檔案…",
   "No known match — Enter applies what you typed": "沒有已知的符合項——按 Enter 使用你輸入的內容",
   "Open in…": "開啟方式…",
-  "Open in Terminal": "在終端機中開啟",
   "Open in {0}": "在 {0} 中開啟",
   "Open in Finder": "在 Finder 中開啟",
   "View {0} on {1}": "在 {1} 上檢視 {0}",
@@ -1575,5 +1574,7 @@
   "Terminal app": "終端機 App",
   "Open in… editor": "「開啟方式…」的編輯器",
   "The editor the Open in… menu lists first. Automatic is the first one found on this Mac.": "「開啟方式…」選單裡排在最前的編輯器。自動 = 這台 Mac 上找到的第一個。",
-  "The terminal the Open in… menu lists first. System default is macOS's Terminal.": "「開啟方式…」選單裡排在最前的終端機。系統預設是 macOS 內建的「終端機」。"
+  "The terminal the Open in… menu lists first. System default is macOS's Terminal.": "「開啟方式…」選單裡排在最前的終端機。系統預設是 macOS 內建的「終端機」。",
+  "In a terminal": "在終端機裡",
+  "“solco-git commit” uses these settings to write the message and commit the staged changes; -n only prints the message.": "「solco-git commit」會使用這些設定來撰寫提交說明並提交已暫存的變更；加 -n 則只列印說明。"
 }
