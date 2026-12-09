@@ -22,7 +22,18 @@ type gitChip struct {
 	// click on it opens when that is not the row's own (a stash).
 	target gitSidebarTarget
 	review string
+	// ref and name say which ref the chip is (chipRefLocal / chipRefRemote /
+	// chipRefTag; empty for a stash or a worktree) and its name as the
+	// sidebar's tree has it: what a double click or the right-click menu acts on.
+	ref, name string
 }
+
+// The kinds of ref a chip can be.
+const (
+	chipRefLocal  = "local"
+	chipRefRemote = "remote"
+	chipRefTag    = "tag"
+)
 
 // gitSidebarTarget names a sidebar ref row (and what must be open to show it),
 // so a chip can reveal the entry it labels.
@@ -119,15 +130,20 @@ func (x gitChipIndex) chips(cm gitworkbench.CommitInfo, hidden map[string]bool) 
 		case gitworkbench.RefBranch:
 			chip.branch, chip.glyph, chip.tone, chip.current = true, iconBranch, chipToneBranch, r.Head
 			chip.target = gitRefTarget("Branches", "local", r.Name)
+			chip.ref, chip.name = chipRefLocal, r.Name
 			if path, ok := x.checkedOut[r.Name]; ok {
 				chip.glyph, chip.tip = iconWorktree, tNowf("{0}\nChecked out in {1}", r.Name, tildePath(path))
 			}
 		case gitworkbench.RefRemote:
 			chip.glyph, chip.tone = iconCloud, chipToneRemote
 			chip.target = gitRefTarget("Remotes", "remote", r.Name)
+			if !strings.HasSuffix(r.Name, "/HEAD") {
+				chip.ref, chip.name = chipRefRemote, r.Name
+			}
 		default:
 			chip.glyph, chip.tone = iconTag, chipToneTag
 			chip.target = gitRefTarget("Tags", "tag", r.Name)
+			chip.ref, chip.name = chipRefTag, r.Name
 		}
 		out = append(out, chip)
 	}
@@ -166,8 +182,16 @@ const (
 // one "+N" chip whose tooltip lists them.
 const gitCommitChipsShown = 3
 
-// gitCommitChips draws a row's chips; click runs when one is clicked.
-func gitCommitChips(c *ui.Context, chips []gitChip, accent ui.Color, click func(gitChip)) {
+// chipActions is what a row's chips do: click reveals, double reacts to a
+// double click, menu fills a right click on a ref chip.
+type chipActions struct {
+	click  func(gitChip)
+	double func(gitChip)
+	menu   func(*ui.Menu, gitChip)
+}
+
+// gitCommitChips draws a row's chips.
+func gitCommitChips(c *ui.Context, chips []gitChip, accent ui.Color, act chipActions) {
 	t := c.Theme()
 	for i, chip := range chips {
 		if i == gitCommitChipsShown {
@@ -193,8 +217,16 @@ func gitCommitChips(c *ui.Context, chips []gitChip, accent ui.Color, click func(
 			ui.Text(c, chip.text).FontSize(Typography().Caption).FontWeight(WeightSemibold).TextColor(fg).SingleLine().MinWidth(0)
 		})
 		tipped(c, el, chip.tip)
+		if chip.ref != "" && act.menu != nil {
+			// The innermost element with a menu gets the right click, so on a
+			// ref chip the row's commit menu gives way to the ref's own.
+			el.ContextMenu(func(m *ui.Menu) { act.menu(m, chip) })
+		}
 		if el.Clicked() {
-			click(chip)
+			act.click(chip)
+		}
+		if chip.ref != "" && act.double != nil && el.DoubleClicked() {
+			act.double(chip)
 		}
 	}
 }

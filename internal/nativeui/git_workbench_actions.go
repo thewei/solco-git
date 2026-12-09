@@ -33,7 +33,7 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 		if m.Item(tNow("Unstage All")).Disabled(!canUnstage).Chosen() {
 			s.unstageFiles(unstage)
 		}
-		if m.Item(tNow("Hide Untracked Files")).Checked(s.changes.hideUntracked).Chosen() {
+		if m.Item(toggleLabel(s.changes.hideUntracked, N("Hide Untracked Files"), N("Show Untracked Files"))).Chosen() {
 			s.changes.hideUntracked = !s.changes.hideUntracked
 			s.changesTree = nil
 			s.git.gdRowsDirty = true
@@ -115,7 +115,7 @@ func (s *Shell) gitActionItems(m *ui.Menu) {
 			s.showGitCommits()
 		}
 	}
-	if m.Item(tNow("Hide Stashes in Commit List")).Checked(s.settings.Workbench.HideStashes).Chosen() {
+	if m.Item(toggleLabel(s.settings.Workbench.HideStashes, N("Hide Stashes in Commit List"), N("Show Stashes in Commit List"))).Chosen() {
 		hide := !s.settings.Workbench.HideStashes
 		s.applySettings(func(st *settings.Settings) error {
 			st.Workbench.HideStashes = hide

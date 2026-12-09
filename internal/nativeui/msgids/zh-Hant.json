@@ -1576,5 +1576,9 @@
   "“solco-git commit” uses these settings to write the message and commit the staged changes; -n only prints the message.": "「solco-git commit」會使用這些設定來撰寫提交說明並提交已暫存的變更；加 -n 則只列印說明。",
   "Searched the latest {0} loaded commits": "已搜尋最新已載入的 {0} 筆提交",
   "The editor the Open in… menu opens the repository in. Automatic is the first one found on this Mac.": "「打開方式…」選單用來打開儲存庫的編輯器。自動 = 這台 Mac 上找到的第一個。",
-  "The terminal the Open in… menu opens the repository in. System default is macOS's Terminal.": "「打開方式…」選單用來打開儲存庫的終端機。系統預設是 macOS 內建的「終端機」。"
+  "The terminal the Open in… menu opens the repository in. System default is macOS's Terminal.": "「打開方式…」選單用來打開儲存庫的終端機。系統預設是 macOS 內建的「終端機」。",
+  "Show Stashes in Commit List": "在提交列表中顯示貯存",
+  "Hide Ignored Files": "隱藏已忽略的檔案",
+  "Mark as Viewed": "標記為已檢視",
+  "Mark as Not Viewed": "標記為未檢視"
 }

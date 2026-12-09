@@ -3,8 +3,10 @@ package nativeui
 // Icons the Godiff-style review needs that the shell's shared set does not
 // already define (icons.go). Same light outline vocabulary.
 var (
-	iconCopy      = icon(`<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`)
-	iconOpen      = icon(`<path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/>`)
+	iconCopy = icon(`<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`)
+	// iconEditor is a window with code brackets in it: "open in the editor",
+	// not the arrow-out-of-a-box that reads as "open a link".
+	iconEditor    = icon(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m10 9-3 3 3 3"/><path d="m14 15 3-3-3-3"/>`)
 	iconClose     = icon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`)
 	iconCheck     = icon(`<path d="M20 6 9 17l-5-5"/>`)
 	iconUnified   = icon(iconUnifiedShapes)

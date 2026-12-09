@@ -110,7 +110,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 								if s.w != nil {
 									s.w.OpenRepository(worktree.Path, "", "")
 								} else {
-									s.openExternalPath(worktree.Path)
+									s.openExternalPathParent(worktree.Path)
 								}
 							}
 						}, func(m *ui.Menu) {
@@ -131,45 +131,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 							}
 						}
 					}, func(full string, m *ui.Menu) {
-						var current bool
-						for _, branch := range s.git.branches {
-							if branch.Name == full {
-								current = branch.Current
-								break
-							}
-						}
-						if !current {
-							if m.Item(T(c, "Switch to Branch")).Chosen() {
-								s.confirmSwitchBranch(full)
-							}
-							if m.Item(T(c, "Merge into Current…")).Chosen() {
-								s.openMergeDialog(full)
-							}
-							if m.Item(T(c, "Rebase Current Onto This…")).Disabled(s.git.opBusy).Chosen() {
-								s.confirmRebaseOnto(full)
-							}
-							m.Separator()
-						} else if s.git.upstream.OK {
-							// What Fork's current-branch menu offers beside the toolbar.
-							if m.Item(T(c, "Pull (Fast-Forward Only)")).Disabled(s.git.opBusy).Chosen() {
-								s.pullRepo()
-							}
-							if m.Item(T(c, "Push")).Disabled(s.git.opBusy || s.git.upstream.Diverged()).Chosen() {
-								s.pushRepo()
-							}
-							m.Separator()
-						}
-						if m.Item(T(c, "Rename Branch…")).Disabled(s.git.opBusy).Chosen() {
-							s.openRenameBranch(full)
-						}
-						s.trackingMenu(m, full)
-						if !current && m.Item(T(c, "Delete Branch…")).Chosen() {
-							s.deleteBranch(full)
-						}
-						m.Separator()
-						if m.Item(T(c, "Copy Branch Name")).Chosen() {
-							s.copyToClipboard(full)
-						}
+						s.localBranchMenu(c, m, full)
 					})
 				})
 				s.gitSidebarSection(c, "Remotes", len(s.git.remoteBranches)+len(s.remotesWithoutBranches()), &gitSectionAction{
@@ -194,24 +156,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					s.gitRenderRefTree(c, "remote", s.cachedRemoteRefTree(), 0, func(full string) {
 						s.checkoutRemoteBranch(full)
 					}, func(full string, m *ui.Menu) {
-						if m.Item(T(c, "Check Out…")).Disabled(s.git.opBusy).Chosen() {
-							s.checkoutRemoteBranch(full)
-						}
-						if s.currentBranchName() != "" {
-							if m.Item(T(c, "Merge into Current…")).Disabled(s.git.opBusy).Chosen() {
-								s.openMergeDialog(full)
-							}
-							if m.Item(T(c, "Rebase Current Onto This…")).Disabled(s.git.opBusy).Chosen() {
-								s.confirmRebaseOnto(full)
-							}
-						}
-						m.Separator()
-						if m.Item(T(c, "Delete Remote Branch…")).Disabled(s.git.opBusy).Chosen() {
-							s.confirmDeleteRemoteBranch(full)
-						}
-						if m.Item(T(c, "Copy Remote-Tracking Ref")).Chosen() {
-							s.copyToClipboard(full)
-						}
+						s.remoteBranchMenu(c, m, full)
 					})
 				})
 				s.gitSidebarSection(c, "Tags", len(s.git.tags), &gitSectionAction{
@@ -221,19 +166,7 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 					s.gitRenderRefTree(c, "tag", s.cachedTagRefTree(), 0, func(full string) {
 						s.locateRef(gitworkbench.RefTagsPrefix + full)
 					}, func(full string, m *ui.Menu) {
-						if m.Item(T(c, "Push Tag")).Disabled(s.git.opBusy).Chosen() {
-							s.pushTag(full)
-						}
-						m.Separator()
-						if m.Item(T(c, "Copy Tag Name")).Chosen() {
-							s.copyToClipboard(full)
-						}
-						if m.Item(T(c, "Delete Tag…")).Chosen() {
-							s.deleteTagConfirm(full)
-						}
-						if m.Item(T(c, "Delete Tag from Remote…")).Disabled(s.git.opBusy || len(s.git.remotes) == 0).Chosen() {
-							s.confirmDeleteRemoteTag(full)
-						}
+						s.tagMenu(c, m, full)
 					})
 				})
 				s.gitSidebarSection(c, "Stashes", len(s.git.stashes), &gitSectionAction{

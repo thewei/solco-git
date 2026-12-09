@@ -42,7 +42,7 @@ func TestHideUntrackedFilesTakesThemOutOfListAndCards(t *testing.T) {
 	if err := tt.Click("Actions"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Hide Untracked Files"); err != nil {
+	if err := tt.ChooseMenuItem("Show Untracked Files"); err != nil {
 		t.Fatal(err)
 	}
 	settle(tt, pump, 4)

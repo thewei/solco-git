@@ -347,7 +347,7 @@ func (s *Shell) termScriptsRail(c *ui.Context) {
 						ui.Row(c.Key("script-run:"+strconv.Itoa(sess.id))).FillWidth().Height(26).
 							Padding(0, 4, 0, 6).Gap(5).AlignItems(ui.Center).Radius(Radius().Row).Children(func() {
 							face := ui.ButtonBase(c.Key("script-run-face:"+strconv.Itoa(sess.id))).Grow(1).MinWidth(0).Height(24).
-								Padding(0, 4).Gap(6).Radius(Radius().Row).AlignItems(ui.Center).Label(sess.label())
+								Padding(0, 4).Gap(6).Radius(Radius().Row).AlignItems(ui.Center).Justify(ui.Start).Label(sess.label())
 							paintRowTint(face, tokens, d.cur() == sess, Radius().Row)
 							face.Children(func() {
 								ui.Box(c).Size(6, 6).Radius(Radius().Pill).Background(tokens.StatusColor(ToneWarning, t.Dark)).Shrink(0)
@@ -397,7 +397,7 @@ func (s *Shell) termScriptsRail(c *ui.Context) {
 							chev = iconChevronRight
 						}
 						hdr := ui.ButtonBase(c.Key("script-grp:"+g.RelDir)).FillWidth().Height(24).
-							Padding(0, 4).Gap(5).Radius(Radius().Row).AlignItems(ui.Center).Label(g.DisplayName())
+							Padding(0, 4).Gap(5).Radius(Radius().Row).AlignItems(ui.Center).Justify(ui.Start).Label(g.DisplayName())
 						paintRowTint(hdr, tokens, false, Radius().Row)
 						hdr.Children(func() {
 							ui.Icon(c, chev).Size(11, 11).TextColor(t.TextMuted).Shrink(0).PassThrough()
@@ -469,7 +469,7 @@ func (s *Shell) termScriptRow(c *ui.Context, k *gorexColors, tokens DesignTokens
 	}
 	ui.Row(c.Key("script-item:"+sc.ID)).FillWidth().Height(26).Padding(0, 2, 0, leftPad).Gap(4).AlignItems(ui.Center).Children(func() {
 		face := ui.ButtonBase(c.Key("script-face:"+sc.ID)).Grow(1).MinWidth(0).Height(24).
-			Padding(0, 6).Gap(6).Radius(Radius().Row).AlignItems(ui.Center).Label(sc.Name)
+			Padding(0, 6).Gap(6).Radius(Radius().Row).AlignItems(ui.Center).Justify(ui.Start).Label(sc.Name)
 		paintRowTint(face, tokens, sess != nil && s.term.cur() == sess, Radius().Row)
 		face.Children(func() {
 			switch {
@@ -480,7 +480,9 @@ func (s *Shell) termScriptRow(c *ui.Context, k *gorexColors, tokens DesignTokens
 			case sess != nil && sess.exited:
 				ui.Box(c).Size(6, 6).Radius(Radius().Pill).Background(tokens.StatusColor(ToneSuccess, t.Dark)).Shrink(0)
 			default:
-				ui.Icon(c, iconPlay).Size(10, 10).TextColor(t.TextMuted).Shrink(0).PassThrough()
+				// Not the play triangle: that is the Run button at the row's
+				// right edge, and two of them read as two ways to start.
+				ui.Icon(c, iconTerminal).Size(11, 11).TextColor(t.TextMuted).Shrink(0).PassThrough()
 			}
 			ui.Text(c, sc.Name).FontSize(Typography().Caption).FontWeight(WeightMedium).
 				TextColor(t.Text).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()

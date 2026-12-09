@@ -110,7 +110,7 @@ const (
 // and how far its lines go.
 type gdFileMetrics struct {
 	digits  int
-	maxCols int
+	maxCols float32
 }
 
 // gdMaxContent is the size of the files whose contents are loaded.
@@ -356,7 +356,7 @@ func (f *gdFile) metrics() gdFileMetrics {
 	if f.metricsDone {
 		return f.metric
 	}
-	maxNum, maxCols := 0, 0
+	maxNum, maxCols := 0, float32(0)
 	for _, h := range f.hunks() {
 		maxNum = max(maxNum, h.OldStart+h.OldLines, h.NewStart+h.NewLines)
 		for _, l := range h.Lines {

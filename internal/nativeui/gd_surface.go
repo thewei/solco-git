@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"log/slog"
 	"math"
 	"strings"
 	"time"
@@ -183,7 +184,7 @@ func (s *Shell) gdScrollSideways(ev ui.InputEvent, width float32) bool {
 	if h.split {
 		code = row/2 - h.gutter - 30
 	}
-	limit := max(float32(h.f.metrics().maxCols)*h.charW-code, 0)
+	limit := max(h.f.metrics().maxCols*h.charW-code, 0)
 	path := h.f.cf.Path
 	s.git.gdHScroll[path] = min(max(s.git.gdHScroll[path]+ev.DX, 0), limit) // a frame follows an event the handler takes
 	return true
@@ -373,7 +374,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 		if m.Item(T(c, "Copy Path")).Chosen() {
 			s.copyToClipboard(cf.Path)
 		}
-		if m.Item(T(c, "Viewed")).Checked(viewed).Chosen() {
+		if m.Item(toggleLabel(viewed, N("Mark as Viewed"), N("Mark as Not Viewed"))).Chosen() {
 			s.gdSetViewed(f, !viewed)
 		}
 		m.Separator()
@@ -459,7 +460,7 @@ func (s *Shell) gdFileHeader(c *ui.Context, pal *gdPalette, idx int, f *gdFile) 
 			if cp.Clicked() {
 				s.copyToClipboard(cf.Path)
 			}
-			open := gdIconButton(c, iconOpen, T(c, "Open in Editor")).Disabled(cf.Status == gitworkbench.StatusDeleted)
+			open := gdIconButton(c, iconEditor, T(c, "Open in Editor")).Disabled(cf.Status == gitworkbench.StatusDeleted)
 			if cf.Status == gitworkbench.StatusDeleted {
 				tipped(c, open, T(c, "Deleted files cannot be opened"))
 			}
@@ -864,10 +865,20 @@ func (s *Shell) gdLineSpans(f *gdFile, ls gdLineSide, sd gdSide, pal *gdPalette,
 func gdBlend(base, over ui.Color) ui.Color { return over.Over(base) }
 
 // openFileInEditor opens the file through argv, never a shell string
-// (GWB-194). Falls back silently when no editor is configured.
+// (GWB-194), in the editor Settings → Editor → "Open in… editor" names — the
+// same one the title band's Open in… menu lists first (the first installed
+// editor when none is chosen). With no editor installed it falls back to the
+// system's text editor.
 func (s *Shell) openFileInEditor(relPath string) {
 	full := joinRepoPath(s.gitRoot(), relPath)
 	if full == "" {
+		return
+	}
+	if editors := s.openInEditorChoices(s.openInSnapshot().editors); len(editors) > 0 {
+		if err := openInWith(editors[0], full); err != nil {
+			slog.Warn("open in editor failed", "err_class", errClass(err))
+			s.status = tNow("Open in editor failed")
+		}
 		return
 	}
 	s.openExternalPath(full)
@@ -946,7 +957,7 @@ func (s *Shell) gdLayoutControl(c *ui.Context) {
 			label string
 			svg   *ui.SVG
 		}{{T(c, "Split"), iconSplit}, {T(c, "Unified"), iconUnified}} {
-			seg := tipped(c, segmentFace(c, tabs, i, i == chosen, mode.label), mode.label)
+			seg := tipped(c, segmentFaceIcon(c, tabs, i, i == chosen, mode.label), mode.label)
 			col := k.iconMuted
 			if i == chosen || seg.Hovered() {
 				col = k.text

@@ -35,7 +35,28 @@ func contentColumn(c *ui.Context, maxWidth float32, body func()) {
 func segmentedTrack(c *ui.Context, tabs ui.SegmentedParts, label string) {
 	t := c.Theme()
 	tabs.Track.Label(label).AlignItems(ui.Stretch).Shrink(0).Padding(t.Space(0.5)).Gap(t.Space(0.5)).
-		Radius(t.Radius).Background(t.Surface).Border(1, t.Border)
+		Radius(t.Radius).Background(segmentTrackFill(t)).Border(1, t.Border)
+}
+
+// segmentTrackFill is the groove the chosen chip is raised from. On the dark
+// theme it is the surface; on the light one a white track under a page-colored
+// chip was two near-identical whites (2026-12-09, user report: the chosen tab
+// "is too close to the others"), so the groove is a step grayer and the chip
+// white.
+func segmentTrackFill(t *ui.Theme) ui.Color {
+	if t.Dark {
+		return t.Surface
+	}
+	return ui.Hex("#e9e9ed")
+}
+
+// segmentChip is the chosen segment's face over segmentTrackFill: white with a
+// soft shadow on light paper, the pressed surface on dark.
+func segmentChip(t *ui.Theme) ui.Color {
+	if t.Dark {
+		return t.SurfacePressed
+	}
+	return t.Surface
 }
 
 func segmentFace(c *ui.Context, tabs ui.SegmentedParts, i int, chosen bool, label string) ui.Element {
@@ -46,20 +67,48 @@ func segmentFace(c *ui.Context, tabs ui.SegmentedParts, i int, chosen bool, labe
 // for a switch whose segments carry a count beside the label and need the
 // narrower end of the same face.
 func segmentFacePadded(c *ui.Context, tabs ui.SegmentedParts, i int, chosen bool, label string, padX float32) ui.Element {
+	return segmentFaceBox(c, tabs, i, chosen, label, c.Theme().Space(1), padX)
+}
+
+// segmentFaceIcon is the face of an icon-only segment: the same chip, a step
+// shorter, so a pair of icons beside a card header does not crowd the card
+// (the Split | Unified switch above the diff, 2026-12-09 user report).
+func segmentFaceIcon(c *ui.Context, tabs ui.SegmentedParts, i int, chosen bool, label string) ui.Element {
 	t := c.Theme()
-	seg := tabs.Segment(i).Padding(t.Space(1), padX).Gap(Spacing().S).
+	return segmentFaceBox(c, tabs, i, chosen, label, t.Space(0.5), t.Space(3))
+}
+
+// segmentFaceBox is the one face; the named variants above only choose its
+// padding.
+func segmentFaceBox(c *ui.Context, tabs ui.SegmentedParts, i int, chosen bool, label string, padY, padX float32) ui.Element {
+	t := c.Theme()
+	seg := tabs.Segment(i).Padding(padY, padX).Gap(Spacing().S).
 		Radius(t.Radius - t.Space(0.5)).AlignItems(ui.Center).Label(label)
 	switch {
 	case chosen:
-		chip := t.Background
-		if t.Dark {
-			chip = t.SurfacePressed
-		}
-		seg.Background(chip).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.12))
+		seg.Background(segmentChip(t)).Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, segmentChipShadow(t)))
 	case seg.Hovered():
-		seg.Background(t.SurfaceHover)
+		seg.Background(segmentHoverFill(t))
 	}
 	return seg
+}
+
+// segmentChipShadow is the chip's lift: stronger on light paper, where the
+// chip's edge is all that sets it apart.
+func segmentChipShadow(t *ui.Theme) float32 {
+	if t.Dark {
+		return 0.12
+	}
+	return 0.22
+}
+
+// segmentHoverFill is the wash under the pointer on an unchosen segment: a
+// translucent ink, so it reads on the groove in both themes.
+func segmentHoverFill(t *ui.Theme) ui.Color {
+	if t.Dark {
+		return t.SurfaceHover
+	}
+	return ui.RGBA(0, 0, 0, 0.06)
 }
 
 // The sidebar has no fill of its own — the window's vibrancy shows through it —
@@ -106,7 +155,14 @@ func materialSegmentFacePadded(c *ui.Context, tabs ui.SegmentedParts, i int, cho
 	t := c.Theme()
 	seg := tabs.Segment(i).Padding(t.Space(1), padX).Gap(Spacing().S).
 		Radius(t.Radius - t.Space(0.5)).AlignItems(ui.Center).Label(label)
-	return seg, materialFace(c, seg, chosen)
+	ink := materialFace(c, seg, chosen)
+	if chosen && !t.Dark && !seg.Pressed() {
+		// On the light sidebar the chosen segment's 6% wash is the hover
+		// wash's twin (5%); the strong wash (11%) is still a wash — not paper,
+		// the sidebar has none — and reads as chosen.
+		seg.Background(designTokens(false).SidebarSelectStrong)
+	}
+	return seg, ink
 }
 
 // materialNavGroup is a column of materialNavRows: a radio group on the

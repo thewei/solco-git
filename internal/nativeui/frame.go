@@ -446,7 +446,7 @@ func (s *Shell) filesActionItems(m *ui.Menu) {
 		s.filesNewFolder(s.rightPanel.currentRoot)
 	}
 	m.Separator()
-	if m.Item(tNow("Show Ignored Files")).Checked(s.rightPanel.showIgnored).Chosen() {
+	if m.Item(toggleLabel(s.rightPanel.showIgnored, N("Show Ignored Files"), N("Hide Ignored Files"))).Chosen() {
 		s.rightPanel.showIgnored = !s.rightPanel.showIgnored
 		s.filesSearchChanged()
 	}

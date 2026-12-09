@@ -52,7 +52,7 @@ func (s *Shell) gdChangedTreeList(c *ui.Context, pal *gdPalette, rows []gitworkb
 			return
 		}
 		s.renderChangesRow(c, pal, rows[i], state, pane, choice, filter, onClick)
-	}).Grow(1).MinHeight(0).Padding(3, sidebarGutter)
+	}).Grow(1).MinHeight(0).Padding(3, sidebarGutter, marqueeStrip, sidebarGutter)
 	c.SetTheme(real)
 	// SetTheme also resets the window root's background to the theme canvas,
 	// which silently switched the sidebar's vibrancy off whenever a changes
@@ -70,6 +70,9 @@ func (s *Shell) gdChangedTreeList(c *ui.Context, pal *gdPalette, rows []gitworkb
 		}
 	}
 	s.changesKeys(list, rows, state, selected, choice, onClick)
+	if choice != nil {
+		s.changesMarquee(c, list, rows, state, choice)
+	}
 	s.enterDiffFrom(list, state)
 	s.restoreListFocus(c, state)
 	s.keyScope = &changesScope{pane: pane, rows: rows, selected: *selected, choice: choice}
@@ -253,10 +256,17 @@ rowPainted:
 			}
 		})
 	})
+	if choice != nil {
+		s.marqueeNote(state, node.Path, r.Bounds())
+	}
 	// Directory disclosure is independent of List.Changed: selecting the
 	// same directory twice does not change selection, so the old handler
-	// could never reliably reopen a collapsed folder.
-	if node.Dir && r.Clicked() {
+	// could never reliably reopen a collapsed folder. RowClicked, not
+	// Clicked: Clicked made the folder's own element take the press, so a drag
+	// that began on a folder never reached the list's DragSelect (2026-12-09);
+	// RowClicked leaves the press to the row, which chooses, drags and
+	// extends, and reports the plain click that discloses.
+	if node.Dir && r.RowClicked() {
 		onClick(row)
 	}
 	if node.Dir && !s.gdReviewingCommit() && (pane == gdViewUnstaged || pane == gdViewStaged) {

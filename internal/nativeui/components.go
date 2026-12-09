@@ -100,6 +100,20 @@ func (s *Shell) sidebarRowHeight() float32 {
 	}
 }
 
+// toggleLabel words a menu entry for an on/off setting as the action it takes
+// next ("Hide X" while X shows, "Show X" while it is hidden), translated now.
+// A check mark would do the same job, but one checkable item makes the whole
+// menu reserve a column at its left edge for the marks, so every other entry
+// sits a step in from the edge (2026-12-09, user report on the Actions menu).
+// Only a menu made of checkable entries alone (the table's column picker, the
+// Tracking list) may use Checked.
+func toggleLabel(on bool, whenOff, whenOn string) string {
+	if on {
+		return tNow(whenOn)
+	}
+	return tNow(whenOff)
+}
+
 var (
 	menuIconMu sync.Mutex
 	menuIcons  = map[*ui.SVG]ui.MenuIcon{}

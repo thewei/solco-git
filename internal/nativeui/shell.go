@@ -148,6 +148,8 @@ type Shell struct {
 	stagedSelected   int
 	stagedChoice     ui.Selection[string]
 	stagedPaneHeight float32
+	// marquees is each changes list's rubber band (changes_marquee.go).
+	marquees map[*ui.ListState]*changesMarquee
 	// stagedPaneSized is true once the user has dragged the divider: from then
 	// the Staged list stands at that height, not at its rows'. stagedPaneShown
 	// is the height it was laid out at last frame, the base of the next drag.

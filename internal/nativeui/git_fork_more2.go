@@ -211,7 +211,7 @@ func (s *Shell) worktreeMenu(m *ui.Menu, wt gitworkbench.Worktree, main bool) {
 		s.copyToClipboard(wt.Path)
 	}
 	if !wt.Bare && m.Item(tNow("Reveal in Finder")).Chosen() {
-		s.openExternalPath(wt.Path)
+		s.openExternalPathParent(wt.Path)
 	}
 	if !main {
 		m.Separator()

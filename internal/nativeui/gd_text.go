@@ -99,17 +99,47 @@ func gdExpandTabs(s string, col int) (string, int) {
 	return b.String(), col
 }
 
-// gdColumns returns how many columns a line takes, tabs expanded.
-func gdColumns(s string) int {
-	col := 0
+// gdWideCols is how many monospace columns one wide glyph (CJK, fullwidth,
+// emoji) takes. The code font has no such glyphs, so the system falls back to
+// a face one em wide: about 1.67 of a 0.6 em column. 1.7 errs on the side of
+// reaching the end of the line rather than stopping short of it.
+const gdWideCols float32 = 1.7
+
+// gdColumns returns how many columns a line takes, tabs expanded and wide
+// glyphs counted at their real width (a count of runes cut CJK lines short).
+func gdColumns(s string) float32 {
+	var col float32
 	for _, r := range s {
-		if r == '\t' {
-			col += gdTabWidth - col%gdTabWidth
-		} else {
+		switch {
+		case r == '\t':
+			col += float32(gdTabWidth) - float32(int(col)%gdTabWidth)
+		case gdIsWide(r):
+			col += gdWideCols
+		default:
 			col++
 		}
 	}
 	return col
+}
+
+// gdIsWide reports whether the rune is drawn about an em wide: CJK
+// ideographs, kana, Hangul, fullwidth forms and CJK punctuation, emoji.
+func gdIsWide(r rune) bool {
+	switch {
+	case r < 0x1100:
+		return false
+	case r >= 0x1100 && r <= 0x115F, // Hangul Jamo
+		r >= 0x2E80 && r <= 0xA4CF, // CJK radicals .. Yi (incl. kana, punctuation)
+		r >= 0xAC00 && r <= 0xD7A3, // Hangul syllables
+		r >= 0xF900 && r <= 0xFAFF, // CJK compatibility ideographs
+		r >= 0xFE30 && r <= 0xFE6F, // CJK compatibility forms
+		r >= 0xFF00 && r <= 0xFF60, // fullwidth forms
+		r >= 0xFFE0 && r <= 0xFFE6,
+		r >= 0x1F300 && r <= 0x1FAFF, // emoji and pictographs
+		r >= 0x20000 && r <= 0x3FFFD: // CJK extensions
+		return true
+	}
+	return false
 }
 
 // gdCompact writes a count briefly: 999, 1.2k, 15k, 1.2m.

@@ -415,13 +415,13 @@ func (s *Shell) gitCommitReview(c *ui.Context) {
 			})
 			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 				if s.treeAt() {
-					ui.Row(c).FillWidth().Padding(6, 12, 0).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).FillWidth().Padding(6, 12, 6).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 						s.gitFilePaneToggle(c)
 					})
 					s.commitTreeFileView(c)
 					return
 				}
-				ui.Row(c).FillWidth().Padding(6, 12, 0).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
+				ui.Row(c).FillWidth().Padding(6, 12, 6).Gap(Spacing().S).AlignItems(ui.Center).Children(func() {
 					s.gitFilePaneToggle(c)
 					ui.Spacer(c)
 					s.gdLayoutControl(c)

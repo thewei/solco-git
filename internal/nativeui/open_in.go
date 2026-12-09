@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: internal/platform 的 OpenWith / OpenFolder / OpenPath / InstalledApps / XcodeProjects、git_fork_more2.go 的 commitWebRepo（远端的网页）、chrome_parts.go 的 headerActions 同款图标按钮、icons.go 的 iconShare
- * [OUTPUT]: 对外提供标题带上终端按钮右边的"Open in…"按钮（Shell.openInButton）与它的菜单（Shell.openInItems）：一个终端（设置里选的，否则系统 Terminal）、Open in Finder；分隔；仓库根上的一个 .xcworkspace / .xcodeproj 与一个编辑器（设置里选的，否则第一个已装的）；分隔；View <分支> on GitHub（当前分支在远端上就是分支页，否则 View <仓库> 是仓库页；远端不是网页托管则没有这一项；webBranchURL 按站点写 /tree/、/-/tree/、/src/）。菜单只放一个终端、一个编辑器以保持整洁，其余的在设置里换
+ * [OUTPUT]: 对外提供标题带上终端按钮右边的"Open in…"按钮（Shell.openInButton）与它的菜单（Shell.openInItems）：一个终端（设置里选的，否则系统 Terminal）、Open in Finder；分隔；仓库根上的一个 .xcworkspace / .xcodeproj 与一个编辑器（设置里选的，否则第一个已装的）；分隔；View <分支> on GitHub（当前分支在远端上就是分支页，否则 View <仓库> 是仓库页；远端不是网页托管则没有这一项；webBranchURL 按站点写 /tree/、/-/tree/、/src/）。菜单只放一个终端、一个编辑器以保持整洁，其余的在设置里换；`openFileInEditor`（文件头、右键菜单、E 键的“Open in Editor”）也用同一个编辑器（`openInEditorChoices(...)[0]`），没装任何编辑器才退回系统文本编辑器
  * [POS]: 仓库交给本机别的应用的唯一入口；探测（应用在不在、根上有没有 Xcode 工程）菜单打开时每帧都会重建，所以按时间缓存，不在 UI 线程上反复读磁盘；只用 argv 调 open，不拼 shell 串；菜单只列本机真有的
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

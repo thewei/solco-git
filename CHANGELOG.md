@@ -5,6 +5,27 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## Unreleased
+
+### New
+
+- Double-click a branch, remote branch or tag label in the Commits list to switch to it; right-click one for the same menu as in the sidebar, with Merge into Current, Rebase and the rest
+- Drag over the Unstaged and Staged lists to select several files or folders, starting from a folder row too, or from the blank space under the rows: a selection rectangle follows the pointer, Cmd adds to the choice, and the list scrolls near its edges
+
+### Fixed
+
+- Long lines with Chinese, Japanese or Korean text could not be scrolled sideways to their end in a diff
+- Open in Editor (a file's header, right-click menus, the E key) opens the editor chosen in Settings, the same one Open in… lists first
+- The Actions menu and the file menus left a blank strip at their left edge; the two on/off entries now read "Hide …" / "Show …" instead of carrying a check mark
+- The Split | Unified switch no longer touches the first file card
+- Reveal in Finder on a worktree shows the folder in Finder instead of opening it in a text editor
+
+### Improved
+
+- On the light theme the chosen tab of a Changes | Tree style switch stands out from the rest, in the sidebar too
+- Commit dots in the graph have a plain white ring instead of a blurry halo
+- Scripts panel: names line up on the left, the play triangle appears once, at the right of the row
+
 ## v0.9.0 — 2026-12-09
 
 ### New

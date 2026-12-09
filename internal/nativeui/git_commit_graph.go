@@ -292,6 +292,18 @@ func gitGraphColor(lane int) ui.Color {
 	return gitGraphPalette[lane]
 }
 
+// gitGraphDotRingW is the width of the plain ring around a commit's dot.
+const gitGraphDotRingW float32 = 1.5
+
+// gitGraphDotRing is the ring's color: white on paper, the near-white text
+// color on the dark theme, opaque in both so the dot's edge is crisp.
+func gitGraphDotRing(dark bool) ui.Color {
+	if dark {
+		return ui.Hex("#f5f5f5")
+	}
+	return ui.Hex("#ffffff")
+}
+
 // gitGraphGlyph draws one row of the graph in a column width wide. halo is the
 // row's own background (the paper with the selection or hover wash on it): a
 // wider stroke of it under every line separates crossing lanes and keeps the
@@ -299,6 +311,7 @@ func gitGraphColor(lane int) ui.Color {
 // alone — a filtered list is not a history, so wires between rows that are no
 // longer neighbours would lead nowhere.
 func gitGraphGlyph(c *ui.Context, row gitGraphRow, lanes int, width float32, halo ui.Color, dotOnly bool) {
+	ring := gitGraphDotRing(c.Theme().Dark)
 	ui.Box(c).Width(width).Height(gitGraphRowH).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
 		sc := p.Scale()
 		if sc <= 0 {
@@ -370,11 +383,13 @@ func gitGraphGlyph(c *ui.Context, row gitGraphRow, lanes int, width float32, hal
 				p.StrokePath(path, wireW, gitGraphColor(pipe.color))
 			}
 		}
-		// The dot sits on top of the lines it joins, ringed by the halo.
+		// The dot sits on top of the lines it joins, in a plain opaque ring
+		// (gitGraphDotRing): a translucent ring of the row's wash read as a
+		// blurry glow around it (2026-12-09, user report).
 		radius := min(4.5, max(3, pitch*0.28))
 		cx := laneX(pos)
-		disc := ui.Rect{X: cx - radius, Y: midY - radius, W: 2 * radius, H: 2 * radius}
-		p.Fill(disc, gitGraphColor(row.color), radius)
-		p.Stroke(disc, halo.Alpha(0.75), radius, 1)
+		outer := radius + gitGraphDotRingW
+		p.Fill(ui.Rect{X: cx - outer, Y: midY - outer, W: 2 * outer, H: 2 * outer}, ring, outer)
+		p.Fill(ui.Rect{X: cx - radius, Y: midY - radius, W: 2 * radius, H: 2 * radius}, gitGraphColor(row.color), radius)
 	})
 }

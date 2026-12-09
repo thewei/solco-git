@@ -286,11 +286,17 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 				graphW = gitGraphDotsWidth(view.lanes, 1)
 			}
 			gitGraphGlyph(c, graph, view.lanes, graphW, halo, flat)
-			gitCommitChips(c, chipIndex.chips(cm, hiddenRefs), ref, func(chip gitChip) {
+			gitCommitChips(c, chipIndex.chips(cm, hiddenRefs), ref, chipActions{
 				// A chip opens its commit and shows where its ref lives in
 				// the sidebar.
-				s.reviewCommit(cmp.Or(chip.review, cm.Hash))
-				s.revealInSidebar(chip.target)
+				click: func(chip gitChip) {
+					s.reviewCommit(cmp.Or(chip.review, cm.Hash))
+					s.revealInSidebar(chip.target)
+				},
+				// Double click switches to that ref; right click is the ref's
+				// own menu, the one the sidebar's row of it has.
+				double: func(chip gitChip) { s.chipRefAction(chip, cm.Hash, cm.Subject) },
+				menu:   func(m *ui.Menu, chip gitChip) { s.chipRefMenu(c, m, chip) },
 			})
 			gitCommitSubject(c, cm.Subject, subjectColor, tokenMatchRanges(cm.Subject, s.gitCommitFilter))
 			if !flat && fold.foldable(cm.Hash) {
