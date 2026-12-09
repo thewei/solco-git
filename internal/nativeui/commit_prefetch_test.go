@@ -9,6 +9,7 @@ package nativeui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -50,8 +51,13 @@ func TestClickingACommitBeingReadAheadWaitsForIt(t *testing.T) {
 	if sh.git.commitHash != hash || sh.git.commitSnap != nil {
 		t.Fatalf("the review waits: hash=%q snap=%v", sh.git.commitHash, sh.git.commitSnap != nil)
 	}
-	if reads := log.Entries(sh.git.root, true); len(reads) != 0 {
-		t.Fatalf("a second read was started for a commit already being read: %d commands", len(reads))
+	// Other reads may run meanwhile (the review's neighbours, the file tree of
+	// the working copy, a file's text at this commit for the open pane); only
+	// one that reads the commit itself would be a second read.
+	for _, e := range log.Entries(sh.git.root, true) {
+		if slices.ContainsFunc(e.Args, func(a string) bool { return strings.Contains(a, hash) && !strings.HasPrefix(a, hash+":") }) {
+			t.Fatalf("a second read was started for a commit already being read: %v", e.Args)
+		}
 	}
 	p := plainCommitReader(sh.git.runner)(sh.git.root, hash)
 	if p.err != nil || p.snap == nil {
