@@ -61,9 +61,55 @@ func TestInstallCLIToolSaysWhereAndWhetherItIsOnPATH(t *testing.T) {
 		return platform.CLIStatus{InstallPath: "/Users/me/.local/bin/solco-git", InPath: false}, nil
 	}
 	stubCLISeams(t, func() (string, error) { return "/x", nil }, linkOffPath)
+	stubTerminalPath(t, false, true)
 	w.installCLITool()
 	if !strings.Contains(w.toast, "/Users/me/.local/bin") || !strings.Contains(w.toast, "not on your PATH") {
 		t.Errorf("off-PATH toast %q", w.toast)
+	}
+}
+
+func stubTerminalPath(t *testing.T, has, known bool) {
+	t.Helper()
+	old := terminalHas
+	terminalHas = func(string) (bool, bool) { return has, known }
+	t.Cleanup(func() { terminalHas = old })
+}
+
+// The app's own PATH is launchd's: a folder missing from it is judged by the
+// PATH a terminal starts with (2026-12-09: ~/.local/bin was "not on your
+// PATH" for people whose terminal had it).
+func TestInstallCLIToolJudgesThePATHByTheTerminalsNotTheApps(t *testing.T) {
+	link := func(string) (platform.CLIStatus, error) {
+		return platform.CLIStatus{InstallPath: "/Users/me/.local/bin/solco-git", InPath: false}, nil
+	}
+	cases := []struct {
+		name       string
+		has, known bool
+		want, not  string
+	}{
+		{"terminal has it", true, true, "Try: solco-git", "not on your PATH"},
+		{"terminal does not", false, true, "not on your PATH yet", "Try:"},
+		{"could not ask", false, false, "does not find it", "not on your PATH"},
+	}
+	for _, c := range cases {
+		w, _ := newTestWindow(t)
+		stubCLISeams(t, func() (string, error) { return "/x", nil }, link)
+		stubTerminalPath(t, c.has, c.known)
+		w.installCLITool()
+		if !strings.Contains(w.toast, c.want) || strings.Contains(w.toast, c.not) {
+			t.Errorf("%s: toast %q, want %q and not %q", c.name, w.toast, c.want, c.not)
+		}
+	}
+}
+
+func TestInstallCLIToolFromADiskImageSaysToMoveTheApp(t *testing.T) {
+	w, _ := newTestWindow(t)
+	stubCLISeams(t,
+		func() (string, error) { return "/Volumes/Solco Git/Solco Git.app/Contents/Resources/solco-git", nil },
+		func(string) (platform.CLIStatus, error) { return platform.CLIStatus{}, platform.ErrUnstableLocation })
+	w.installCLITool()
+	if !strings.Contains(w.toast, "Applications folder") || strings.Contains(w.toast, "Could not install") {
+		t.Errorf("toast %q", w.toast)
 	}
 }
 
