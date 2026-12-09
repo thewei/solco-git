@@ -5,17 +5,20 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
-## Unreleased
+## v0.9.0 — 2026-12-09
 
 ### New
 
 - `solco-git commit` in a terminal: once AI Commit is on, it writes the message from the staged changes with the same settings and key, says what is sent and where before the first request, and commits (`-a` takes every change, `-y` skips the questions, `-n` only prints the message, `-m` writes your own)
 - A running-services count on the Terminal button: a dev server in a tab counts as one, a blank terminal does not, and it keeps counting while the terminal is folded away
 - Commits can be filtered to a single branch, remote branch or tag from the Branch drop-down
-- Open in… lists your chosen terminal and editor first (Settings → Terminal and Settings → Editor), and View on GitHub opens the page of the current branch
+- The Path field in the Filters panel offers the repository's folders and files as you type, like the Author and Path drop-downs next to it
+- Open in… keeps to one terminal and one editor, so the menu stays short: pick which ones in Settings → Terminal and Settings → Editor. View on GitHub opens the page of the current branch
 
 ### Improved
 
+- ⌘P search in Commits is instant: it looks through the commits already loaded (subject, author, branch and tag names, date, hash) instead of asking Git, and the footer says how many it searched; commits further back than the loaded ones are not searched
+- The counts on the ⌘P tabs are badges, like the ones on Push and Pull
 - Opening a commit is much faster: fewer Git processes per commit, a larger cache, and the next commits are read ahead in the direction you are moving
 - Commits show the exact time (2026-12-09 14:32) instead of "5m ago"
 
