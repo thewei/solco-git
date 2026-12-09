@@ -2,17 +2,15 @@ package nativeui
 
 /**
  * [INPUT]: quick_open.go 的 quickOpenState / quickOpenSync / quickLaunch 浮层、highlight.go 的命中范围、solco-gitkit 的 Runner.SearchCommits / CommitMessage、s.git 里已读入的分支 / 远程分支 / 标签 / 提交、git_graph_refs.go 的 locateRef / revealCommit、git_commit_chips.go 的 revealInSidebar
- * [OUTPUT]: 搜索中心的 Commits 与 Branches & tags 两个标签（2026-12-07 设计稿 app-search）：Commits 由 Git 自己在整个图谱里按说明（逐词）/ 作者 / 哈希前缀找（"#abc" 只按哈希、"@ann" 只按作者；空输入列已读入的最新提交），Branches & tags 在已读入的本地分支、远程分支、标签里按名字找（子序列兜底，当前分支排最前）；每一处命中都在它被找到的地方高亮（哈希、说明、作者、分支名）；右侧预览：提交显示作者 / 时间 / 完整说明（命中高亮）、引用显示种类、完整名与它指向的提交（作者 / 时间 / 说明，后台读）；↵ 在 Commits 里选中该提交、在引用上定位到它指向的提交并在侧栏展开该行；↑↓ 选、esc 关
- * [POS]: 与 Files / Code 同一个浮层、同一个 quickOpenState（切标签保留输入）；匹配与排序的规则在 gitkit（提交）和这里（引用），渲染只做"命中在哪里"；提交数超过上限时如实说"最新 N 条"，不假装是全部
+ * [OUTPUT]: 搜索中心的 Commits 与 Branches & tags 两个标签（2026-12-07 设计稿 app-search）：Commits 在图谱已读入的提交里按说明 / 作者 / 分支或标签名 / 日期 / 哈希前缀找，每个词都要在某个字段里出现（"#abc" 只按哈希、"@ann" 只按作者；空输入列已读入的最新提交），不问 Git、按键即出，规则见 quick_commit_search.go，Branches & tags 在已读入的本地分支、远程分支、标签里按名字找（子序列兜底，当前分支排最前）；每一处命中都在它被找到的地方高亮（哈希、说明、作者、分支名）；右侧预览：提交显示作者 / 时间 / 完整说明（命中高亮）、引用显示种类、完整名与它指向的提交（作者 / 时间 / 说明，后台读）；↵ 在 Commits 里选中该提交、在引用上定位到它指向的提交并在侧栏展开该行；↑↓ 选、esc 关
+ * [POS]: 与 Files / Code 同一个浮层、同一个 quickOpenState（切标签保留输入）；提交的匹配在 quick_commit_search.go、引用的在这里，渲染只做"命中在哪里"；只搜已读入的那一段，页脚如实写"搜了最新 N 条"，不假装是整张历史
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import (
 	"context"
-	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/thewei/solco-gitkit/gitworkbench"
@@ -30,6 +28,8 @@ type quickCommitRow struct {
 	subjectHL [][2]int
 	authorHL  [][2]int
 	hashHL    [][2]int // in c.Short
+	ref       string   // a branch or tag of the commit the query matched (when nothing else shows it)
+	refHL     [][2]int // in ref
 	exact     bool     // the query is a hash prefix and this commit's hash starts with it
 }
 
@@ -88,7 +88,9 @@ func quickCommitRowFor(cm gitworkbench.CommitInfo, query string) quickCommitRow 
 }
 
 // quickCommitsSync fills the Commits tab: the loaded latest commits for an
-// empty query, otherwise what Git finds in the whole history after a pause.
+// empty query, otherwise the loaded commits that answer it. Nothing is asked
+// of Git — the graph already holds every field searched — so the rows are
+// there in the same frame as the keystroke.
 func (w *Window) quickCommitsSync(sh *Shell, qo *quickOpenState, query string) {
 	g := sh.git
 	if g == nil || g.runner == nil || g.root == "" {
@@ -105,45 +107,8 @@ func (w *Window) quickCommitsSync(sh *Shell, qo *quickOpenState, query string) {
 		qo.total = len(qo.commits)
 		return
 	}
-	gen := qo.gen.Load()
-	ctx, cancel := context.WithTimeout(context.Background(), gitworkbench.ReadTimeout*2)
-	qo.cancel = cancel
-	qo.loading = true
-	runner, root, hidden := g.runner, g.root, slices.Clone(sh.graphHiddenList())
-	apply := func(cs []gitworkbench.CommitInfo, err error) {
-		if gen != qo.gen.Load() {
-			return
-		}
-		qo.loading = false
-		if err != nil {
-			qo.note = gitFailureText(err)
-			return
-		}
-		for _, cm := range cs {
-			qo.commits = append(qo.commits, quickCommitRowFor(cm, query))
-		}
-		qo.total = len(cs)
-		qo.capped = len(cs) >= quickCommitLimit
-	}
-	run := func() ([]gitworkbench.CommitInfo, error) {
-		return runner.SearchCommits(ctx, root, query, hidden, quickCommitLimit)
-	}
-	if w.win == nil {
-		cs, err := run()
-		cancel()
-		apply(cs, err)
-		return
-	}
-	go func() {
-		defer cancel()
-		select {
-		case <-time.After(filesSearchDebounce):
-		case <-ctx.Done():
-			return
-		}
-		cs, err := run()
-		w.onUI(func() { apply(cs, err) })
-	}()
+	qo.commits, qo.total = quickCommitHits(g.commits, query, quickCommitLimit)
+	qo.capped = qo.total > len(qo.commits)
 }
 
 // refMatch ranks name for a query: every word must occur in it, as a prefix (0),
@@ -459,6 +424,8 @@ func (w *Window) quickGraphBody(c *ui.Context, q *quickLaunch, k *gorexColors) {
 		status = tNowf("The latest {0} loaded commits", itoa(n))
 	case commits && qo.capped:
 		status = tNowf("The newest {0} matches", itoa(n))
+	case commits && sh.git != nil:
+		status = tNowf("Searched the latest {0} loaded commits", itoa(len(sh.git.commits)))
 	case !commits && qo.total > n:
 		status = tNowf("Showing {0} of {1}", itoa(n), itoa(qo.total))
 	}
@@ -494,6 +461,10 @@ func (w *Window) quickCommitRowView(c *ui.Context, row *quickCommitRow, selected
 			FontSize(Typography().Section).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).PassThrough()
 		if row.exact {
 			statusPill(c, T(c, "exact"), ToneInfo)
+		}
+		if row.ref != "" { // the branch or tag the query matched
+			ui.RichText(c, markedSpans(row.ref, 0, len(row.ref), row.refHL, mark)...).
+				FontSize(Typography().Caption).TextColor(t.Accent).SingleLine().Ellipsis("…").Shrink(1).MaxWidth(110).PassThrough()
 		}
 		ui.RichText(c, markedSpans(row.c.Author, 0, len(row.c.Author), row.authorHL, mark)...).
 			FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MaxWidth(110).PassThrough()

@@ -3,11 +3,12 @@ package nativeui
 /**
  * [INPUT]: quick_search.go、quick_open.go、真实临时仓库（三个提交、feature / release/2026 分支、v1.0 标签）、headless ui.Tester
  * [OUTPUT]: 搜索中心 Commits 与 Branches & tags 标签的合同：空输入列已读入的最新提交；说明逐词命中并标出命中位置、"#哈希前缀"只按哈希、"@作者"只按作者、"#"里写说明不命中；右侧预览读出完整说明；↵ 选中该提交并切到 Commits；引用按名字（前缀 / 子序列）找、当前分支排最前、含标签与远程之外的分支；↵ 在侧栏展开该行并选中它指向的提交
- * [POS]: 2026-12-07 搜索中心的防线；匹配规则在 gitkit（SearchCommits），这里只钉"面板把它接对了"
+ * [POS]: 2026-12-07 搜索中心的防线；匹配规则在 quick_commit_search.go，这里只钉"面板把它接对了"
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -187,7 +188,9 @@ func TestQuickSearchTabsKeepTheQueryAcrossTheNewTabs(t *testing.T) {
 	if w.quick.tab != quickTabCommits || w.quick.query != "main" {
 		t.Fatalf("switching keeps the words: tab=%d query=%q", w.quick.tab, w.quick.query)
 	}
-	if got := commitSubjects(w.quick.qo); len(got) != 1 || got[0] != "Add main" {
+	// "main" is in the subject of one commit and the branch that sits on another.
+	got := commitSubjects(w.quick.qo)
+	if len(got) != 2 || !slices.Contains(got, "Add main") || !slices.Contains(got, "Document Add") {
 		t.Errorf("the same words, another place to look: %q", got)
 	}
 }

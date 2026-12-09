@@ -43,7 +43,7 @@ func segmentTabs(c *ui.Context, name string, chosen *int, items []segmentTab, ba
 				ui.Text(c, tab.label).SingleLine().TextColor(ink)
 				if badge != nil {
 					if n := badge(i); n > 0 {
-						ui.Text(c, itoa(n)).FontSize(Typography().BodySmall).TextColor(sidebarMuted(t)).SingleLine()
+						neutralCountBadge(c, itoa(n))
 					}
 				}
 			})

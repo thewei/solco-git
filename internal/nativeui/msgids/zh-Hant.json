@@ -1576,5 +1576,6 @@
   "The editor the Open in… menu lists first. Automatic is the first one found on this Mac.": "「開啟方式…」選單裡排在最前的編輯器。自動 = 這台 Mac 上找到的第一個。",
   "The terminal the Open in… menu lists first. System default is macOS's Terminal.": "「開啟方式…」選單裡排在最前的終端機。系統預設是 macOS 內建的「終端機」。",
   "In a terminal": "在終端機裡",
-  "“solco-git commit” uses these settings to write the message and commit the staged changes; -n only prints the message.": "「solco-git commit」會使用這些設定來撰寫提交說明並提交已暫存的變更；加 -n 則只列印說明。"
+  "“solco-git commit” uses these settings to write the message and commit the staged changes; -n only prints the message.": "「solco-git commit」會使用這些設定來撰寫提交說明並提交已暫存的變更；加 -n 則只列印說明。",
+  "Searched the latest {0} loaded commits": "已搜尋最新已載入的 {0} 筆提交"
 }

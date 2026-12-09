@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: quick_launch.go 的 quickLaunch（tab / query）、quick_open.go 的 quickOpenState（kids 与各来源的行数）、ds_components.go 的 segmentedTrack / segmentFacePadded、tooltip.go 的 tipKeycaps
- * [OUTPUT]: 搜索中心的输入框与范围条（2026-12-07 设计稿 app-search）：quickSearchBox（输入框 + 空时右端的 esc 键帽）、quickScopeBar（输入框下的范围分段 All · Commits · Branches & tags · Files · Code · Repos，每段带命中数，右侧语法提示 # commit / @ author）、quickScopeCounts（命中数的来源：All 标签里四个来源都已知，其它标签只知道自己这一个）、quickNextScope（⇥ / ⇧⇥ 轮换范围）、quickResultsLine（底栏右端的 "N results"）
+ * [OUTPUT]: 搜索中心的输入框与范围条（2026-12-07 设计稿 app-search）：quickSearchBox（输入框 + 空时右端的 esc 键帽）、quickScopeBar（输入框下的范围分段 All · Commits · Branches & tags · Files · Code · Repos，每段的命中数是 neutralCountBadge 角标（每段留足角标的高度，有无数字条带都不变高），右侧语法提示 # commit / @ author）、quickScopeCounts（命中数的来源：All 标签里四个来源都已知，其它标签只知道自己这一个）、quickNextScope（⇥ / ⇧⇥ 轮换范围）、quickResultsLine（底栏右端的 "N results"）
  * [POS]: 三个搜索体（All / Commits+Refs / Files+Code）和 Repos 体共用；输入框在上、范围条在下，与设计稿同序；提示只写已实现的语法（# 与 @），"/ path" 与 "> action" 不在这里画
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -81,10 +81,12 @@ func (w *Window) quickScopeBar(c *ui.Context, q *quickLaunch) bool {
 		segmentedTrack(c, tabs, T(c, "Quick open"))
 		tabs.Track.Children(func() {
 			for i, name := range names {
-				segmentFacePadded(c, tabs, i, i == chosen, name, t.Space(2)).Children(func() {
+				// The badge is 16 high: every tab holds that much, with or
+				// without a number, so the strip never changes height.
+				segmentFacePadded(c, tabs, i, i == chosen, name, t.Space(2)).MinHeight(16 + 2*t.Space(1)).Children(func() {
 					ui.Text(c, name).SingleLine()
 					if known[i] {
-						ui.Text(c, itoa(counts[i])).FontSize(Typography().Caption).TextColor(t.TextMuted).SingleLine()
+						neutralCountBadge(c, itoa(counts[i]))
 					}
 				})
 			}
