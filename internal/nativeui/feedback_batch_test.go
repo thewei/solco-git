@@ -363,3 +363,31 @@ func TestRubberBandFromTheStripUnderALongList(t *testing.T) {
 		t.Errorf("the last row is under the band's start: %v", chosenPaths(&sh.unstagedChoice))
 	}
 }
+
+// The graph's commit dots are plain discs: no ring, no glow. On the dark theme
+// the paper is dark, so any near-white pixel in the graph column is a ring.
+func TestGraphDotsHaveNoRing(t *testing.T) {
+	root := historyRepo(t, "dot-ring", 5)
+	w, pump := newTestWindow(t)
+	tt := newTester(w, 1280, 800, true)
+	sh := openAndLoad(t, w, pump, root)
+	sh.showGitCommits()
+	pump.until(t, "the commit list", func() bool { return len(sh.git.commits) > 0 })
+	settle(tt, pump, 4)
+	subject, ok := tt.Find("c3")
+	if !ok {
+		t.Fatalf("no commit row: %q", tt.Texts())
+	}
+	img := tt.Image()
+	bright := 0
+	for y := int(subject.Y) - 40; y < int(subject.Y)+40; y++ {
+		for x := int(subject.X) - 64; x < int(subject.X)-6; x++ {
+			if r, g, b, _ := img.At(x, y).RGBA(); r>>8 > 0xe0 && g>>8 > 0xe0 && b>>8 > 0xe0 {
+				bright++
+			}
+		}
+	}
+	if bright > 0 {
+		t.Errorf("%d near-white pixels in the graph column: the dots wear a ring", bright)
+	}
+}

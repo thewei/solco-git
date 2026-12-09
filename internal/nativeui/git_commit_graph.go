@@ -11,7 +11,7 @@ import (
 
 /**
  * [INPUT]: gitworkbench.CommitInfo 的哈希与父提交（日期序，父永远在子之后）、行的底色（给光晕用）
- * [OUTPUT]: gitHistoryGraph（每个提交一行的管道集布局：车道向左收拢）、gitGraphGlyph（VS Code 风格画法：两像素线 + 底色光晕、三次贝塞尔 S 弯、带环的圆点）、车道宽度与每行文字的起点
+ * [OUTPUT]: gitHistoryGraph（每个提交一行的管道集布局：车道向左收拢）、gitGraphGlyph（VS Code 风格画法：两像素线 + 底色光晕、三次贝塞尔 S 弯、无环无光晕的纯色圆点）、车道宽度与每行文字的起点
  * [POS]: Commits 列表的路线图：2026-11-12 起整体换成 TanGit / LazyGit 的画法（用户："整体换成 TanGit/LazyGit 风格，保留引用芯片与列，不留开关"），取代 Fork 式的直线车道
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  *
@@ -292,18 +292,6 @@ func gitGraphColor(lane int) ui.Color {
 	return gitGraphPalette[lane]
 }
 
-// gitGraphDotRingW is the width of the plain ring around a commit's dot.
-const gitGraphDotRingW float32 = 1.5
-
-// gitGraphDotRing is the ring's color: white on paper, the near-white text
-// color on the dark theme, opaque in both so the dot's edge is crisp.
-func gitGraphDotRing(dark bool) ui.Color {
-	if dark {
-		return ui.Hex("#f5f5f5")
-	}
-	return ui.Hex("#ffffff")
-}
-
 // gitGraphGlyph draws one row of the graph in a column width wide. halo is the
 // row's own background (the paper with the selection or hover wash on it): a
 // wider stroke of it under every line separates crossing lanes and keeps the
@@ -311,7 +299,6 @@ func gitGraphDotRing(dark bool) ui.Color {
 // alone — a filtered list is not a history, so wires between rows that are no
 // longer neighbours would lead nowhere.
 func gitGraphGlyph(c *ui.Context, row gitGraphRow, lanes int, width float32, halo ui.Color, dotOnly bool) {
-	ring := gitGraphDotRing(c.Theme().Dark)
 	ui.Box(c).Width(width).Height(gitGraphRowH).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
 		sc := p.Scale()
 		if sc <= 0 {
@@ -383,13 +370,11 @@ func gitGraphGlyph(c *ui.Context, row gitGraphRow, lanes int, width float32, hal
 				p.StrokePath(path, wireW, gitGraphColor(pipe.color))
 			}
 		}
-		// The dot sits on top of the lines it joins, in a plain opaque ring
-		// (gitGraphDotRing): a translucent ring of the row's wash read as a
-		// blurry glow around it (2026-12-09, user report).
+		// The dot sits on top of the lines it joins, plain: no ring and no glow
+		// around it (a translucent one read as blurry, a white one as a border
+		// that nobody asked for; 2026-12-09, user reports).
 		radius := min(4.5, max(3, pitch*0.28))
 		cx := laneX(pos)
-		outer := radius + gitGraphDotRingW
-		p.Fill(ui.Rect{X: cx - outer, Y: midY - outer, W: 2 * outer, H: 2 * outer}, ring, outer)
 		p.Fill(ui.Rect{X: cx - radius, Y: midY - radius, W: 2 * radius, H: 2 * radius}, gitGraphColor(row.color), radius)
 	})
 }

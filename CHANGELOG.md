@@ -5,6 +5,12 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## Unreleased
+
+### Improved
+
+- Commit dots in the graph are plain: the white ring around them is gone
+
 ## v0.10.0 — 2026-12-09
 
 ### New
