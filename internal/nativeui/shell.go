@@ -171,7 +171,10 @@ type Shell struct {
 	gitQuickSignOff bool
 	// commitPillOpen names the Commits head's value pill whose field shows ("author" or "path"), commitPillText what it holds.
 	commitPillOpen, commitPillText string
-	gitCommitFilesFilter           string
+	// commitPillSel is the candidate the arrows are on in that field's list (-1: the typed text); commitPathCache the path candidates built from the file index.
+	commitPillSel        int
+	commitPathCache      commitPathCache
+	gitCommitFilesFilter string
 	// The file navigator closes by itself in a narrow center; the user's say
 	// over it is kept per width class (see gitFilePaneOpen).
 	gitFilePaneOpenNarrow bool
