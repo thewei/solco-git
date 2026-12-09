@@ -5,6 +5,13 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.11.1 — 2026-12-09
+
+### Improved
+
+- The repository pull-down is a tree: each repository with its worktrees indented under it, so you can see which repository a worktree was made from; worktrees Git knows but you have not opened are listed too, and a click opens them
+- The repository and worktree in front stand out: a colored row with a bar and a check in the pull-down, "repository › worktree" in the footer and header chips, and current / primary badges on the sidebar's Worktrees list
+
 ## v0.11.0 — 2026-12-09
 
 ### New
