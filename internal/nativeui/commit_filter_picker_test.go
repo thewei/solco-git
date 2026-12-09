@@ -81,3 +81,37 @@ func TestPathPillListsFoldersThenFilesAndFreeTextStillApplies(t *testing.T) {
 		t.Errorf("the typed text is applied as the path, got %q", got)
 	}
 }
+
+func TestFiltersPanelPathOffersTheFoldersAndAFilledCandidateIsNotYetApplied(t *testing.T) {
+	root := gitFixture(t, "pick-path-panel")
+	sh, pump, tt := historyShell(t, root)
+	if err := tt.Click("Commit filters"); err != nil {
+		t.Fatal(err)
+	}
+	pump.until(t, "the file index", func() bool { settle(tt, pump, 1); return sh.filesSearch.indexReady })
+	settle(tt, pump, 2)
+	if err := tt.Click("Filter path"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt, pump, 1)
+	if !tt.HasText("src") {
+		t.Fatalf("the panel's Path lists the repository's folders under the field: %q", tt.Texts())
+	}
+	saveEvidence(t, "commit-filter-panel-path", tt)
+
+	// ↓ ↵ fills the field with the candidate; the dates may still be to fill in.
+	tt.Key(0, ui.KeyDown)
+	settle(tt, pump, 1)
+	tt.Key(0, ui.KeyEnter)
+	settle(tt, pump, 2)
+	f := &sh.gitMore.cfilter
+	if f.path != "src" || sh.commitFilterOn() || !f.open {
+		t.Fatalf("a chosen candidate fills the field and leaves the panel open: path=%q on=%v open=%v", f.path, sh.commitFilterOn(), f.open)
+	}
+	// Enter on the text as it stands applies.
+	tt.Key(0, ui.KeyEnter)
+	pump.until(t, "Git's answer", func() bool { settle(tt, pump, 1); return !f.loading && sh.commitFilterOn() })
+	if got := f.applied.Path; got != "src" {
+		t.Errorf("applied path %q", got)
+	}
+}

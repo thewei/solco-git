@@ -148,7 +148,7 @@ func (s *Shell) commitValuePill(c *ui.Context, kind string, glyph *ui.SVG, name,
 		ui.Column(c).Width(300).Padding(sp.M).Gap(sp.S).Children(func() {
 			// The input and the known values under it; Enter, a click on a
 			// value or Apply applies.
-			text, apply := s.commitPicker(c, kind, fieldLabel, placeholder, applied)
+			text, apply := s.commitPicker(c, kind, fieldLabel, placeholder)
 			ui.Row(c).FillWidth().Gap(sp.S).Justify(ui.End).Children(func() {
 				if compactButton(c, T(c, "Clear")).Disabled(applied == "" && strings.TrimSpace(s.commitPillText) == "").Clicked() {
 					s.commitPillOpen = ""

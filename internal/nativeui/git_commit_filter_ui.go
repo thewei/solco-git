@@ -11,7 +11,7 @@ import (
 
 /**
  * [INPUT]: gitworkbench.FilterCommits（Git 一侧的路径 / 日期 / 范围查询）、提交列表头（git_review_split.go）、文字搜索（git_list_head.go）
- * [OUTPUT]: 提交列表头里的 Filters 按钮与弹层、每个生效条件一颗可点掉的 chip（commitFilterChips / dropCommitFilterPart）（Path、Since、Until、Current branch only、单条引用 Ref）、已应用的结果 commits、baseCommits（文字搜索作用的底表）、clear / reload；筛选中的列表只画圆点（行不再相邻），摘要写明 “N of …”，头部有一键清除
+ * [OUTPUT]: 提交列表头里的 Filters 按钮与弹层（Path 是输入加下拉，候选同 Author / Path 小弹层，见 commit_filter_picker.go）、每个生效条件一颗可点掉的 chip（commitFilterChips / dropCommitFilterPart）（Path、Since、Until、Current branch only、单条引用 Ref）、已应用的结果 commits、baseCommits（文字搜索作用的底表）、clear / reload；筛选中的列表只画圆点（行不再相邻），摘要写明 “N of …”，头部有一键清除
  * [POS]: 2026-11-12 决定第 (14) 条的界面；文字搜索仍在已读入的窗口里筛，Filters 是 Git 的查询，两者叠加
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,6 +22,7 @@ import (
 type commitFilterState struct {
 	open               bool
 	path, since, until string
+	pathSel            int // the Path field's candidate the arrows are on (-1: the typed text)
 	author             string
 	currentOnly        bool
 	ref                string // one ref's history (full name); wins over currentOnly
@@ -36,6 +37,7 @@ type commitFilterState struct {
 func (f *commitFilterState) load() {
 	a := f.applied
 	f.path, f.since, f.until, f.author, f.currentOnly, f.ref = a.Path, a.Since, a.Until, a.Author, a.CurrentBranchOnly, a.Ref
+	f.pathSel = -1
 }
 
 // commitFilterOn says whether the list is the answer of a Git-side filter.
@@ -129,7 +131,19 @@ func (s *Shell) commitFilterPanel(c *ui.Context) {
 	ui.Column(c).Width(320).Padding(sp.M).Gap(sp.S).Children(func() {
 		submit := false
 		captionedField(c, T(c, "Path"), T(c, "A file or folder, relative to the repository"), func() {
-			submit = textField(c, &f.path).Label(T(c, "Filter path")).Placeholder("internal/app").FillWidth().Submitted() || submit
+			// The input with the repository's folders and files under it. A
+			// candidate fills the field (the dates may still be to fill in);
+			// Enter on the typed text applies.
+			typed := f.path
+			text, picked := s.commitPickerIn(c, "path", "panel", T(c, "Filter path"), "internal/app", commitPickState{&f.path, &f.pathSel}, 132, false)
+			if picked {
+				f.path = text
+				if text == typed {
+					submit = true
+				} else {
+					f.pathSel = -1
+				}
+			}
 		})
 		ui.Row(c).FillWidth().Gap(sp.S).Children(func() {
 			ui.Column(c).Grow(1).Basis(0).Children(func() {

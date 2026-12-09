@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: shell.go 的 commitPillOpen / commitPillText / commitPillSel、git_service.go 的 git.commits（已读入的作者）、files_search.go 的文件索引（filesSearchEnsureIndex，路径的来源）、chrome_parts.go 的 crumbItemRow、highlight.go 的 textMatchRanges / pathMatchRanges
- * [OUTPUT]: Commits 列表头 Author / Path 筛选的"输入 + 下拉"：commitPickOptions（作者：已读入提交里出现过的，按提交数多的在前；路径：文件索引里的文件夹在前、文件在后）、matchPickOptions（输入过滤：前缀命中靠前，再是包含，最多 limit 条）、Shell.commitPicker（弹层里的输入框 + 候选列表：↑↓ 走候选、↵ 取所选候选（没走过就取输入的文本）、点一行直接应用；没有候选时说明原因，仍可输入任意文本）
+ * [OUTPUT]: Commits 列表头 Author / Path 筛选的"输入 + 下拉"：commitPickOptions（作者：已读入提交里出现过的，按提交数多的在前；路径：文件索引里的文件夹在前、文件在后）、matchPickOptions（输入过滤：前缀命中靠前，再是包含，最多 limit 条）、Shell.commitPicker / commitPickerIn（Author / Path 小弹层与 Filters 面板里的 Path 共用的输入框 + 候选列表：↑↓ 走候选、↵ 取所选候选（没走过就取输入的文本）、点一行直接应用（Filters 面板里则只把候选填进输入框，日期可能还没填，Enter 才应用）；没有候选时说明原因，仍可输入任意文本）
  * [POS]: 取代只能盲填的小弹层（2026-12-09 用户要求"输入加 select，把扫描到的已知值放进 dropdown"）；筛选仍是 Git 的查询，候选只是帮用户少打字，所以任意文本照样可以应用；路径候选读的是 Files 同一份索引（不另扫一遍磁盘）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -137,10 +137,25 @@ type commitPathCache struct {
 	opts []commitPickOption
 }
 
+// commitPickState is what a picker edits: the text in its input and the
+// candidate the arrows are on (-1: the typed text).
+type commitPickState struct {
+	text *string
+	sel  *int
+}
+
 // commitPicker is the body of an Author / Path popover: the input, the known
 // values under it, and Clear / Apply. It returns the text to apply and
 // whether to apply now (Enter, a click on a candidate or Apply).
-func (s *Shell) commitPicker(c *ui.Context, kind, fieldLabel, placeholder, applied string) (text string, apply bool) {
+func (s *Shell) commitPicker(c *ui.Context, kind, fieldLabel, placeholder string) (text string, apply bool) {
+	return s.commitPickerIn(c, kind, "pill", fieldLabel, placeholder, commitPickState{&s.commitPillText, &s.commitPillSel}, 220, true)
+}
+
+// commitPickerIn is the picker over any text: scope tells two pickers of one
+// kind apart (their keys), height bounds the candidate list, focus puts the
+// caret in the input when it appears.
+func (s *Shell) commitPickerIn(c *ui.Context, kind, scope, fieldLabel, placeholder string, st commitPickState, height float32, focus bool) (text string, apply bool) {
+	pillText, pillSel := st.text, st.sel
 	t := c.Theme()
 	sp := Spacing()
 	var opts []commitPickOption
@@ -153,49 +168,52 @@ func (s *Shell) commitPicker(c *ui.Context, kind, fieldLabel, placeholder, appli
 	} else {
 		opts = s.commitAuthorOptions()
 	}
-	shown := matchPickOptions(opts, s.commitPillText, commitPickRows)
-	input := textField(c.Key("git-commit-"+kind+"-field"), &s.commitPillText).FillWidth().AutoFocus().
+	shown := matchPickOptions(opts, *pillText, commitPickRows)
+	input := textField(c.Key("git-commit-"+kind+"-field:"+scope), pillText).FillWidth().
 		Label(fieldLabel).Placeholder(placeholder)
+	if focus {
+		input.AutoFocus()
+	}
 	if input.Changed() {
-		s.commitPillSel = -1
+		*pillSel = -1
 	}
 	reveal := false
 	switch {
 	case input.Shortcut(0, ui.KeyDown):
-		s.commitPillSel, reveal = min(s.commitPillSel+1, len(shown)-1), true
+		*pillSel, reveal = min(*pillSel+1, len(shown)-1), true
 	case input.Shortcut(0, ui.KeyUp):
-		s.commitPillSel, reveal = max(s.commitPillSel-1, -1), true
+		*pillSel, reveal = max(*pillSel-1, -1), true
 	}
-	s.commitPillSel = min(s.commitPillSel, len(shown)-1)
-	text = s.commitPillText
+	*pillSel = min(*pillSel, len(shown)-1)
+	text = *pillText
 	if input.Submitted() {
 		apply = true
-		if s.commitPillSel >= 0 {
-			text = shown[s.commitPillSel].value
+		if *pillSel >= 0 {
+			text = shown[*pillSel].value
 		}
 	}
 	switch {
 	case loading:
 		busyNote(c, tNow("Reading the files…"))
-	case len(shown) == 0 && strings.TrimSpace(s.commitPillText) == "":
+	case len(shown) == 0 && strings.TrimSpace(*pillText) == "":
 		ui.Text(c, empty).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(sp.S)
 	case len(shown) == 0:
 		ui.Text(c, tNow("No known match — Enter applies what you typed")).FontSize(Typography().Caption).TextColor(t.TextMuted).Padding(sp.S)
 	default:
-		ui.Scroll(c).FillWidth().MaxHeight(220).Children(func() {
+		ui.Scroll(c).FillWidth().MaxHeight(height).Children(func() {
 			ui.Column(c).FillWidth().Gap(1).Children(func() {
 				for i, o := range shown {
 					g := glyph
-					marks := textMatchRanges(o.value, s.commitPillText)
+					marks := textMatchRanges(o.value, *pillText)
 					if kind == "path" {
 						g = iconFile
 						if o.dir {
 							g = iconFolder
 						}
-						marks = pathMatchRanges(o.value, s.commitPillText)
+						marks = pathMatchRanges(o.value, *pillText)
 					}
-					row := crumbItemRow(c.Key("git-commit-"+kind+"-opt:"+o.value), g, o.value, i == s.commitPillSel, marks)
-					if reveal && i == s.commitPillSel {
+					row := crumbItemRow(c.Key("git-commit-"+kind+"-opt:"+scope+":"+o.value), g, o.value, i == *pillSel, marks)
+					if reveal && i == *pillSel {
 						row.ScrollIntoView()
 					}
 					if row.Clicked() {
