@@ -1598,5 +1598,8 @@
   "Views": "视图",
   "Next Repository (Control-Tab)": "下一个仓库（Control-Tab）",
   "Restore default shortcuts": "恢复默认快捷键",
-  "Press keys…": "请按键…"
+  "Press keys…": "请按键…",
+  "Not open": "未打开",
+  "Worktree of {0}": "{0} 的工作树",
+  "primary": "主工作树"
 }

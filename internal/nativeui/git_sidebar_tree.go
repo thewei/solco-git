@@ -99,6 +99,13 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						if gitWorktreeDetached(wt) {
 							item.badge = tNow("detached")
 						}
+						// Say which tree this is and which one is the repository's own.
+						if item.current {
+							item.badge = strings.TrimPrefix(item.badge+" · "+tNow("current"), " · ")
+						}
+						if worktree.Path == s.git.worktrees[0].Path {
+							item.badge = strings.TrimPrefix(item.badge+" · "+tNow("primary"), " · ")
+						}
 						switch {
 						case wt.Bare:
 						case wt.Branch != "":

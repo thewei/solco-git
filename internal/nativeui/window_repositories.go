@@ -9,6 +9,7 @@ package nativeui
 
 import (
 	"path/filepath"
+	"slices"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -88,11 +89,19 @@ func (w *Window) repositorySwitcher(c *ui.Context, k *gorexColors) {
 	ui.Box(c).Grow(1).MinWidth(0).Children(func() {
 		chip = ui.ButtonBase(c.Key("foot-repository")).FillWidth().Height(Controls().RegularHeight).
 			Radius(Radius().Row).Padding(0, 8).Gap(6).AlignItems(ui.Center).Label(Tf(c, "Repository: {0}", label))
-		tipped(c, chip, tildePath(front.sh.dir))
+		parent := w.worktreeCrumb(front)
+		tip := tildePath(front.sh.dir)
+		if parent != "" {
+			tip = Tf(c, "Worktree of {0}", parent) + "\n" + tip
+		}
+		tipped(c, chip, tip)
 		tokens := designTokens(t.Dark)
 		open := w.picker.open && !w.sidebarCollapsed
-		if open {
+		switch {
+		case open:
 			chip.Background(tokens.SidebarSelect)
+		case parent != "":
+			chip.Background(tokens.StatusBackground(ToneInfo, t.Dark)) // a worktree: the whole chip is tinted
 		}
 		pressed, hover, rad := tokens.SidebarSelectStrong, tokens.SidebarHover, Radius().Row
 		chip.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -109,13 +118,23 @@ func (w *Window) repositorySwitcher(c *ui.Context, k *gorexColors) {
 		chip.Transition(ui.ElementTransition{Colors: true, Duration: motionColor})
 		chip.Children(func() {
 			ui.Box(c).Size(14, 14).Shrink(0).Center().Children(func() {
-				ui.Icon(c, iconFolder).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.TextMuted).PassThrough()
+				glyph, ink := iconFolder, t.TextMuted
+				if parent != "" {
+					glyph, ink = iconWorktree, tokens.StatusColor(ToneInfo, t.Dark)
+				}
+				ui.Icon(c, glyph).Size(Controls().IconRegular, Controls().IconRegular).TextColor(ink).PassThrough()
 				if w.repositoryNeedsConfirm(front) {
 					ui.Box(c).Absolute().Left(9).Top(7).Size(7, 7).Radius(Radius().Pill).PassThrough().
 						Background(designTokens(t.Dark).StatusColor(ToneWarning, t.Dark))
 				}
 			})
-			ui.Text(c, label).FontSize(Typography().Caption).TextColor(t.Text).
+			if parent != "" {
+				// repository › worktree: where it was made from, then which it is
+				ui.Text(c, parent).FontSize(Typography().Caption).TextColor(t.TextMuted).
+					SingleLine().Ellipsis("…").Shrink(2).MinWidth(0).PassThrough()
+				ui.Icon(c, iconChevronRight).Size(Controls().IconSmall, Controls().IconSmall).TextColor(t.TextMuted).Shrink(0).PassThrough()
+			}
+			ui.Text(c, label).FontSize(Typography().Caption).FontWeight(WeightSemibold).TextColor(t.Text).
 				SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 			ui.Box(c).Grow(1).PassThrough()
 			ui.Icon(c, iconChevronDown).Size(Controls().IconSmall, Controls().IconSmall).TextColor(t.TextMuted).Shrink(0)
@@ -146,6 +165,13 @@ func (w *Window) repositoryChip(c *ui.Context, k *gorexColors) {
 			ui.Box(c).Size(6, 6).Radius(Radius().Pill).Shrink(0).PassThrough().
 				Background(designTokens(t.Dark).StatusColor(ToneWarning, t.Dark))
 		}
+		if parent := w.worktreeCrumb(front); parent != "" {
+			ui.Icon(c, iconWorktree).Size(Controls().IconRegular, Controls().IconRegular).
+				TextColor(designTokens(t.Dark).StatusColor(ToneInfo, t.Dark)).Shrink(0).PassThrough()
+			ui.Text(c, parent).FontSize(Typography().Body).TextColor(t.TextMuted).
+				SingleLine().Ellipsis("…").Shrink(2).MinWidth(0).PassThrough()
+			ui.Icon(c, iconChevronRight).Size(Controls().IconSmall, Controls().IconSmall).TextColor(t.TextMuted).Shrink(0).PassThrough()
+		}
 		ui.Text(c, label).FontSize(Typography().Section).FontWeight(WeightSemibold).TextColor(t.Text).
 			SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).PassThrough()
 		ui.Icon(c, iconChevronDown).Size(Controls().IconSmall, Controls().IconSmall).TextColor(t.TextMuted).Shrink(0).PassThrough()
@@ -163,7 +189,7 @@ func (w *Window) repositoryPopover(c *ui.Context, k *gorexColors, chip ui.Elemen
 	toggleMenu(&p.open, chip)
 	if p.open && !wasOpen {
 		// A fresh opening starts on the repository in front, scrolled to it.
-		p.query, p.sel, p.reveal = "", w.active, true
+		p.query, p.sel, p.reveal = "", -1, true // -1: the row in front, found once the tree is built
 	}
 	if p.open && owner {
 		ui.Popover(c, chip, &p.open, func() { w.repositoryPanel(c, k) })
@@ -177,7 +203,10 @@ func (w *Window) repositoryPanel(c *ui.Context, k *gorexColors) {
 	p := &w.picker
 	t := c.Theme()
 	sp := Spacing()
-	items := w.repositoryItems(p.query)
+	items := w.repositoryTree(p.query)
+	if p.sel < 0 {
+		p.sel = max(slices.IndexFunc(items, func(n repoNode) bool { return n.current }), 0)
+	}
 	p.sel = clamp(p.sel, 0, max(len(items)-1, 0))
 	reveal := p.reveal
 	p.reveal = false
@@ -194,23 +223,27 @@ func (w *Window) repositoryPanel(c *ui.Context, k *gorexColors) {
 		}
 		if field.Submitted() && len(items) > 0 {
 			p.open = false
-			w.chooseRepository(items[p.sel].RepositoryID)
+			w.pickRepositoryNode(items[p.sel])
 			return
 		}
 		ui.Scroll(c).TrackScroll(&p.scroll).FillWidth().MaxHeight(switcherListMaxHeight).Children(func() {
 			ui.Column(c).FillWidth().Gap(1).Children(func() {
 				for i, item := range items {
 					item := item
-					row := w.quickRow(c, k, item, p.query, i == p.sel, "repository")
-					w.dragRepositoryRow(c, row, item.RepositoryID)
+					row := w.repositoryRow(c, item, p.query, i == p.sel)
+					if item.open && !item.worktree {
+						w.dragRepositoryRow(c, row, item.id)
+					}
 					if reveal && i == p.sel {
 						row.ScrollIntoView()
 					}
 					if row.Clicked() {
 						p.open = false
-						w.chooseRepository(item.RepositoryID)
+						w.pickRepositoryNode(item)
 					}
-					row.ContextMenu(func(m *ui.Menu) { w.repositoryMenu(m, item.RepositoryID) })
+					if item.open {
+						row.ContextMenu(func(m *ui.Menu) { w.repositoryMenu(m, item.id) })
+					}
 				}
 				if len(items) == 0 {
 					ui.Text(c, T(c, "No matching repositories")).FontSize(Typography().Caption).

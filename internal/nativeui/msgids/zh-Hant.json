@@ -1598,5 +1598,8 @@
   "Views": "檢視",
   "Next Repository (Control-Tab)": "下一個儲存庫（Control-Tab）",
   "Restore default shortcuts": "恢復預設快速鍵",
-  "Press keys…": "請按鍵…"
+  "Press keys…": "請按鍵…",
+  "Not open": "未開啟",
+  "Worktree of {0}": "{0} 的工作樹",
+  "primary": "主工作樹"
 }
