@@ -1570,12 +1570,11 @@
   "No branch, remote branch or tag matches": "没有匹配的分支、远程分支或标签",
   "Automatic": "自动",
   "System default": "系统默认",
-  "Default": "默认",
   "Terminal app": "终端应用",
   "Open in… editor": "「打开方式…」的编辑器",
-  "The editor the Open in… menu lists first. Automatic is the first one found on this Mac.": "「打开方式…」菜单里排在最前的编辑器。自动 = 这台 Mac 上找到的第一个。",
-  "The terminal the Open in… menu lists first. System default is macOS's Terminal.": "「打开方式…」菜单里排在最前的终端。系统默认是 macOS 自带的“终端”。",
   "In a terminal": "在终端里",
   "“solco-git commit” uses these settings to write the message and commit the staged changes; -n only prints the message.": "“solco-git commit” 使用这些设置来写提交说明并提交已暂存的更改；加 -n 则只打印说明。",
-  "Searched the latest {0} loaded commits": "已搜索最新已加载的 {0} 条提交"
+  "Searched the latest {0} loaded commits": "已搜索最新已加载的 {0} 条提交",
+  "The editor the Open in… menu opens the repository in. Automatic is the first one found on this Mac.": "「打开方式…」菜单用来打开仓库的编辑器。自动 = 这台 Mac 上找到的第一个。",
+  "The terminal the Open in… menu opens the repository in. System default is macOS's Terminal.": "「打开方式…」菜单用来打开仓库的终端。系统默认是 macOS 自带的“终端”。"
 }

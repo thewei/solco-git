@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: internal/platform 的 OpenWith / OpenFolder / OpenPath / InstalledApps / XcodeProjects、git_fork_more2.go 的 commitWebRepo（远端的网页）、chrome_parts.go 的 headerActions 同款图标按钮、icons.go 的 iconShare
- * [OUTPUT]: 对外提供标题带上终端按钮右边的"Open in…"按钮（Shell.openInButton）与它的菜单（Shell.openInItems）：终端（系统 Terminal 加已装的 iTerm、Ghostty、Warp，设置里选的那个排第一并标 Default），Open in Finder；分隔；仓库根上的 .xcworkspace / .xcodeproj（至多两个）与已装的编辑器（Zed、VS Code、Cursor、Windsurf、Sublime Text、Xcode；默认的排第一并标 Default：设置里选的，否则第一个已装的）；分隔；View <分支> on GitHub（当前分支在远端上就是分支页，否则 View <仓库> 是仓库页；远端不是网页托管则没有这一项；webBranchURL 按站点写 /tree/、/-/tree/、/src/）
+ * [OUTPUT]: 对外提供标题带上终端按钮右边的"Open in…"按钮（Shell.openInButton）与它的菜单（Shell.openInItems）：一个终端（设置里选的，否则系统 Terminal）、Open in Finder；分隔；仓库根上的一个 .xcworkspace / .xcodeproj 与一个编辑器（设置里选的，否则第一个已装的）；分隔；View <分支> on GitHub（当前分支在远端上就是分支页，否则 View <仓库> 是仓库页；远端不是网页托管则没有这一项；webBranchURL 按站点写 /tree/、/-/tree/、/src/）。菜单只放一个终端、一个编辑器以保持整洁，其余的在设置里换
  * [POS]: 仓库交给本机别的应用的唯一入口；探测（应用在不在、根上有没有 Xcode 工程）菜单打开时每帧都会重建，所以按时间缓存，不在 UI 线程上反复读磁盘；只用 argv 调 open，不拼 shell 串；菜单只列本机真有的
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -76,7 +76,7 @@ func (s *Shell) openInSnapshot() openInProbe {
 	if p.dir != s.dir || p.at.IsZero() || timeNow().Sub(p.at) > openInTTL {
 		p.dir, p.at = s.dir, timeNow()
 		p.terminals, p.editors = installedOpenInApps()
-		p.projects = platform.XcodeProjects(s.dir, 2)
+		p.projects = platform.XcodeProjects(s.dir, 1)
 	}
 	return *p
 }
@@ -135,18 +135,14 @@ func (s *Shell) openInEditorChoices(installed []string) []string {
 func (s *Shell) openInItems(m *ui.Menu) {
 	p := s.openInSnapshot()
 	terminals, editors := s.openInTerminalChoices(p.terminals), s.openInEditorChoices(p.editors)
-	appItem := func(app string, glyph *ui.SVG, i, n int) {
-		item := m.Item(tNowf("Open in {0}", app)).Icon(menuIconOf(glyph))
-		if i == 0 && n > 1 {
-			item.Trailing(tNow("Default"))
-		}
-		if item.Chosen() {
+	// One terminal and one editor — the ones chosen in Settings, else the
+	// system Terminal and the first editor found — keep the menu short.
+	appItem := func(app string, glyph *ui.SVG) {
+		if m.Item(tNowf("Open in {0}", app)).Icon(menuIconOf(glyph)).Chosen() {
 			s.openInApp(app, s.dir)
 		}
 	}
-	for i, app := range terminals {
-		appItem(app, iconTerminal, i, len(terminals))
-	}
+	appItem(terminals[0], iconTerminal)
 	if m.Item(tNow("Open in Finder")).Icon(menuIconOf(iconFolderOpen)).Chosen() {
 		s.openInDone(openInFolder(s.dir))
 	}
@@ -158,8 +154,8 @@ func (s *Shell) openInItems(m *ui.Menu) {
 			s.openInDone(openInPath(filepath.Join(s.dir, name)))
 		}
 	}
-	for i, app := range editors {
-		appItem(app, iconFileText, i, len(editors))
+	if len(editors) > 0 {
+		appItem(editors[0], iconFileText)
 	}
 	if s.git == nil {
 		return

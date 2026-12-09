@@ -488,12 +488,12 @@ func (w *Window) shellGroup(c *ui.Context, wb settings.WorkbenchSettings) {
 }
 
 // openInTerminalGroup is Settings → Terminal → Open in…: the terminal app the
-// Open in… menu lists first (this app's own terminal is not affected).
+// Open in… menu offers (this app's own terminal is not affected).
 func (w *Window) openInTerminalGroup(c *ui.Context, wb settings.WorkbenchSettings) {
 	terminals, _ := installedOpenInApps()
 	settingsGroup(c, T(c, "Open in…"),
 		w.openInAppRow(c, "open-in-terminal", T(c, "Terminal app"),
-			T(c, "The terminal the Open in… menu lists first. System default is macOS's Terminal."),
+			T(c, "The terminal the Open in… menu opens the repository in. System default is macOS's Terminal."),
 			T(c, "System default"), terminals, wb.OpenInTerminal,
 			func(v *settings.Settings, app string) { v.Workbench.OpenInTerminal = app }),
 	)
@@ -532,7 +532,7 @@ func (w *Window) editorGroup(c *ui.Context, cfg settings.Settings) {
 	_, editors := installedOpenInApps()
 	settingsGroup(c, "",
 		w.openInAppRow(c, "open-in-editor", T(c, "Open in… editor"),
-			T(c, "The editor the Open in… menu lists first. Automatic is the first one found on this Mac."),
+			T(c, "The editor the Open in… menu opens the repository in. Automatic is the first one found on this Mac."),
 			T(c, "Automatic"), editors, cfg.Workbench.OpenInEditor,
 			func(v *settings.Settings, app string) { v.Workbench.OpenInEditor = app }),
 		row(T(c, "Auto-save"), T(c, "Writes the open file one second after you stop typing. Never while a Git operation is running; off, ⌘S is the only way."), func() {

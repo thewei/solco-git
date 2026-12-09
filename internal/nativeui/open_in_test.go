@@ -206,7 +206,7 @@ func TestOpenInPutsTheChosenTerminalAndEditorFirst(t *testing.T) {
 	}
 }
 
-func TestOpenInMenuListsTheChosenEditorFirstAndHandsItTheFolder(t *testing.T) {
+func TestOpenInMenuListsOnlyTheChosenEditorAndHandsItTheFolder(t *testing.T) {
 	apps, _ := watchOpenIn(t)
 	installedApps(t, "Zed", "Cursor")
 	w, pump, sh, tt, _ := previewShell(t, nil)
@@ -217,9 +217,8 @@ func TestOpenInMenuListsTheChosenEditorFirstAndHandsItTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	menu := tt.Menu()
-	ci, zi := slices.Index(menu, "Open in Cursor"), slices.Index(menu, "Open in Zed")
-	if ci < 0 || zi < 0 || ci > zi {
-		t.Fatalf("the chosen editor leads: %q", menu)
+	if !slices.Contains(menu, "Open in Cursor") || slices.Contains(menu, "Open in Zed") {
+		t.Fatalf("only the chosen editor is listed: %q", menu)
 	}
 	if err := tt.ChooseMenuItem("Open in Cursor"); err != nil {
 		t.Fatal(err)
@@ -250,5 +249,50 @@ func TestSettingsOffersTheOpenInTerminalAndEditorChoices(t *testing.T) {
 	w.change(func(v *settings.Settings) { v.Workbench.OpenInTerminal, v.Workbench.OpenInEditor = "iTerm", "Zed" })
 	if w.settings.Workbench.OpenInTerminal != "iTerm" || w.settings.Workbench.OpenInEditor != "Zed" {
 		t.Errorf("the choice is stored: %+v", w.settings.Workbench)
+	}
+}
+
+func TestOpenInMenuListsOneTerminalAndOneEditor(t *testing.T) {
+	apps, _ := watchOpenIn(t)
+	installedApps(t, "iTerm", "Ghostty", "Warp", "Zed", "Cursor", "Xcode")
+	w, pump, sh, tt, _ := previewShell(t, nil)
+	sh.openIn = openInProbe{}
+	settle(tt, pump, 2)
+	if err := tt.Click("Open in…"); err != nil {
+		t.Fatal(err)
+	}
+	menu := tt.Menu()
+	var opens []string
+	for _, item := range menu {
+		if strings.HasPrefix(item, "Open in ") && item != "Open in Finder" {
+			opens = append(opens, item)
+		}
+	}
+	if !slices.Equal(opens, []string{"Open in Terminal", "Open in Zed"}) {
+		t.Fatalf("one terminal (the system's) and one editor (the first found), no more: %q", menu)
+	}
+	tt.Key(0, ui.KeyEscape)
+
+	// Settings pick which
+	w.settings.Workbench.OpenInTerminal, w.settings.Workbench.OpenInEditor = "Ghostty", "Cursor"
+	sh.openIn = openInProbe{}
+	settle(tt, pump, 2)
+	if err := tt.Click("Open in…"); err != nil {
+		t.Fatal(err)
+	}
+	opens = nil
+	for _, item := range tt.Menu() {
+		if strings.HasPrefix(item, "Open in ") && item != "Open in Finder" {
+			opens = append(opens, item)
+		}
+	}
+	if !slices.Equal(opens, []string{"Open in Ghostty", "Open in Cursor"}) {
+		t.Fatalf("the chosen ones: %q", tt.Menu())
+	}
+	if err := tt.ChooseMenuItem("Open in Ghostty"); err != nil {
+		t.Fatal(err)
+	}
+	if len(*apps) != 1 || (*apps)[0] != "Ghostty|"+sh.dir {
+		t.Errorf("Ghostty got %q", *apps)
 	}
 }
