@@ -61,7 +61,16 @@ func (s *Shell) commitsHead(c *ui.Context) {
 				s.gitCommitSearchOpen = false
 				field.Focus()
 			}
-			if field.Shortcut(0, ui.KeyEscape) {
+			s.findGlow(c, field, "commits")
+			switch {
+			case field.Shortcut(0, ui.KeyDown) || field.Submitted():
+				s.findHandoff("commits") // the list takes the keyboard on its first row
+			case field.Shortcut(0, ui.KeyEscape):
+				// Esc clears the search; with nothing to clear it gives the
+				// keyboard to the list.
+				if s.gitCommitFilter == "" {
+					s.findHandoff("commits")
+				}
 				s.gitCommitFilter = ""
 			}
 			if s.gitCommitFilter == "" {

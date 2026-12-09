@@ -101,11 +101,14 @@ func (s *Shell) sidebarTools() (search *headerSearch, refreshLabel string, refre
 		return &headerSearch{
 			Query: &s.filesSearch.query, Open: &s.filesSearch.open, Label: tNow("Search files"), Button: tNow("Search files"),
 			Changed: s.filesSearchChanged, Submit: s.filesSearchOpenFirst,
+			Pulse: func(c *ui.Context, f ui.Element) { s.findGlow(c, f, "files") },
+			Down:  func(c *ui.Context) { s.nav.files.enter(c) },
 		}, tNow("Refresh files"), s.refreshFiles
 	}
 	return &headerSearch{
 		Query: &s.gitRefsFilter, Open: &s.gitRefsSearchOpen, Label: tNow("Filter Git references"), Button: tNow("Search references"),
 		Changed: s.gitRefsFilterChanged,
+		Down:    func(c *ui.Context) { s.nav.gitRefs.enter(c) },
 	}, tNow("Refresh repository"), s.refreshGitChanges
 }
 

@@ -25,6 +25,8 @@ func (s *Shell) sidebarFilesView(c *ui.Context) {
 				s.changesTree = nil
 				s.git.gdRowsDirty = true
 			},
+			Pulse: func(c *ui.Context, f ui.Element) { s.findGlow(c, f, "changes") },
+			Down:  func(*ui.Context) { s.findHandoff("changes") },
 		}, 10, func() {
 			s.changesSummary(c, snap)
 		})
@@ -328,6 +330,9 @@ func (s *Shell) commitsPane(c *ui.Context, pal *gdPalette) {
 		}
 	})
 	s.commitKeys(list, entries)
+	if len(entries) > 0 && s.findTakeHandoff("commits") && s.commitsList.Focus(c) {
+		s.commitMoveTo(entries, 0, 0)
+	}
 	s.commitsFooter(c, filtering, sorted)
 	s.enterDiffFrom(list, &s.commitsList)
 	s.restoreListFocus(c, &s.commitsList)

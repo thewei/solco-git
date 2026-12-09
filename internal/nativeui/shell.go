@@ -32,6 +32,8 @@ type Shell struct {
 	iconDone iconDoneState
 	// openIn is the Open in… menu's cached probe of this machine and folder (open_in.go).
 	openIn openInProbe
+	// find is the ⌘F flow: which field glows and which list is to take the keyboard (find_flow.go).
+	find findFlow
 	// win is the window handle every UI-lane hop goes through; nil without a
 	// window (headless tests), which then run inline.
 	win *mygo.Window

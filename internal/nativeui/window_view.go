@@ -115,6 +115,8 @@ func (w *Window) View(c *ui.Context) {
 			w.sidebarToggle(c)
 		})
 	})
+	// ⌘F last: a page with a find of its own has taken the key by now.
+	w.findShortcut(c)
 	if sh != nil {
 		sh.dialogs(c)
 	}

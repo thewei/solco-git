@@ -75,6 +75,14 @@ func (s *Shell) gdChangedTreeList(c *ui.Context, pal *gdPalette, rows []gitworkb
 	s.keyScope = &changesScope{pane: pane, rows: rows, selected: *selected, choice: choice}
 	s.keymapPass(list, keysChanges)
 	s.keyScope = nil
+	// ↓ or Enter in the filter field above: the keyboard moves in, onto the first row.
+	handoff := "changes"
+	if pane == gdViewCombined {
+		handoff = "commitfiles"
+	}
+	if len(rows) > 0 && s.findTakeHandoff(handoff) && state.Focus(c) {
+		s.changesStepTo(rows, state, selected, choice, onClick, 0)
+	}
 	return list
 }
 
@@ -99,6 +107,12 @@ func (s *Shell) changesKeys(list ui.Element, rows []gitworkbench.FlatRow, state 
 	if *selected < 0 {
 		to = 0
 	}
+	s.changesStepTo(rows, state, selected, choice, onClick, to)
+}
+
+// changesStepTo puts the cursor on rows[to]: the row chosen alone and, for a
+// file, opened — what a click does, whichever key brought it there.
+func (s *Shell) changesStepTo(rows []gitworkbench.FlatRow, state *ui.ListState, selected *int, choice *ui.Selection[string], onClick func(gitworkbench.FlatRow), to int) {
 	*selected = to
 	state.ScrollIntoView(to)
 	if row := rows[to]; !row.Node.Dir {

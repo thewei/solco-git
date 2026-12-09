@@ -18,6 +18,11 @@ type headerSearch struct {
 	Changed func()
 	// Submit runs on Enter; nil leaves Enter to the field.
 	Submit func()
+	// Pulse draws the ⌘F glow around the field (find_flow.go); nil draws none.
+	Pulse func(c *ui.Context, field ui.Element)
+	// Down moves the keyboard from the field into the list below it: ↓, and
+	// Enter when Submit is nil. nil leaves both keys to the field.
+	Down func(c *ui.Context)
 }
 
 // close empties the search and hides its field.
@@ -50,11 +55,17 @@ func (h *headerSearch) button(c *ui.Context, k *gorexColors) {
 // field is the opened search: focused as it appears, Esc closes it.
 func (h *headerSearch) field(c *ui.Context) {
 	f := searchField(c, h.Query).FillWidth().AutoFocus().Label(h.Label)
+	if h.Pulse != nil {
+		h.Pulse(c, f)
+	}
 	if f.Changed() && h.Changed != nil {
 		h.Changed()
 	}
 	if f.Submitted() && h.Submit != nil {
 		h.Submit()
+	}
+	if h.Down != nil && (f.Shortcut(0, ui.KeyDown) || (f.Submitted() && h.Submit == nil)) {
+		h.Down(c)
 	}
 	if f.Shortcut(0, ui.KeyEscape) {
 		h.close()

@@ -438,6 +438,7 @@ func (s *Shell) gitCommitFiles(c *ui.Context) {
 	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
 		s.gitListHead(c, &headerSearch{
 			Query: &s.gitCommitFilesFilter, Open: &s.gitCommitFilesSearchOpen, Label: tNow("Filter commit files"), Button: tNow("Search commit files"),
+			Down: func(*ui.Context) { s.findHandoff("commitfiles") },
 		}, 10, func() {
 			s.changesSummary(c, snap)
 		})
