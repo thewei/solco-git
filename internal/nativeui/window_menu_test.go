@@ -98,22 +98,22 @@ func TestMenusSpeakRepositoriesNotTabs(t *testing.T) {
 		}
 	}
 	for label, accelerator := range map[string]string{
-		"Close Window":             accelCloseWindow,
-		"Open Repository…":         accelOpen,
-		"Quick Launch…":            accelQuickLaunch,
-		"Search…":                  accelGoToFile,
-		"Find in Files…":           accelFindInFiles,
-		"Toggle Terminal":          accelTerminal,
-		"Show Next Repository":     accelNextRepository,
-		"Show Previous Repository": accelPrevRepository,
+		"Close Window":             accel(actCloseWindow),
+		"Open Repository…":         accel(actOpen),
+		"Quick Launch…":            accel(actQuickLaunch),
+		"Search…":                  accel(actGoToFile),
+		"Find in Files…":           accel(actFindInFiles),
+		"Toggle Terminal":          accel(actTerminal),
+		"Show Next Repository":     accel(actNextRepository),
+		"Show Previous Repository": accel(actPrevRepository),
 	} {
 		got, ok := items[label]
 		if !ok || got != accelerator {
 			t.Errorf("%q = %q (present %v), want accelerator %q", label, got, ok, accelerator)
 		}
 	}
-	if accelCloseWindow != "CmdOrCtrl+W" {
-		t.Errorf("Close Window is %q, want the standard ⌘W", accelCloseWindow)
+	if accel(actCloseWindow) != "CmdOrCtrl+W" {
+		t.Errorf("Close Window is %q, want the standard ⌘W", accel(actCloseWindow))
 	}
 }
 
@@ -144,7 +144,7 @@ func itemNamed(items []*mygo.MenuItem, label string) *mygo.MenuItem {
 func TestMenusCarryHistoryAndControlTab(t *testing.T) {
 	w, pump, tt := openThree(t)
 	view, window := menuNamed(w, "View"), menuNamed(w, "Window")
-	for label, accelerator := range map[string]string{"Back": accelBack, "Forward": accelForward} {
+	for label, accelerator := range map[string]string{"Back": accel(actBack), "Forward": accel(actForward)} {
 		item := itemNamed(view, label)
 		if item == nil || item.Accelerator != accelerator {
 			t.Errorf("View ▸ %s = %+v, want accelerator %q", label, item, accelerator)

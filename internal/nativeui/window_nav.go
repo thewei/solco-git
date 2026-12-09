@@ -1,7 +1,7 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 window.go 的仓库清单（indexOfID/selectRepository/activeShell）、view.go 的 viewKind 与 Shell.showView/currentView（含提交草稿拦截）、gorex_style.go 的图标按钮、shortcuts.go 的 accelBack/accelForward、tooltip.go 的 tipped
+ * [INPUT]: 依赖 window.go 的仓库清单（indexOfID/selectRepository/activeShell）、view.go 的 viewKind 与 Shell.showView/currentView（含提交草稿拦截）、gorex_style.go 的图标按钮、shortcuts.go 的 accel(actBack)/accel(actForward)、tooltip.go 的 tipped
  * [OUTPUT]: 对外提供 navLocation（一处可回到的位置：仓库 id + 视图）、navHistory（observe/step/forget 的纯历史栈，上限 navHistoryMax）、Window.observeNav（每帧把前台位置记进历史）、Window.navBack/navForward（按钮、⌘[ ⌘] 菜单项的唯一入口）、historyButtons（侧栏带右缘的 Back/Forward 一对，与 Solco 同位同形）
  * [POS]: 取代 Solco 的 Router 历史：Solco Git 没有页面栈，「页面」就是（仓库，视图）；视图内部选中了什么（哪条提交、哪个文件）留在仓库自己手里，回来时原样还在，所以历史不记它；历史只在本次运行里，不落盘
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -157,18 +157,19 @@ func sidebarChromeStripWidth() float32 {
 // place to reach, the shared disabled face (half-strength glyph, no hover)
 // where the history ends. Their tooltips name the View menu's keys.
 func (w *Window) historyButtons(c *ui.Context, k *gorexColors) {
-	one := func(glyph *ui.SVG, label, accelerator string, can bool, move func()) {
-		keys := tipKeys(acceleratorKeycaps(accelerator))
+	one := func(glyph *ui.SVG, label, action string, can bool, move func()) {
+		keys := tipKeys(acceleratorKeycaps(accel(action)))
 		if !can {
 			tipped(c, gorexIconButtonDisabled(c, k, glyph, label, "", gorexIconBtn, gorexIconGlyph), label, keys)
 			return
 		}
 		b := gorexIconButton(c, k, glyph, label, "", false, gorexIconBtn, gorexIconGlyph)
 		tipped(c, b, label, keys)
+		w.hint(b, action, hintBelow)
 		if b.Clicked() {
 			move()
 		}
 	}
-	one(iconArrowLeft, "Back", accelBack, w.nav.canBack(), w.navBack)
-	one(iconArrowRight, "Forward", accelForward, w.nav.canForward(), w.navForward)
+	one(iconArrowLeft, "Back", actBack, w.nav.canBack(), w.navBack)
+	one(iconArrowRight, "Forward", actForward, w.nav.canForward(), w.navForward)
 }

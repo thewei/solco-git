@@ -87,6 +87,7 @@ func (w *Window) View(c *ui.Context) {
 	} else {
 		c.Root().Background(theme.Background)
 	}
+	w.hintsBegin(c)
 	sh := w.activeShell()
 	if sh != nil {
 		w.handOver(sh)
@@ -117,6 +118,7 @@ func (w *Window) View(c *ui.Context) {
 	})
 	// ⌘F last: a page with a find of its own has taken the key by now.
 	w.findShortcut(c)
+	w.hintsDraw(c)
 	if sh != nil {
 		sh.dialogs(c)
 	}
@@ -128,7 +130,7 @@ func (w *Window) View(c *ui.Context) {
 // menu's ⇧⌘] / ⇧⌘[ and the Window menu's ⌃⇥ / ⌃⇧⇥ (Control-Tab never reaches
 // a view, see shortcuts.go).
 func (w *Window) shortcuts(c *ui.Context) {
-	if c.Shortcut(sidebarToggleBinding.Modifiers, sidebarToggleBinding.Key) {
+	if b, ok := shortcutBindingOf(actToggleSidebar); ok && c.Shortcut(b.Modifiers, b.Key) {
 		w.toggleSidebar()
 	}
 }
@@ -266,7 +268,8 @@ func (w *Window) sidebarToggle(c *ui.Context) {
 	y := (titlebarHeight(bar.Height) - gorexIconBtn) / 2
 	ui.Row(c).Absolute().Left(sidebarToggleX(bar)).Top(y).Gap(sidebarNavGap).AlignItems(ui.Center).Children(func() {
 		toggle := gorexIconButton(c, k, iconPanel, label, "", false, gorexIconBtn, gorexIconGlyph)
-		tipped(c, toggle, label, tipKeys(sidebarToggleBinding.keycaps()))
+		tipped(c, toggle, label, tipKeys(acceleratorKeycaps(accel(actToggleSidebar))))
+		w.hint(toggle, actToggleSidebar, hintBelow)
 		if toggle.Clicked() {
 			w.toggleSidebar()
 		}
@@ -305,7 +308,9 @@ func (w *Window) sidebarSearchRefresh(c *ui.Context, k *gorexColors) {
 			*search.Open = true
 		}
 	}
-	if gorexIconButton(c, k, iconRefresh, refreshLabel, refreshLabel, false, gorexIconBtn, gorexIconGlyph).Clicked() {
+	refreshBtn := gorexIconButton(c, k, iconRefresh, refreshLabel, refreshLabel, false, gorexIconBtn, gorexIconGlyph)
+	w.hint(refreshBtn, actRefresh, hintBelow)
+	if refreshBtn.Clicked() {
 		refresh()
 	}
 }
@@ -331,6 +336,7 @@ func (w *Window) titleBand(c *ui.Context, sh *Shell) {
 		}
 		if sh.git != nil && sh.git.root != "" {
 			sh.branchChip(c)
+			sh.worktreeChip(c)
 		}
 		// The centre of the band is the one search: it opens Quick Open (⌘P).
 		ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() { w.titleSearch(c, k) })

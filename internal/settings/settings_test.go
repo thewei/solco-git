@@ -176,7 +176,7 @@ func TestDocumentKeysAreTheKnownOnes(t *testing.T) {
 	walk("", reflect.TypeOf(Settings{}))
 	want := []string{
 		"schema_version",
-		"general", "general.appearance", "general.restore_window", "general.density", "general.high_contrast", "general.opacity", "general.language",
+		"general", "general.appearance", "general.restore_window", "general.density", "general.high_contrast", "general.opacity", "general.language", "general.shortcuts",
 		"workbench", "workbench.auto_fetch_minutes", "workbench.split_diff", "workbench.graph_hidden",
 		"workbench.graph_folded", "workbench.tree_folds", "workbench.hide_stashes", "workbench.hide_moved_lines",
 		"workbench.terminal_in_solco", "workbench.terminal_local", "workbench.herdr_no_reuse", "workbench.herdr_ask_first", "workbench.shell_path", "workbench.shell_start_last", "workbench.open_in_terminal", "workbench.open_in_editor",

@@ -525,15 +525,15 @@ func TestFetchedAgoReadsNaturally(t *testing.T) {
 
 func TestAcceleratorKeycaps(t *testing.T) {
 	cases := map[string]string{
-		"CmdOrCtrl+O":       "⌘ O",
-		"CmdOrCtrl+Shift+O": "⇧ ⌘ O",
-		"CmdOrCtrl+Alt+C":   "⌥ ⌘ C",
-		"Ctrl+Shift+Tab":    "⌃ ⇧ ⇥",
-		"CmdOrCtrl+[":       "⌘ [",
-		"CmdOrCtrl+1":       "⌘ 1",
-		"Shift+CmdOrCtrl+W": "⇧ ⌘ W",
-		accelMaxTerminal:    "⇧ ⌘ ↩", // Return is a keycap, not the word
-		accelSplitDown:      "⇧ ⌘ D",
+		"CmdOrCtrl+O":         "⌘ O",
+		"CmdOrCtrl+Shift+O":   "⇧ ⌘ O",
+		"CmdOrCtrl+Alt+C":     "⌥ ⌘ C",
+		"Ctrl+Shift+Tab":      "⌃ ⇧ ⇥",
+		"CmdOrCtrl+[":         "⌘ [",
+		"CmdOrCtrl+1":         "⌘ 1",
+		"Shift+CmdOrCtrl+W":   "⇧ ⌘ W",
+		accel(actMaxTerminal): "⇧ ⌘ ↩", // Return is a keycap, not the word
+		accel(actSplitDown):   "⇧ ⌘ D",
 	}
 	for accelerator, want := range cases {
 		if got := strings.Join(acceleratorKeycaps(accelerator), " "); got != want {

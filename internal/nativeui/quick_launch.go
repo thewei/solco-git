@@ -41,7 +41,10 @@ type quickLaunch struct {
 	// resumeSel keeps sel through the first answer after the palette came back
 	// (an answer otherwise puts the highlight on the first row).
 	resumeSel bool
-	qo        *quickOpenState // the Files / Text tabs' rows and preview (quick_open.go)
+	// refocus asks this frame's query field to take the keyboard: nothing
+	// inside the palette has it.
+	refocus bool
+	qo      *quickOpenState // the Files / Text tabs' rows and preview (quick_open.go)
 }
 
 // quickItem is one row of Quick Launch.
@@ -182,7 +185,13 @@ func (w *Window) quickLaunchView(c *ui.Context) {
 		width = min(width, max(windowW-64, 320))
 	}
 	ui.Modal(c, &q.open, func() {
-		ui.Column(c).Width(width).MaxWidth(width + 60).Gap(Spacing().S).Children(func() {
+		panel := ui.Column(c).Width(width).MaxWidth(width + 60).Gap(Spacing().S)
+		// The keyboard belongs in the palette: when it is nowhere in it (the
+		// window came back, a click landed on bare panel), the query field
+		// takes it again (quickSearchBox). AutoFocus alone only speaks in the
+		// frame the field is born.
+		q.refocus = !panel.FocusWithin()
+		panel.Children(func() {
 			switch q.tab {
 			case quickTabAll:
 				w.quickAllBody(c, q, k)

@@ -53,6 +53,10 @@ func quickSearchBox(c *ui.Context, q *quickLaunch, label, placeholder string) ui
 	var field ui.Element
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 		field = searchField(c, &q.query).Grow(1).MinWidth(0).AutoFocus().Label(label).Placeholder(placeholder)
+		if q.refocus {
+			q.refocus = false
+			field.Focus()
+		}
 		if q.hashHit() {
 			// left of the field's own clear button
 			ui.Row(c.Key("quick-hash")).Absolute().Right(36).Top(0).Bottom(0).AlignItems(ui.Center).PassThrough().Children(func() {

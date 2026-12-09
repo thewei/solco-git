@@ -96,7 +96,9 @@ func TestSettingsShellRowKeepsOnlyAnExecutableFile(t *testing.T) {
 		if err := tt.Click(note); err != nil {
 			t.Fatal(err)
 		}
-		for i := 0; i < 12 && !tt.Focused("Shell"); i++ {
+		// (the Settings nav's pages are tab stops before the body: one more
+		// page, one more Tab; the bound leaves room for the next)
+		for i := 0; i < 20 && !tt.Focused("Shell"); i++ {
 			tt.Key(0, ui.KeyTab)
 		}
 		if !tt.Focused("Shell") {

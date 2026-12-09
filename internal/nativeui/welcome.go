@@ -49,7 +49,7 @@ func (w *Window) welcome(c *ui.Context) {
 					open.Children(func() {
 						ui.Icon(c, iconFolderOpen).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.AccentText).Shrink(0).PassThrough()
 						ui.Text(c, T(c, "Open Repository…")).Shrink(0).PassThrough()
-						tipKeycaps(c, acceleratorKeycaps(accelOpen), t.Dark, t.AccentText)
+						tipKeycaps(c, acceleratorKeycaps(accel(actOpen)), t.Dark, t.AccentText)
 					})
 					if open.Clicked() {
 						w.pickRepositoryFolder()

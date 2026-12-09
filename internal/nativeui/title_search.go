@@ -1,7 +1,7 @@
 package nativeui
 
 /**
- * [INPUT]: 依赖 quick_open.go 的 openQuickTab（⌘P 的 All 标签）、shortcuts.go 的 accelGoToFile 与键帽、tooltip.go 的 tipped、gorex_style.go 的悬停面
+ * [INPUT]: 依赖 quick_open.go 的 openQuickTab（⌘P 的 All 标签）、shortcuts.go 的 accel(actGoToFile) 与键帽、tooltip.go 的 tipped、gorex_style.go 的悬停面
  * [OUTPUT]: 对外提供 titleSearch（标题带中央的 ⌘P 搜索框：放大镜、占位文字「Go to file…」与键帽；整块是一个按钮，点一下或 ⌘P 都打开搜索中心的 All 标签；窗口窄时先缩成只剩放大镜与键帽）
  * [POS]: 2026-12-06 界面优化 S1：搜索有一个固定的家，在标题带中央，所有视图一样；侧栏开关旁那颗放大镜仍只过滤侧栏列表（引用或文件），两者不混
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -31,7 +31,7 @@ var titleSearchPlaceholder = func() string { return tNow("Go to file…") }
 func (w *Window) titleSearch(c *ui.Context, k *gorexColors) {
 	t := c.Theme()
 	r := designRoles(t.Dark)
-	caps := acceleratorKeycaps(accelGoToFile)
+	caps := acceleratorKeycaps(accel(actGoToFile))
 	narrow := false
 	if windowW, _ := c.Size(); windowW > 0 && windowW < titleBandCompactBelow {
 		narrow = true
@@ -59,6 +59,7 @@ func (w *Window) titleSearch(c *ui.Context, k *gorexColors) {
 		ui.Text(c, strings.Join(caps, "")).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(t.TextMuted).
 			SingleLine().Shrink(0).PassThrough()
 	})
+	w.hint(box, actGoToFile, hintBelow)
 	if box.Clicked() {
 		w.openQuickTab(quickTabAll)
 	}

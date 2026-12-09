@@ -45,41 +45,53 @@ func (s *Shell) openKeyHelpForView() {
 	s.openKeyHelp(ctx)
 }
 
-func globalShortcutRows() []keyAction {
-	return []keyAction{
-		{caps: acceleratorKeycaps(accelChanges), label: N("Changes view")},
-		{caps: acceleratorKeycaps(accelCommits), label: N("Commits view")},
-		{caps: acceleratorKeycaps(accelFiles), label: N("Files view")},
-		{caps: sidebarToggleBinding.keycaps(), label: N("Toggle Sidebar")},
-		{caps: acceleratorKeycaps(accelTerminal), label: N("Toggle Terminal")},
-		{caps: acceleratorKeycaps(accelNewTerminal), label: N("New Terminal")},
-		{caps: acceleratorKeycaps(accelMaxTerminal), label: N("Maximize Terminal")},
-		{caps: acceleratorKeycaps(accelSplitRight), label: N("Split Terminal Right")},
-		{caps: acceleratorKeycaps(accelSplitDown), label: N("Split Terminal Down")},
-		{caps: acceleratorKeycaps(accelGoToFile), label: N("Search…")},
-		{caps: acceleratorKeycaps(accelFindInFiles), label: N("Find in Files…")},
-		{caps: acceleratorKeycaps(accelQuickLaunch), label: N("Quick Launch…")},
-		{caps: acceleratorKeycaps(accelRefresh), label: N("Refresh current view")},
-		{caps: acceleratorKeycaps(accelBack), label: N("Navigate Back")},
-		{caps: acceleratorKeycaps(accelForward), label: N("Navigate Forward")},
-		{caps: acceleratorKeycaps(accelNextRepository), label: N("Next Repository")},
-		{caps: acceleratorKeycaps(accelPrevRepository), label: N("Previous Repository")},
-		{caps: acceleratorKeycaps(accelAICommit), label: N("Generate Commit Message with AI")},
-		{caps: acceleratorKeycaps(accelUndoGit), label: N("Undo Git Action…")},
-		{caps: acceleratorKeycaps(accelRedoGit), label: N("Redo Git Action…")},
-		{caps: acceleratorKeycaps(accelSettings), label: N("Settings…")},
+// boundRows drops the rows whose action the user left without a key
+// (Settings → Shortcuts).
+func boundRows(rows []keyAction) []keyAction {
+	out := rows[:0]
+	for _, r := range rows {
+		if len(r.caps) > 0 {
+			out = append(out, r)
+		}
 	}
+	return out
+}
+
+func globalShortcutRows() []keyAction {
+	return boundRows([]keyAction{
+		{caps: acceleratorKeycaps(accel(actChanges)), label: N("Changes view")},
+		{caps: acceleratorKeycaps(accel(actCommits)), label: N("Commits view")},
+		{caps: acceleratorKeycaps(accel(actFiles)), label: N("Files view")},
+		{caps: acceleratorKeycaps(accel(actToggleSidebar)), label: N("Toggle Sidebar")},
+		{caps: acceleratorKeycaps(accel(actTerminal)), label: N("Toggle Terminal")},
+		{caps: acceleratorKeycaps(accel(actNewTerminal)), label: N("New Terminal")},
+		{caps: acceleratorKeycaps(accel(actMaxTerminal)), label: N("Maximize Terminal")},
+		{caps: acceleratorKeycaps(accel(actSplitRight)), label: N("Split Terminal Right")},
+		{caps: acceleratorKeycaps(accel(actSplitDown)), label: N("Split Terminal Down")},
+		{caps: acceleratorKeycaps(accel(actGoToFile)), label: N("Search…")},
+		{caps: acceleratorKeycaps(accel(actFindInFiles)), label: N("Find in Files…")},
+		{caps: acceleratorKeycaps(accel(actQuickLaunch)), label: N("Quick Launch…")},
+		{caps: acceleratorKeycaps(accel(actRefresh)), label: N("Refresh current view")},
+		{caps: acceleratorKeycaps(accel(actBack)), label: N("Navigate Back")},
+		{caps: acceleratorKeycaps(accel(actForward)), label: N("Navigate Forward")},
+		{caps: acceleratorKeycaps(accel(actNextRepository)), label: N("Next Repository")},
+		{caps: acceleratorKeycaps(accel(actPrevRepository)), label: N("Previous Repository")},
+		{caps: acceleratorKeycaps(accel(actAICommit)), label: N("Generate Commit Message with AI")},
+		{caps: acceleratorKeycaps(accel(actUndoGit)), label: N("Undo Git Action…")},
+		{caps: acceleratorKeycaps(accel(actRedoGit)), label: N("Redo Git Action…")},
+		{caps: acceleratorKeycaps(accel(actSettings)), label: N("Settings…")},
+	})
 }
 
 func editorShortcutRows() []keyAction {
-	return []keyAction{
+	return boundRows([]keyAction{
 		{caps: []string{"⌘", "F"}, label: N("Find in Diff / File")},
-		{caps: acceleratorKeycaps(accelSave), label: N("Save open file")},
-		{caps: acceleratorKeycaps(accelSaveAs), label: N("Save As…")},
+		{caps: acceleratorKeycaps(accel(actSave)), label: N("Save open file")},
+		{caps: acceleratorKeycaps(accel(actSaveAs)), label: N("Save As…")},
 		{caps: []string{"F12"}, label: N("Go to Definition (LSP)")},
 		{caps: []string{"F2"}, label: N("Rename Symbol (LSP)")},
 		{caps: []string{"⌥", "⇧", "F"}, label: N("Format Document (LSP)")},
-	}
+	})
 }
 
 func (s *Shell) keyHelpSheet(c *ui.Context) {

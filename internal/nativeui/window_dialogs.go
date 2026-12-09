@@ -41,6 +41,7 @@ const (
 	settingsPageLanguage
 	settingsPageEditor
 	settingsPageTerminal
+	settingsPageShortcuts
 	settingsPageAI
 	settingsPageGit
 	settingsPageAbout
@@ -58,6 +59,7 @@ var settingsPages = []struct {
 	{settingsPageLanguage, "Language", "settings.nav.language", iconGlobe},
 	{settingsPageEditor, "Editor", "settings.nav.editor", iconEdit},
 	{settingsPageTerminal, "Terminal", "settings.nav.terminal", iconTerminal},
+	{settingsPageShortcuts, "Shortcuts", "settings.nav.shortcuts", iconKeyboard},
 	{settingsPageAI, "AI Commit", "settings.nav.ai", iconSparkles},
 	{settingsPageGit, "Window & Git", "settings.nav.gitWindow", iconGit},
 	{settingsPageAbout, "About", "settings.nav.about", iconInfo},
@@ -121,6 +123,8 @@ func (w *Window) settingsPageHead(c *ui.Context) {
 		title, sub = tr(c, "settings.nav.editor"), T(c, "When an edited file is saved, and what language servers add to it.")
 	case settingsPageTerminal:
 		title, sub = tr(c, "settings.nav.terminal"), T(c, "Where shells run, and whether they outlive the window.")
+	case settingsPageShortcuts:
+		title, sub = tr(c, "settings.nav.shortcuts"), T(c, "Click a key, then press the new one. Hold ⌘ in the window to see these keys on the buttons they work.")
 	case settingsPageAI:
 		title, sub = tr(c, "settings.nav.ai"), T(c, "Drafts a commit message from your staged changes. You read it, edit it, and press Commit — it never commits by itself.")
 	case settingsPageGit:
@@ -182,6 +186,9 @@ func (w *Window) settingsPageBody(c *ui.Context, cfg settings.Settings) {
 
 	case settingsPageTerminal:
 		w.terminalGroup(c, cfg)
+
+	case settingsPageShortcuts:
+		w.shortcutsGroups(c, cfg)
 
 	case settingsPageAI:
 		w.aiGroups(c)

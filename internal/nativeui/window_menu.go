@@ -35,6 +35,7 @@ type menuState struct {
 	canSplit       bool   // the terminal in front is a Herdr tab that can split
 	locale         string // the menu's language: a new one builds the bar again
 	recent         string
+	keys           string // the keys in force (Settings → Shortcuts): a change builds the bar again
 }
 
 // terminalMenuLabel is the View menu's terminal item for the chosen owner.
@@ -57,6 +58,7 @@ func (w *Window) currentMenuState() menuState {
 		termMax:  sh != nil && sh.term.mode == termMax,
 		canSplit: sh != nil && sh.canSplit(),
 		locale:   i18n.Locale(),
+		keys:     shortcutSignature(),
 	}
 	for _, root := range w.settings.Window.Recent {
 		state.recent += root + "\n"
@@ -83,7 +85,17 @@ func (w *Window) refreshMenu() {
 func (w *Window) MenuBar() *mygo.Menu {
 	has := w.activeShell() != nil
 	do := func(label, accelerator string, fn func()) *mygo.MenuItem {
-		return &mygo.MenuItem{Label: label, Accelerator: accelerator, Click: func(*mygo.MenuItem, *mygo.Window) { w.onUI(fn) }}
+		return &mygo.MenuItem{Label: label, Accelerator: accelerator, Click: func(*mygo.MenuItem, *mygo.Window) {
+			w.onUI(func() {
+				// Settings → Shortcuts is waiting for a chord: a key the menu
+				// already carries reaches the menu, not the page, so this click
+				// is that chord and the item's own action must not run.
+				if w.captureMenuChord(accelerator) {
+					return
+				}
+				fn()
+			})
+		}}
 	}
 	// repo is an item of the repository in front: disabled on the welcome page.
 	repo := func(label, accelerator string, fn func(sh *Shell)) *mygo.MenuItem {
@@ -102,7 +114,7 @@ func (w *Window) MenuBar() *mygo.Menu {
 	}
 	appMenu = append(appMenu,
 		mygo.Separator(),
-		do(tNow("Settings…"), accelSettings, w.openSettings),
+		do(tNow("Settings…"), accel(actSettings), w.openSettings),
 		do(tNow("Install Command Line Tool…"), "", w.installCLITool),
 		mygo.Separator(),
 		&mygo.MenuItem{Role: mygo.RoleHide},
@@ -124,21 +136,21 @@ func (w *Window) MenuBar() *mygo.Menu {
 	}
 	sh := w.activeShell()
 	canEditFile := sh != nil && sh.currentView() == viewFiles && sh.canEdit() && sh.edit.editing
-	saveItem := repo(tNow("Save"), accelSave, func(sh *Shell) { sh.saveRequested() })
+	saveItem := repo(tNow("Save"), accel(actSave), func(sh *Shell) { sh.saveRequested() })
 	saveItem.Disabled = !canEditFile
-	saveAsItem := repo(tNow("Save As…"), accelSaveAs, func(sh *Shell) { sh.saveAs() })
+	saveAsItem := repo(tNow("Save As…"), accel(actSaveAs), func(sh *Shell) { sh.saveAs() })
 	saveAsItem.Disabled = !canEditFile
 	fileMenu := []*mygo.MenuItem{
-		do(tNow("Open Repository…"), accelOpen, w.pickRepositoryFolder),
+		do(tNow("Open Repository…"), accel(actOpen), w.pickRepositoryFolder),
 		{Label: tNow("Open Recent"), Submenu: recent},
-		do(tNow("Quick Launch…"), accelQuickLaunch, w.openQuickLaunch),
-		repo(tNow("Search…"), accelGoToFile, func(*Shell) { w.openQuickTab(quickTabAll) }),
-		repo(tNow("Find in Files…"), accelFindInFiles, func(*Shell) { w.openQuickTab(quickTabText) }),
+		do(tNow("Quick Launch…"), accel(actQuickLaunch), w.openQuickLaunch),
+		repo(tNow("Search…"), accel(actGoToFile), func(*Shell) { w.openQuickTab(quickTabAll) }),
+		repo(tNow("Find in Files…"), accel(actFindInFiles), func(*Shell) { w.openQuickTab(quickTabText) }),
 		mygo.Separator(),
 		saveItem,
 		saveAsItem,
 		mygo.Separator(),
-		do(tNow("Close Window"), accelCloseWindow, w.closeWindow),
+		do(tNow("Close Window"), accel(actCloseWindow), w.closeWindow),
 		mygo.Separator(),
 		repo(tNow("Show in Finder"), "", func(sh *Shell) { sh.openExternalPathParent(sh.dir) }),
 		repo(tNow("Copy Path"), "", func(sh *Shell) { sh.copyToClipboard(sh.dir) }),
@@ -167,44 +179,44 @@ func (w *Window) MenuBar() *mygo.Menu {
 		repo(tNow("Recovery…"), "", func(sh *Shell) { sh.openRecoverySheet() }),
 		repo(tNow("Command Log…"), "", func(sh *Shell) { sh.openCommandLog() }),
 		mygo.Separator(),
-		repo(tNow("Generate Commit Message with AI"), accelAICommit, func(sh *Shell) { sh.aiFromMenu() }),
+		repo(tNow("Generate Commit Message with AI"), accel(actAICommit), func(sh *Shell) { sh.aiFromMenu() }),
 		mygo.Separator(),
-		repo(tNow("Undo Git Action…"), accelUndoGit, func(sh *Shell) { sh.requestReplay(false) }),
-		repo(tNow("Redo Git Action…"), accelRedoGit, func(sh *Shell) { sh.requestReplay(true) }),
+		repo(tNow("Undo Git Action…"), accel(actUndoGit), func(sh *Shell) { sh.requestReplay(false) }),
+		repo(tNow("Redo Git Action…"), accel(actRedoGit), func(sh *Shell) { sh.requestReplay(true) }),
 	}
 
 	// New Terminal and Maximize Terminal are this app's own terminal's; with the
 	// terminal in Solco they have nothing to act on.
 	inSolco := w.settings.Workbench.TerminalInSolco
-	newTerm := repo(tNow("New Terminal"), accelNewTerminal, func(sh *Shell) { sh.newTerminal("") })
+	newTerm := repo(tNow("New Terminal"), accel(actNewTerminal), func(sh *Shell) { sh.newTerminal("") })
 	maxLabel := tNow("Maximize Terminal")
 	if sh := w.activeShell(); sh != nil && sh.term.mode == termMax {
 		maxLabel = tNow("Restore Terminal")
 	}
-	maxTerm := repo(maxLabel, accelMaxTerminal, func(sh *Shell) { sh.toggleTerminalMax() })
+	maxTerm := repo(maxLabel, accel(actMaxTerminal), func(sh *Shell) { sh.toggleTerminalMax() })
 	newTerm.Disabled, maxTerm.Disabled = newTerm.Disabled || inSolco, maxTerm.Disabled || inSolco
-	splitRight := repo(tNow("Split Terminal Right"), accelSplitRight, func(sh *Shell) { sh.splitTerminal("right") })
-	splitDown := repo(tNow("Split Terminal Down"), accelSplitDown, func(sh *Shell) { sh.splitTerminal("down") })
+	splitRight := repo(tNow("Split Terminal Right"), accel(actSplitRight), func(sh *Shell) { sh.splitTerminal("right") })
+	splitDown := repo(tNow("Split Terminal Down"), accel(actSplitDown), func(sh *Shell) { sh.splitTerminal("down") })
 	canSplit := w.activeShell() != nil && w.activeShell().canSplit() && !inSolco
 	splitRight.Disabled, splitDown.Disabled = !canSplit, !canSplit
 
-	back := do(tNow("Back"), accelBack, w.navBack)
+	back := do(tNow("Back"), accel(actBack), w.navBack)
 	back.Disabled = !w.nav.canBack()
-	forward := do(tNow("Forward"), accelForward, w.navForward)
+	forward := do(tNow("Forward"), accel(actForward), w.navForward)
 	forward.Disabled = !w.nav.canForward()
 
 	viewMenu := []*mygo.MenuItem{
-		repo(tNow("Changes"), accelChanges, func(sh *Shell) {
+		repo(tNow("Changes"), accel(actChanges), func(sh *Shell) {
 			if !w.quickScope(1) { // an open search centre takes ⌘1–⌘4 for its groups
 				sh.showView(viewChanges)
 			}
 		}),
-		repo(tNow("Commits"), accelCommits, func(sh *Shell) {
+		repo(tNow("Commits"), accel(actCommits), func(sh *Shell) {
 			if !w.quickScope(2) { // an open search centre takes ⌘1–⌘4 for its groups
 				sh.showView(viewCommits)
 			}
 		}),
-		repo(tNow("Files"), accelFiles, func(sh *Shell) {
+		repo(tNow("Files"), accel(actFiles), func(sh *Shell) {
 			if !w.quickScope(3) { // an open search centre takes ⌘1–⌘4 for its groups
 				sh.showView(viewFiles)
 			}
@@ -216,15 +228,15 @@ func (w *Window) MenuBar() *mygo.Menu {
 		// No accelerator: ⌘B is the window's own shortcut, and a toggle must
 		// not have two ways to fire in one keystroke.
 		do(tNow("Toggle Sidebar"), "", w.toggleSidebar),
-		repo(terminalMenuLabel(w.settings.Workbench.TerminalInSolco), accelTerminal, func(sh *Shell) { sh.openTerminal() }),
+		repo(terminalMenuLabel(w.settings.Workbench.TerminalInSolco), accel(actTerminal), func(sh *Shell) { sh.openTerminal() }),
 		newTerm,
 		splitRight,
 		splitDown,
 		maxTerm,
-		repo(tNow("Refresh"), accelRefresh, func(sh *Shell) { sh.refreshCurrent() }),
+		repo(tNow("Refresh"), accel(actRefresh), func(sh *Shell) { sh.refreshCurrent() }),
 		mygo.Separator(),
-		do(tNow("Show Next Repository"), accelNextRepository, func() { w.stepRepository(1) }),
-		do(tNow("Show Previous Repository"), accelPrevRepository, func() { w.stepRepository(-1) }),
+		do(tNow("Show Next Repository"), accel(actNextRepository), func() { w.stepRepository(1) }),
+		do(tNow("Show Previous Repository"), accel(actPrevRepository), func() { w.stepRepository(-1) }),
 		mygo.Separator(),
 		{Label: tNow("Highlight Moved Lines"), Type: mygo.MenuItemCheckbox, Checked: !w.settings.Workbench.HideMovedLines,
 			Click: func(*mygo.MenuItem, *mygo.Window) {
@@ -263,8 +275,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 			{Role: mygo.RoleMinimize},
 			{Role: mygo.RoleZoom},
 			mygo.Separator(),
-			do(tNow("Show Next Repository"), accelNextCtrlTab, func() { w.stepRepository(1) }),
-			do(tNow("Show Previous Repository"), accelPrevCtrlTab, func() { w.stepRepository(-1) }),
+			do(tNow("Show Next Repository"), accel(actNextCtrlTab), func() { w.stepRepository(1) }),
+			do(tNow("Show Previous Repository"), accel(actPrevCtrlTab), func() { w.stepRepository(-1) }),
 		}},
 		// The role keeps AppKit's Help menu (its search field); the item
 		// has no accelerator: a letter key would steal typing (keymap.go).

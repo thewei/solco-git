@@ -353,7 +353,7 @@ func TestAICommitIsInTheMenuAndTheKeyList(t *testing.T) {
 	const label = "Generate Commit Message with AI"
 	r := newAIRig(t, true)
 	item := itemNamed(menuNamed(r.w, "Repository"), label)
-	if item == nil || item.Accelerator != accelAICommit || item.Disabled {
+	if item == nil || item.Accelerator != accel(actAICommit) || item.Disabled {
 		t.Fatalf("Repository ▸ %s = %+v, want it on ⌥⌘G and enabled", label, item)
 	}
 	found := false

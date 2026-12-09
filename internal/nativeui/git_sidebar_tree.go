@@ -94,7 +94,8 @@ func (s *Shell) gitRepositorySidebar(c *ui.Context) {
 						}
 						shown++
 						worktree := wt
-						item := gitTreeItem{title: label, tooltip: gitWorktreeTooltip(wt), kind: "Worktree", glyph: iconWorktree}
+						item := gitTreeItem{title: label, tooltip: gitWorktreeTooltip(wt), kind: "Worktree", glyph: iconWorktree,
+							current: sameDir(wt.Path, s.git.root)}
 						if gitWorktreeDetached(wt) {
 							item.badge = tNow("detached")
 						}

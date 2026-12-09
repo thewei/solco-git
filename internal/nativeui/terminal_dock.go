@@ -182,7 +182,10 @@ func (s *Shell) termTabs(c *ui.Context) {
 			})
 		}
 		plus := gorexIconButton(c, k, iconPlus, T(c, "New terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
-		tipped(c, plus, T(c, "New terminal"), tipKeys(acceleratorKeycaps(accelNewTerminal)))
+		tipped(c, plus, T(c, "New terminal"), tipKeys(acceleratorKeycaps(accel(actNewTerminal))))
+		if s.w != nil {
+			s.w.hint(plus, actNewTerminal, hintAbove)
+		}
 		if plus.Clicked() {
 			s.newTerminal("")
 		}
@@ -231,19 +234,22 @@ func (s *Shell) termTabs(c *ui.Context) {
 		ui.Box(c).Width(1).Height(16).Shrink(0).Background(tokens.BorderSubtle)
 		if d.mode == termMax {
 			restore := gorexIconButton(c, k, iconRestore, T(c, "Restore terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
-			tipped(c, restore, T(c, "Restore terminal"), tipKeys(acceleratorKeycaps(accelMaxTerminal)))
+			tipped(c, restore, T(c, "Restore terminal"), tipKeys(acceleratorKeycaps(accel(actMaxTerminal))))
 			if restore.Clicked() {
 				s.toggleTerminalMax()
 			}
 		} else {
 			maximize := gorexIconButton(c, k, iconZoom, T(c, "Maximize terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
-			tipped(c, maximize, T(c, "Maximize terminal"), tipKeys(acceleratorKeycaps(accelMaxTerminal)))
+			tipped(c, maximize, T(c, "Maximize terminal"), tipKeys(acceleratorKeycaps(accel(actMaxTerminal))))
+			if s.w != nil {
+				s.w.hint(maximize, actMaxTerminal, hintAbove)
+			}
 			if maximize.Clicked() {
 				s.toggleTerminalMax()
 			}
 		}
 		minimize := gorexIconButton(c, k, iconChevronDown, T(c, "Minimize terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
-		tipped(c, minimize, T(c, "Minimize terminal"), tipKeys(acceleratorKeycaps(accelTerminal)))
+		tipped(c, minimize, T(c, "Minimize terminal"), tipKeys(acceleratorKeycaps(accel(actTerminal))))
 		if minimize.Clicked() {
 			s.setTermMode(termMin)
 		}
@@ -405,12 +411,12 @@ func (s *Shell) termStrip(c *ui.Context) {
 		}
 		ui.Spacer(c)
 		restore := gorexIconButton(c, k, iconChevronUp, T(c, "Restore terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
-		tipped(c, restore, T(c, "Restore terminal"), tipKeys(acceleratorKeycaps(accelTerminal)))
+		tipped(c, restore, T(c, "Restore terminal"), tipKeys(acceleratorKeycaps(accel(actTerminal))))
 		if restore.Clicked() {
 			s.setTermMode(termDock)
 		}
 		maximize := gorexIconButton(c, k, iconZoom, T(c, "Maximize terminal"), "", false, gorexPaneBtn, gorexPaneGlyph)
-		tipped(c, maximize, T(c, "Maximize terminal"), tipKeys(acceleratorKeycaps(accelMaxTerminal)))
+		tipped(c, maximize, T(c, "Maximize terminal"), tipKeys(acceleratorKeycaps(accel(actMaxTerminal))))
 		if maximize.Clicked() {
 			s.toggleTerminalMax()
 		}
@@ -475,8 +481,8 @@ func (s *Shell) termSplitButtons(c *ui.Context, k *gorexColors) {
 		icon              *ui.SVG
 		label, dir, accel string
 	}{
-		{iconSplit, T(c, "Split right"), "right", accelSplitRight},
-		{iconSplitDown, T(c, "Split down"), "down", accelSplitDown},
+		{iconSplit, T(c, "Split right"), "right", accel(actSplitRight)},
+		{iconSplitDown, T(c, "Split down"), "down", accel(actSplitDown)},
 	} {
 		if !s.canSplit() {
 			gorexIconButtonDisabled(c.Key("term-split:"+b.dir), k, b.icon, b.label, T(c, "Splitting needs a Herdr terminal"), gorexPaneBtn, gorexPaneGlyph)
@@ -525,7 +531,10 @@ func (s *Shell) terminalToggle(c *ui.Context) {
 			termBadge(c, running)
 		}
 	})
-	tipped(c, btn, tip, tipKeys(acceleratorKeycaps(accelTerminal)))
+	tipped(c, btn, tip, tipKeys(acceleratorKeycaps(accel(actTerminal))))
+	if s.w != nil {
+		s.w.hint(btn, actTerminal, hintBelow)
+	}
 	if btn.Clicked() {
 		if s.term.shown() {
 			s.hideTerminal()

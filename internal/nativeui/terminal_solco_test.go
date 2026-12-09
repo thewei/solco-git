@@ -103,7 +103,7 @@ func TestTheSettingsPageChoosesTheTerminalOwnerAndMenuAndButtonFollow(t *testing
 	w.settingsOpen = false
 	settle(tt, pump, 2)
 	items := fileAndViewItems(w)
-	if got, ok := items["Open Terminal in Solco"]; !ok || got != accelTerminal {
+	if got, ok := items["Open Terminal in Solco"]; !ok || got != accel(actTerminal) {
 		t.Errorf("the menu item follows: %q (present %v)", got, ok)
 	}
 	if _, ok := tt.Find("Open terminal in Solco"); !ok {

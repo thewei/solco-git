@@ -302,10 +302,10 @@ func TestTerminalMenuItemsFollowTheTerminal(t *testing.T) {
 	w, pump, sh, tt, _ := termShell(t)
 	view := menuNamed(w, "View")
 	newItem, maxItem := itemNamed(view, "New Terminal"), itemNamed(view, "Maximize Terminal")
-	if newItem == nil || newItem.Accelerator != accelNewTerminal || maxItem == nil || maxItem.Accelerator != accelMaxTerminal {
+	if newItem == nil || newItem.Accelerator != accel(actNewTerminal) || maxItem == nil || maxItem.Accelerator != accel(actMaxTerminal) {
 		t.Fatalf("View ▸ New Terminal / Maximize Terminal: %+v %+v", newItem, maxItem)
 	}
-	if accelNewTerminal == accelMaxTerminal || accelNewTerminal == accelTerminal || accelMaxTerminal == accelTerminal {
+	if accel(actNewTerminal) == accel(actMaxTerminal) || accel(actNewTerminal) == accel(actTerminal) || accel(actMaxTerminal) == accel(actTerminal) {
 		t.Fatal("three commands, three chords")
 	}
 	before := len(sh.term.sessions)

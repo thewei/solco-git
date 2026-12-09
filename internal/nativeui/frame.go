@@ -27,18 +27,18 @@ func (s *Shell) frameSync() {
 // ---- the sidebar -----------------------------------------------------------
 
 // sidebarViews are the sidebar's three destinations, in tab order: the name is
-// the tab's accessible name and tooltip, the glyph its face, accel the menu
+// the tab's accessible name and tooltip, the glyph its face, action the
 // shortcut its tooltip spells.
 var sidebarViews = [...]struct {
-	kind  viewKind
-	label string // the English name; what is drawn is tr(c, key)
-	key   string // the catalog key of its name (locales/*.json)
-	glyph *ui.SVG
-	accel string
+	kind   viewKind
+	label  string // the English name; what is drawn is tr(c, key)
+	key    string // the catalog key of its name (locales/*.json)
+	glyph  *ui.SVG
+	action string // the shortcut action (shortcut_registry.go): its key is read each frame, the user may change it
 }{
-	{viewChanges, "Changes", "nav.changes", iconFileDiff, accelChanges},
-	{viewCommits, "Commits", "nav.commits", iconCommit, accelCommits},
-	{viewFiles, "Files", "nav.files", iconFolder, accelFiles},
+	{viewChanges, "Changes", "nav.changes", iconFileDiff, actChanges},
+	{viewCommits, "Commits", "nav.commits", iconCommit, actCommits},
+	{viewFiles, "Files", "nav.files", iconFolder, actFiles},
 }
 
 // viewTabs is the sidebar's first block: the three views as three rows, one
@@ -73,7 +73,10 @@ func (s *Shell) viewTabs(c *ui.Context) {
 					if count > 0 {
 						tip += tNowf(" · {0:file|files}", count)
 					}
-					tipped(c, row, tip, tipKeys(acceleratorKeycaps(v.accel)))
+					tipped(c, row, tip, tipKeys(acceleratorKeycaps(accel(v.action))))
+					if s.w != nil {
+						s.w.hint(row, v.action, hintTrailing)
+					}
 					row.Children(func() {
 						ui.Icon(c, v.glyph).Size(gorexIconGlyph, gorexIconGlyph).TextColor(ink).Shrink(0)
 						ui.Text(c, label).FontSize(Typography().Body).FontWeight(WeightMedium).TextColor(ink).
@@ -160,7 +163,10 @@ func (s *Shell) sidebarFoot(c *ui.Context) {
 			ui.Spacer(c)
 		}
 		settings := gorexIconButton(c, k, iconSettings, T(c, "Settings"), "", false, gorexIconBtn, gorexIconGlyph)
-		tipped(c, settings, T(c, "Settings"), tipKeys(acceleratorKeycaps(accelSettings)))
+		tipped(c, settings, T(c, "Settings"), tipKeys(acceleratorKeycaps(accel(actSettings))))
+		if s.w != nil {
+			s.w.hint(settings, actSettings, hintAbove)
+		}
 		if settings.Clicked() && s.w != nil {
 			s.w.openSettings()
 		}

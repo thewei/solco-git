@@ -106,7 +106,7 @@ func TestRepositoryMenuUndoAndRedo(t *testing.T) {
 		return nil
 	}
 	undo, redo := find("Undo Git Action…"), find("Redo Git Action…")
-	if undo.Accelerator != accelUndoGit || redo.Accelerator != accelRedoGit {
+	if undo.Accelerator != accel(actUndoGit) || redo.Accelerator != accel(actRedoGit) {
 		t.Fatalf("accelerators = %q, %q", undo.Accelerator, redo.Accelerator)
 	}
 	for _, edit := range []string{"CmdOrCtrl+Z", "Shift+CmdOrCtrl+Z"} {

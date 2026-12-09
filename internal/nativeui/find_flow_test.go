@@ -109,3 +109,98 @@ func TestCmdFLeavesThePageAloneWhileTheSearchPaletteIsOpen(t *testing.T) {
 		t.Errorf("⌘F behind the palette must not open the page's search: open=%v pulse=%q", sh.filesSearch.open, sh.find.pulseKey)
 	}
 }
+
+// TestCmdPAfterCmdFTakesTheKeyboard is the 2026-12-09 report: ⌘F focuses the
+// page's search, ⌘P opens the palette, and typing still went to (or was lost
+// with) the field behind it until the popup was clicked.
+func TestCmdPAfterCmdFTakesTheKeyboard(t *testing.T) {
+	_, pump, sh, tt, _ := previewShell(t, nil)
+	tt.Key(ui.Super, ui.KeyF)
+	settle(tt, pump, 3)
+	if !sh.filesSearch.open {
+		t.Fatal("setup: ⌘F should have opened the tree search")
+	}
+	sh.w.openQuickTab(quickTabAll)
+	settle(tt, pump, 3)
+	tt.Type("READ")
+	settle(tt, pump, 2)
+	if sh.w.quick.query != "READ" {
+		t.Fatalf("typing after ⌘F ⌘P goes into the palette, got %q (page search %q)", sh.w.quick.query, sh.filesSearch.query)
+	}
+}
+
+func TestCmdPAfterCmdFInEveryView(t *testing.T) {
+	for _, view := range []viewKind{viewChanges, viewCommits, viewFiles} {
+		for _, gap := range []time.Duration{0, 40 * time.Millisecond, 600 * time.Millisecond} {
+			root := gitFixture(t, "find-p")
+			w, pump := newTestWindow(t)
+			sh := openAndLoad(t, w, pump, root)
+			sh.showView(view)
+			pump.until(t, "commits", func() bool { return len(sh.git.commits) >= 3 })
+			tt := newTester(w, 1280, 800, true)
+			settle(tt, pump, 3)
+			tt.Key(ui.Super, ui.KeyF)
+			tt.Frame()
+			tt.Advance(gap)
+			tt.Frame()
+			w.openQuickTab(quickTabAll)
+			tt.Frame()
+			tt.Type("READ")
+			settle(tt, pump, 2)
+			if w.quick.query != "READ" {
+				t.Errorf("view %s gap %v: palette query %q, commit filter %q, changes filter %q, files search %q", view, gap, w.quick.query, sh.gitCommitFilter, sh.changes.filter, sh.filesSearch.query)
+			}
+		}
+	}
+}
+
+// ⌘F only raises a flag; the field takes the keyboard in the next frame it is
+// built. A ⌘P that lands before that frame (the menu route runs on the update
+// lane, not in a frame) puts both claims into one frame: the palette's
+// autofocus and the page field's Focus. The palette must win.
+func TestCmdPInTheSameFrameAsCmdFTakesTheKeyboard(t *testing.T) {
+	for _, view := range []viewKind{viewChanges, viewCommits, viewFiles} {
+		root := gitFixture(t, "find-same-frame")
+		w, pump := newTestWindow(t)
+		sh := openAndLoad(t, w, pump, root)
+		sh.showView(view)
+		pump.until(t, "commits", func() bool { return len(sh.git.commits) >= 3 })
+		tt := newTester(w, 1280, 800, true)
+		settle(tt, pump, 3)
+		sh.findHere()
+		w.openQuickTab(quickTabAll)
+		tt.Frame()
+		tt.Type("READ")
+		settle(tt, pump, 2)
+		if w.quick.query != "READ" {
+			t.Errorf("view %s: palette query %q, commit filter %q, changes filter %q, files search %q",
+				view, w.quick.query, sh.gitCommitFilter, sh.changes.filter, sh.filesSearch.query)
+		}
+	}
+}
+
+// The palette's keyboard must not depend on the frame it opened in: after a
+// click on bare panel and a window blur / focus round trip the next keystroke
+// still lands in the query field. A guard on the headless engine, which does
+// not lose the focus here with or without quickLaunch.refocus; the real
+// window's loss (2026-12-09 report) was not reproduced.
+func TestPaletteKeepsTheKeyboardAfterAClickOnBarePanel(t *testing.T) {
+	_, pump, sh, tt, _ := previewShell(t, nil)
+	sh.w.openQuickTab(quickTabAll)
+	settle(tt, pump, 3)
+	hint, ok := tt.Find("commit")
+	if !ok {
+		t.Skip("the scope hint is not on screen")
+	}
+	tt.ClickAt(hint.X+hint.W/2, hint.Y+hint.H/2)
+	settle(tt, pump, 2)
+	tt.SetFocused(false)
+	settle(tt, pump, 1)
+	tt.SetFocused(true)
+	settle(tt, pump, 1)
+	tt.Type("READ")
+	settle(tt, pump, 2)
+	if sh.w.quick.query != "READ" {
+		t.Fatalf("typing after a click on the panel went nowhere: query %q", sh.w.quick.query)
+	}
+}

@@ -88,6 +88,10 @@ type Window struct {
 	// settingsPage is the page of the Settings sheet the left navigation shows;
 	// it is kept for the session, not saved.
 	settingsPage settingsPage
+	// keyRec is Settings → Shortcuts' recording state (settings_shortcuts.go).
+	keyRec shortcutRecorder
+	// hints is the hold-⌘ key hint layer (hint_overlay.go).
+	hints hintState
 	// removeAsk is the id of the repository whose removal awaits confirmation.
 	removeAsk int
 	quick     quickLaunch
@@ -154,6 +158,7 @@ func NewWindow(store settings.Store) *Window {
 	}
 	w.settings = normalizeSettings(cfg)
 	highContrast.Store(w.settings.General.HighContrast)
+	applyShortcuts(w.settings.General.Shortcuts)
 	if width := float32(w.settings.Window.SidebarWidth); width > 0 {
 		w.sidebarW = clampF(width, sidebarMinWidth, sidebarMaxWidth)
 	}
@@ -787,6 +792,7 @@ func (w *Window) mutateSettingsCtx(ctx context.Context, mutate func(*settings.Se
 	}
 	w.settings = next
 	highContrast.Store(next.General.HighContrast)
+	applyShortcuts(next.General.Shortcuts)
 	for _, ws := range w.repositories {
 		ws.sh.settings = next
 	}

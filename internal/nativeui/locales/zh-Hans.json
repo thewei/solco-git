@@ -36,6 +36,7 @@
   "settings.nav.language": "语言",
   "settings.nav.editor": "编辑器",
   "settings.nav.ai": "AI 提交",
+  "settings.nav.shortcuts": "快捷键",
   "settings.nav.terminal": "终端",
   "settings.nav.gitWindow": "窗口与 Git",
   "settings.nav.about": "关于",

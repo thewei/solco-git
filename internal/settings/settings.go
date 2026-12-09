@@ -44,6 +44,11 @@ type GeneralSettings struct {
 	// Language is "" (follow the system language, the default), "en",
 	// "zh-Hans" or "zh-Hant"; an unknown value is read as "" (2026-12-07 UI v2).
 	Language string `json:"language,omitempty"`
+	// Shortcuts maps a shortcut action ("view.changes") to the accelerator the
+	// user chose for it ("CmdOrCtrl+Alt+1"), or "none" for no shortcut at all.
+	// Absent = the app's default. Only key chords, never content
+	// (2026-12-09 Settings → Shortcuts).
+	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 }
 
 // EffectiveOpacity returns the window shell opacity, clamped to [0.50, 1.00].
