@@ -15,6 +15,12 @@ import (
 )
 
 func TestCmdFFocusesTheCommitSearchAndDownEntersTheList(t *testing.T) {
+	// The keyboard cursor hands back to the review once the follow timer has
+	// read the commit (keymap_nav.go); on a slow machine that happens between
+	// the key and the check. Holding the timer keeps the cursor to be seen.
+	was := commitFollowWait
+	commitFollowWait = time.Hour
+	t.Cleanup(func() { commitFollowWait = was })
 	root := gitFixture(t, "find-commits")
 	w, pump := newTestWindow(t)
 	sh := openAndLoad(t, w, pump, root)
