@@ -11,7 +11,7 @@ import (
 
 /**
  * [INPUT]: gitworkbench.FilterCommits（Git 一侧的路径 / 日期 / 范围查询）、提交列表头（git_review_split.go）、文字搜索（git_list_head.go）
- * [OUTPUT]: 提交列表头里的 Filters 按钮与弹层、每个生效条件一颗可点掉的 chip（commitFilterChips / dropCommitFilterPart）（Path、Since、Until、Current branch only）、已应用的结果 commits、baseCommits（文字搜索作用的底表）、clear / reload；筛选中的列表只画圆点（行不再相邻），摘要写明 “N of …”，头部有一键清除
+ * [OUTPUT]: 提交列表头里的 Filters 按钮与弹层、每个生效条件一颗可点掉的 chip（commitFilterChips / dropCommitFilterPart）（Path、Since、Until、Current branch only、单条引用 Ref）、已应用的结果 commits、baseCommits（文字搜索作用的底表）、clear / reload；筛选中的列表只画圆点（行不再相邻），摘要写明 “N of …”，头部有一键清除
  * [POS]: 2026-11-12 决定第 (14) 条的界面；文字搜索仍在已读入的窗口里筛，Filters 是 Git 的查询，两者叠加
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,11 +24,18 @@ type commitFilterState struct {
 	path, since, until string
 	author             string
 	currentOnly        bool
+	ref                string // one ref's history (full name); wins over currentOnly
 	applied            gitworkbench.CommitFilter
 	commits            []gitworkbench.CommitInfo
 	loading            bool
 	err                string
 	gen                uint64
+}
+
+// load copies what is applied into the edit fields.
+func (f *commitFilterState) load() {
+	a := f.applied
+	f.path, f.since, f.until, f.author, f.currentOnly, f.ref = a.Path, a.Since, a.Until, a.Author, a.CurrentBranchOnly, a.Ref
 }
 
 // commitFilterOn says whether the list is the answer of a Git-side filter.
@@ -48,7 +55,7 @@ func (s *Shell) applyCommitFilter() {
 	f := &s.gitMore.cfilter
 	next := gitworkbench.CommitFilter{
 		Path: strings.TrimSpace(f.path), Since: strings.TrimSpace(f.since), Until: strings.TrimSpace(f.until),
-		Author: strings.TrimSpace(f.author), CurrentBranchOnly: f.currentOnly,
+		Author: strings.TrimSpace(f.author), CurrentBranchOnly: f.currentOnly, Ref: strings.TrimSpace(f.ref),
 	}
 	if !next.Active() {
 		s.clearCommitFilter()
@@ -107,8 +114,7 @@ func (s *Shell) commitFilterButton(c *ui.Context) {
 	if btn.Clicked() {
 		f.open = !f.open
 		if f.open { // the popover opens showing what is applied
-			a := f.applied
-			f.path, f.since, f.until, f.author, f.currentOnly = a.Path, a.Since, a.Until, a.Author, a.CurrentBranchOnly
+			f.load()
 		}
 	}
 	if f.open {
@@ -137,12 +143,16 @@ func (s *Shell) commitFilterPanel(c *ui.Context) {
 				})
 			})
 		})
+		was := f.currentOnly
 		ui.Checkbox(c, &f.currentOnly, T(c, "Current branch only"))
+		if f.currentOnly && !was {
+			f.ref = "" // the two are alternatives: the one just chosen stands
+		}
 		if f.err != "" {
 			ui.Text(c, f.err).FontSize(Typography().Caption).TextColor(t.Danger)
 		}
 		ui.Row(c).FillWidth().Gap(sp.S).Justify(ui.End).Children(func() {
-			if compactButton(c, T(c, "Clear")).Disabled(!s.commitFilterOn() && f.path == "" && f.since == "" && f.until == "" && f.author == "" && !f.currentOnly).Clicked() {
+			if compactButton(c, T(c, "Clear")).Disabled(!s.commitFilterOn() && f.path == "" && f.since == "" && f.until == "" && f.author == "" && f.ref == "" && !f.currentOnly).Clicked() {
 				s.clearCommitFilter()
 				f.open = false
 			}
@@ -175,7 +185,10 @@ func (s *Shell) commitFilterSummary() string {
 	case a.Until != "":
 		parts = append(parts, tNowf("until {0}", a.Until))
 	}
-	if a.CurrentBranchOnly {
+	switch {
+	case a.Ref != "":
+		parts = append(parts, shortRefName(a.Ref))
+	case a.CurrentBranchOnly:
 		parts = append(parts, tNow("current branch"))
 	}
 	return strings.Join(parts, " · ")
@@ -207,7 +220,10 @@ func (s *Shell) commitFilterChips() []commitFilterChip {
 	case a.Until != "":
 		chips = append(chips, commitFilterChip{"dates", tNowf("until {0}", a.Until)})
 	}
-	if a.CurrentBranchOnly {
+	switch {
+	case a.Ref != "":
+		chips = append(chips, commitFilterChip{"branch", shortRefName(a.Ref)})
+	case a.CurrentBranchOnly:
 		chips = append(chips, commitFilterChip{"branch", tNow("current branch")})
 	}
 	return chips
@@ -217,8 +233,7 @@ func (s *Shell) commitFilterChips() []commitFilterChip {
 // left; dropping the last one is a clear.
 func (s *Shell) dropCommitFilterPart(kind string) {
 	f := &s.gitMore.cfilter
-	a := f.applied
-	f.path, f.since, f.until, f.author, f.currentOnly = a.Path, a.Since, a.Until, a.Author, a.CurrentBranchOnly
+	f.load()
 	switch kind {
 	case "author":
 		f.author = ""
@@ -227,7 +242,7 @@ func (s *Shell) dropCommitFilterPart(kind string) {
 	case "dates":
 		f.since, f.until = "", ""
 	case "branch":
-		f.currentOnly = false
+		f.currentOnly, f.ref = false, ""
 	}
 	s.applyCommitFilter()
 }

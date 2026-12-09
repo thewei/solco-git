@@ -1564,5 +1564,9 @@
   "Open in {0}": "在 {0} 中開啟",
   "Open in Finder": "在 Finder 中開啟",
   "View {0} on {1}": "在 {1} 上檢視 {0}",
-  "Could not open the repository there": "無法在那裡開啟該儲存庫"
+  "Could not open the repository there": "無法在那裡開啟該儲存庫",
+  "Filter branches": "篩選分支",
+  "Branch, remote branch or tag": "分支、遠端分支或標籤",
+  "No branches read yet": "尚未讀到分支",
+  "No branch, remote branch or tag matches": "沒有符合的分支、遠端分支或標籤"
 }

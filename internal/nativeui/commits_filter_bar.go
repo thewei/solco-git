@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: git_commit_filter_ui.go 的 commitFilterState / applyCommitFilter / dropCommitFilterPart / commitFilterButton、shell.go 的 gitCommitFilter / gitCommitSearchOpen（⌘F 的"聚焦"请求）、commits_table.go 的 commitsSummary、ds_components.go 的 sectionTextAction
- * [OUTPUT]: Commits 列表头（2026-12-07 设计稿 app-commits）：常驻的搜索框（空时右端 ⌘F 键帽）、Branch: All ▾ / Author ▾ / Path ▾ 三枚下拉（Branch 是菜单：All branches / Current branch only；Author 与 Path 各开一个小弹层填一个值，Enter 应用、Clear 清除）、再后是 Filters 漏斗（日期区间）、右端的计数摘要与已生效的日期 / 清除按钮
+ * [OUTPUT]: Commits 列表头（2026-12-07 设计稿 app-commits）：常驻的搜索框（空时右端 ⌘F 键帽）、Branch: All ▾ / Author ▾ / Path ▾ 三枚下拉（Branch 的弹层见 commit_filter_branch.go：两个范围加可选的单个引用；Author 与 Path 各开一个小弹层填一个值，Enter 应用、Clear 清除）、再后是 Filters 漏斗（日期区间）、右端的计数摘要与已生效的日期 / 清除按钮
  * [POS]: 取代"放大镜按钮 + 展开的字段"的列表头；过滤仍是 Git 的查询（gitworkbench.FilterCommits：Path / Author / Since / Until / CurrentBranchOnly），文字搜索仍在已读入的窗口里筛，两者叠加
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -80,20 +80,7 @@ func (s *Shell) commitsHead(c *ui.Context) {
 			}
 		})
 
-		// Branch: a menu of the two scopes.
-		branch := T(c, "All")
-		if a.CurrentBranchOnly {
-			branch = T(c, "Current")
-		}
-		pill := commitFilterPill(c, "git-commit-branch", iconBranch, T(c, "Branch"), branch, a.CurrentBranchOnly, T(c, "Which branches the history reads"))
-		pill.Menu(func(m *ui.Menu) {
-			if m.Item(T(c, "All branches")).Checked(!a.CurrentBranchOnly).Chosen() {
-				s.setCommitFilterField(func(f *commitFilterState) { f.currentOnly = false })
-			}
-			if m.Item(T(c, "Current branch only")).Checked(a.CurrentBranchOnly).Chosen() {
-				s.setCommitFilterField(func(f *commitFilterState) { f.currentOnly = true })
-			}
-		})
+		s.commitBranchPill(c, a)
 
 		s.commitValuePill(c, "author", iconUser, T(c, "Author"), T(c, "Filter author"), a.Author, T(c, "Name or email contains…"),
 			func(f *commitFilterState) *string { return &f.author })
@@ -134,8 +121,7 @@ func (s *Shell) commitsHead(c *ui.Context) {
 // setCommitFilterField applies the filter as it stands with one field changed.
 func (s *Shell) setCommitFilterField(change func(*commitFilterState)) {
 	f := &s.gitMore.cfilter
-	a := f.applied
-	f.path, f.since, f.until, f.author, f.currentOnly = a.Path, a.Since, a.Until, a.Author, a.CurrentBranchOnly
+	f.load()
 	change(f)
 	s.applyCommitFilter()
 }

@@ -1564,5 +1564,9 @@
   "Open in {0}": "在 {0} 中打开",
   "Open in Finder": "在访达中打开",
   "View {0} on {1}": "在 {1} 上查看 {0}",
-  "Could not open the repository there": "无法在那里打开该仓库"
+  "Could not open the repository there": "无法在那里打开该仓库",
+  "Filter branches": "筛选分支",
+  "Branch, remote branch or tag": "分支、远程分支或标签",
+  "No branches read yet": "尚未读到分支",
+  "No branch, remote branch or tag matches": "没有匹配的分支、远程分支或标签"
 }

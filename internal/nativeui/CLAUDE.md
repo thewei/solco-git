@@ -25,6 +25,7 @@ Solco Git 的全部呈现层；每个文件开头的 L3 头（`[INPUT]/[OUTPUT]/
 - `external_open.go`：`solcogit://open?repo=&view=&file=` 与 `open -a` 的唯一入口（解析、校验、不记日志）。
 - `open_in.go`、`open_in_test.go`：标题栏 Terminal 右边的 Open in… 图标按钮与菜单（终端、Finder、Xcode 工程、已安装的编辑器、在 GitHub 等站点上查看）；已安装的 App 只在菜单列出，探测按 5 s 缓存（菜单打开时每帧重建）。
 - `find_flow.go`、`find_flow_test.go`：⌘F 的窗口级兜底（`Window.findShortcut`：命令面板或受保护弹窗开着时不接；各视图自带 ⌘F 的表面优先）与整条键盘流：`findHere` 按当前视图打开对应搜索框并聚焦、`findGlow` 画一圈扩散淡出的强调环作为"已聚焦"指示、`findHandoff` / `findTakeHandoff` 让 ↓ / Enter 把键盘从输入框交给列表。
+- `commit_filter_branch.go`、`commit_filter_branch_test.go`（2026-12-09）：Commits 头的 Branch 下拉：弹层 = 输入 + 两个范围行（All branches / Current branch only）+ 已读入的本地 / 远程分支与标签；选一条引用即 `CommitFilter.Ref`（solco-gitkit v0.5.0，只读那条引用的历史，优先于 Current branch only），范围行清掉它，Filters 弹层勾 Current branch only 也清掉它。
 - `commit_filter_picker.go`、`commit_filter_picker_test.go`：Commits 筛选的 Author / Path 是"输入 + 下拉"：输入框加已知值候选（作者来自已读的提交按活跃度排；路径来自文件索引，目录在前），↑↓ 选、Enter 取、点击取；没有候选时说明为什么。
 - `commit_review_cache.go`：提交审阅的读取：快照 / 正文 / 元数据三次 Git 读并行；按（仓库，哈希）记最近 12 个提交（命中即同步显示，不再出现"Reading commit…"）；读完一个后在后台预读它下面两条与上面一条（方向键往下走时已在缓存里）。⌘P 的提交预览共用这份缓存。
 - `quick_resume_test.go`：⌘P 回到上次的标签 / 输入 / 选中行（Repos 不回）；各标签面板同尺寸；提交缓存命中即同步、容量有界、预读不重复。
