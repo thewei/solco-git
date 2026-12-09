@@ -5,6 +5,18 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.11.0 — 2026-12-09
+
+### New
+
+- Settings has a Shortcuts page: click a key, press the new combination, and the menu bar, tooltips and the shortcut list follow; a combination another action already uses is refused and says which one, Delete clears a key, Reset and Restore Defaults bring the originals back
+- Hold Command (or Control) for a moment and the buttons it reaches light up with their keys beside them: Changes, Commits, Files, the sidebar, Refresh, Back and Forward, search, Settings and the terminal
+- Inside a linked worktree the title bar shows a Worktree chip with the repository it belongs to; click it to go back to the main working directory, and the current worktree is marked in the sidebar
+
+### Improved
+
+- The search palette takes the keyboard back when nothing inside it has it
+
 ## v0.10.1 — 2026-12-09
 
 ### Improved
