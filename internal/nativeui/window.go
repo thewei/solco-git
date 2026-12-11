@@ -44,6 +44,9 @@ const (
 type repository struct {
 	id int
 	sh *Shell
+	// visited is when it last left the front (zero while it has not this run):
+	// the order ⌃⇥ walks and the age its row shows.
+	visited time.Time
 }
 
 // Window is the one Solco Git window: the repository in front over the shared
@@ -92,6 +95,8 @@ type Window struct {
 	keyRec shortcutRecorder
 	// hints is the hold-⌘ key hint layer (hint_overlay.go).
 	hints hintState
+	// switcher is the ⌃⇥ session (repository_switcher.go).
+	switcher repositorySwitcher
 	// removeAsk is the id of the repository whose removal awaits confirmation.
 	removeAsk int
 	quick     quickLaunch
@@ -379,12 +384,22 @@ func (w *Window) addRepository(root string, view viewKind, show bool) *repositor
 	sh.git.rootOf[root] = root
 	ws := &repository{id: w.nextID, sh: sh}
 	w.nextID++
+	if show {
+		w.markFrontLeft()
+	}
 	w.repositories = append(w.repositories, ws)
 	if show || w.active < 0 {
 		w.active = len(w.repositories) - 1
 	}
 	sh.setView(view)
 	return ws
+}
+
+// markFrontLeft stamps the repository in front as left now: ⌃⇥ orders by it.
+func (w *Window) markFrontLeft() {
+	if w.active >= 0 && w.active < len(w.repositories) {
+		w.repositories[w.active].visited = timeNow()
+	}
 }
 
 // selectRepository brings repository i to the front. One that was shown before
@@ -400,6 +415,7 @@ func (w *Window) selectRepository(i int) {
 	if w.hasProtectedModal() {
 		return
 	}
+	w.markFrontLeft()
 	w.active = i
 	sh := w.repositories[i].sh
 	seen := sh.git != nil && sh.git.root != ""

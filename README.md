@@ -96,7 +96,7 @@ The tool only builds the link above and hands it to the installed app with `open
 | ? | Keyboard shortcuts for the focused list or diff |
 | ⌘W | Close Window (hides it, the repositories stay) |
 | ⇧⌘] / ⇧⌘[ | Next / previous repository |
-| ⌃⇥ / ⌃⇧⇥ | Next / previous repository (Window menu — on macOS only a visible menu item can carry Control-Tab) |
+| ⌃⇥ / ⌃⇧⇥ | Hold ⌃ and press ⇥: a list of the repositories, most recently used first, with the highlight on the one you used before; ⇥ / ⇧⇥ / ↑ / ↓ move it, letting go of ⌃ switches, esc cancels (Window menu — on macOS only a visible menu item can carry Control-Tab) |
 | ⌘[ / ⌘] | Back / Forward through the repositories and views you have been to (also the arrows at the sidebar's right edge) |
 | ⌘1 ⌘2 ⌘3 | Changes, Commits, Files |
 | ⌘R | Refresh |

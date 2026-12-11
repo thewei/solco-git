@@ -1601,5 +1601,8 @@
   "Press keys…": "請按鍵…",
   "Not open": "未開啟",
   "Worktree of {0}": "{0} 的工作樹",
-  "primary": "主工作樹"
+  "primary": "主工作樹",
+  "⇥ next": "⇥ 下一個",
+  "⇧⇥ previous": "⇧⇥ 上一個",
+  "esc cancel": "esc 取消"
 }

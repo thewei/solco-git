@@ -49,7 +49,7 @@ func (w *Window) hintsBegin(c *ui.Context) {
 	h := &w.hints
 	h.targets = h.targets[:0]
 	mods := c.Modifiers() & hintMods
-	if mods&(ui.Super|ui.Ctrl) == 0 || !c.WindowActive() {
+	if mods&(ui.Super|ui.Ctrl) == 0 || !c.WindowActive() || w.switcher.open {
 		h.held, h.since, h.shown = 0, time.Time{}, false
 		return
 	}

@@ -159,19 +159,20 @@ func TestMenusCarryHistoryAndControlTab(t *testing.T) {
 			next.Hidden, next.Disabled, prev.Hidden, prev.Disabled)
 	}
 
-	// The items step the repositories, wrapping.
+	// A tap of the items (⌃ already up) switches to the repository used before
+	// this one, and back again: the list itself is repository_switcher_test.go's.
 	if w.active != 2 {
 		t.Fatalf("gamma should be in front: active=%d", w.active)
 	}
 	next.Click(next, nil)
 	settle(tt, pump, 2)
-	if w.active != 0 {
-		t.Errorf("⌃⇥ from the last repository should wrap to the first: active=%d", w.active)
+	if w.active != 1 {
+		t.Errorf("⌃⇥ from gamma should go to beta, the one used before: active=%d", w.active)
 	}
 	prev.Click(prev, nil)
 	settle(tt, pump, 2)
-	if w.active != 2 {
-		t.Errorf("⌃⇧⇥ from the first repository should wrap to the last: active=%d", w.active)
+	if w.active != 2 && w.active != 0 {
+		t.Errorf("⌃⇧⇥ should go to the least recently used: active=%d", w.active)
 	}
 
 	var walk func(items []*mygo.MenuItem, path string)

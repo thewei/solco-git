@@ -2,7 +2,7 @@ package nativeui
 
 /**
  * [INPUT]: 依赖 window.go 的仓库/打开/设置、shortcuts.go 的加速键常量、当前仓库的 Git 动作（fetch/pull/push/stash/…）、MyGo 菜单 API
- * [OUTPUT]: 对外提供 MenuBar（macOS 菜单栏：Solco Git / File / Repository / View（Changes/Commits/Files、Back ⌘[ / Forward ⌘]、Toggle Sidebar、Refresh、Show Next/Previous Repository ⇧⌘] ⇧⌘[、Highlight Moved Lines 开关、Hide Stashes 开关）/ Edit / Window（Minimize、Zoom、Show Next/Previous Repository ⌃⇥ ⌃⇧⇥）/ Help，结构与键位同设计稿；Solco Git 菜单里 About 之后是 main 经 SetUpdateItem 注入的 Check for Updates…）、refreshMenu（最近列表、是否有仓库、历史能否 Back/Forward、"隐藏 stash"变化时重装菜单）
+ * [OUTPUT]: 对外提供 MenuBar（macOS 菜单栏：Solco Git / File / Repository / View（Changes/Commits/Files、Back ⌘[ / Forward ⌘]、Toggle Sidebar、Refresh、Show Next/Previous Repository ⇧⌘] ⇧⌘[、Highlight Moved Lines 开关、Hide Stashes 开关）/ Edit / Window（Minimize、Zoom、Show Next/Previous Repository ⌃⇥ ⌃⇧⇥：打开最近使用的仓库浮层，松开 ⌃ 才切换）/ Help，结构与键位同设计稿；Solco Git 菜单里 About 之后是 main 经 SetUpdateItem 注入的 Check for Updates…）、refreshMenu（最近列表、是否有仓库、历史能否 Back/Forward、"隐藏 stash"变化时重装菜单）
  * [POS]: 菜单栏的单一来源：菜单项只调窗口或当前仓库已有的方法，不自带逻辑；⌘B 不在这里（窗口内快捷键，见 window_view.go shortcuts）；⌃Tab / ⌃⇧Tab 只能是可见的菜单项（AppKit 不把它们交给视图，Hidden 项的键位也不触发，见 shortcuts.go）
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -266,8 +266,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 		// A custom Window menu: Minimize and Zoom without the stock "Close
 		// Window ⌘W", which the File menu already carries.
 		//
-		// ⌃⇥ / ⌃⇧⇥ step the repositories here, as Finder's Window menu steps
-		// its tabs: they have to be visible menu items — AppKit never hands
+		// ⌃⇥ / ⌃⇧⇥ open the repository list here (repository_switcher.go; letting
+		// go of ⌃ switches), as Finder's Window menu steps its tabs: they have to be visible menu items — AppKit never hands
 		// the keys to a view (see shortcuts.go), and a hidden item's key
 		// equivalent does not fire (2026-11-08 real-machine run). The View
 		// menu's ⇧⌘] / ⇧⌘[ do the same.
@@ -275,8 +275,8 @@ func (w *Window) MenuBar() *mygo.Menu {
 			{Role: mygo.RoleMinimize},
 			{Role: mygo.RoleZoom},
 			mygo.Separator(),
-			do(tNow("Show Next Repository"), accel(actNextCtrlTab), func() { w.stepRepository(1) }),
-			do(tNow("Show Previous Repository"), accel(actPrevCtrlTab), func() { w.stepRepository(-1) }),
+			do(tNow("Show Next Repository"), accel(actNextCtrlTab), func() { w.switcherStep(1) }),
+			do(tNow("Show Previous Repository"), accel(actPrevCtrlTab), func() { w.switcherStep(-1) }),
 		}},
 		// The role keeps AppKit's Help menu (its search field); the item
 		// has no accelerator: a letter key would steal typing (keymap.go).

@@ -87,6 +87,7 @@ func (w *Window) View(c *ui.Context) {
 	} else {
 		c.Root().Background(theme.Background)
 	}
+	w.switcherFrame(c)
 	w.hintsBegin(c)
 	sh := w.activeShell()
 	if sh != nil {
@@ -119,6 +120,7 @@ func (w *Window) View(c *ui.Context) {
 	// ⌘F last: a page with a find of its own has taken the key by now.
 	w.findShortcut(c)
 	w.hintsDraw(c)
+	w.switcherDraw(c)
 	if sh != nil {
 		sh.dialogs(c)
 	}
@@ -127,8 +129,8 @@ func (w *Window) View(c *ui.Context) {
 
 // shortcuts are the keys the menu bar cannot carry: ⌘B, a toggle, so no menu
 // accelerator that could fire twice with it. Stepping repositories is the View
-// menu's ⇧⌘] / ⇧⌘[ and the Window menu's ⌃⇥ / ⌃⇧⇥ (Control-Tab never reaches
-// a view, see shortcuts.go).
+// menu's ⇧⌘] / ⇧⌘[; the Window menu's ⌃⇥ / ⌃⇧⇥ open the repository list
+// (Control-Tab never reaches a view, see shortcuts.go).
 func (w *Window) shortcuts(c *ui.Context) {
 	if b, ok := shortcutBindingOf(actToggleSidebar); ok && c.Shortcut(b.Modifiers, b.Key) {
 		w.toggleSidebar()
