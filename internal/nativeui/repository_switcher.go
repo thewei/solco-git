@@ -8,6 +8,7 @@ package nativeui
  */
 
 import (
+	"log/slog"
 	"slices"
 	"time"
 
@@ -34,6 +35,7 @@ type repositorySwitcher struct {
 	sel    int       // index into order
 	seenAt time.Time // the first frame that saw the session (the delay counts from it)
 	reveal bool      // scroll the highlight into view, once
+	drawn  bool      // the list reached the screen (the log says so when it closes)
 }
 
 // switcherOrder is the repositories as ⌃⇥ walks them: the one in front, then
@@ -71,6 +73,7 @@ func (w *Window) switcherStep(delta int) {
 	}
 	if !s.open {
 		*s = repositorySwitcher{open: true, order: w.switcherOrder()}
+		slog.Info("switcher opened", "repositories", len(s.order))
 	}
 	n := len(s.order)
 	s.sel = ((s.sel+delta)%n + n) % n
@@ -78,12 +81,15 @@ func (w *Window) switcherStep(delta int) {
 }
 
 // switcherCancel ends the session and leaves the front repository alone.
-func (w *Window) switcherCancel() { w.switcher = repositorySwitcher{} }
+func (w *Window) switcherCancel(reason string) {
+	slog.Info("switcher closed", "reason", reason, "drawn", w.switcher.drawn)
+	w.switcher = repositorySwitcher{}
+}
 
 // switcherCommit ends the session and brings the highlighted repository to the front.
 func (w *Window) switcherCommit() {
 	s := w.switcher
-	w.switcherCancel()
+	w.switcherCancel("released")
 	if s.sel < 0 || s.sel >= len(s.order) {
 		return
 	}
@@ -101,9 +107,9 @@ func (w *Window) switcherFrame(c *ui.Context) {
 	}
 	switch {
 	case len(w.repositories) < 2 || !c.WindowActive() || w.hasProtectedModal() || w.quick.open || w.settingsOpen:
-		w.switcherCancel()
+		w.switcherCancel("blocked")
 	case c.Shortcut(0, ui.KeyEscape):
-		w.switcherCancel()
+		w.switcherCancel("escape")
 	case c.Modifiers()&ui.Ctrl == 0:
 		w.switcherCommit()
 	default:
@@ -128,6 +134,7 @@ func (w *Window) switcherDraw(c *ui.Context) {
 	if !s.open || s.seenAt.IsZero() || c.Now().Sub(s.seenAt) < switcherDelay {
 		return
 	}
+	s.drawn = true
 	t := c.Theme()
 	r := designRoles(t.Dark)
 	tokens := designTokens(t.Dark)
