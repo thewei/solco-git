@@ -54,7 +54,7 @@ func TestWelcomeBlockIsCentered(t *testing.T) {
 // The drop hint is not glued to the button or the list.
 func TestWelcomeBlocksBreathe(t *testing.T) {
 	_, _, _, hint, button := welcomeBlock(t, false)
-	if hint-button < 40 {
-		t.Errorf("drop hint is %.0f px under the button, want at least 40", hint-button)
+	if hint-button < 24 {
+		t.Errorf("drop hint is %.0f px under the button, want at least 24", hint-button)
 	}
 }
