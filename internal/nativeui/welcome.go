@@ -24,27 +24,39 @@ var welcomeAppIcon = func() ui.ImageSource {
 	return image
 }()
 
+// welcomeWidth is the widest the page's block (and the recent card) gets.
+const welcomeWidth = float32(560)
+
 // welcome is the page of a window with no repository open.
 func (w *Window) welcome(c *ui.Context) {
 	t := c.Theme()
 	tokens := designTokens(t.Dark)
 	w.loadRecentBranches()
+	bar := titlebarHeight(c.TitleBar().Height)
+	_, windowH := c.Size()
 	ui.Column(c).Grow(1).MinWidth(0).Background(tokens.Content).Children(func() {
-		ui.Box(c).FillWidth().Shrink(0).Height(titlebarHeight(c.TitleBar().Height)).DragWindow()
+		ui.Box(c).FillWidth().Shrink(0).Height(bar).DragWindow()
 		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
-			ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(24, 16, 40).Children(func() {
-				ui.Column(c).FillWidth().MaxWidth(520).AlignItems(ui.Center).Children(func() {
-					ui.Image(c, welcomeAppIcon).Size(72, 72).Fit(ui.Cover).Shrink(0)
-					ui.Box(c).Height(14).Shrink(0).PassThrough()
+			// The block is centered in what the title bar leaves, both ways; a
+			// long recent list grows the column past it and the page scrolls.
+			page := ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(48, 24)
+			if windowH > 0 {
+				page.MinHeight(windowH - bar)
+			}
+			page.Justify(ui.Center).Children(func() {
+				ui.Column(c).FillWidth().MaxWidth(welcomeWidth).AlignItems(ui.Center).Children(func() {
+					ui.Image(c, welcomeAppIcon).Size(80, 80).Fit(ui.Cover).Shrink(0)
+					ui.Box(c).Height(22).Shrink(0).PassThrough()
 					ui.Text(c, "Solco Git").FontSize(Typography().Title).FontWeight(WeightBold)
-					ui.Box(c).Height(4).Shrink(0).PassThrough()
+					ui.Box(c).Height(10).Shrink(0).PassThrough()
 					// Two sentences, one line each: as one paragraph the second
 					// wrapped to a single orphan word under the centered title.
 					ui.Text(c, T(c, "Review changes, browse history, read source.")).
 						FontSize(Typography().Body).TextColor(t.TextMuted)
+					ui.Box(c).Height(2).Shrink(0).PassThrough()
 					ui.Text(c, T(c, "Each repository you open stays in your list.")).
 						FontSize(Typography().Body).TextColor(t.TextMuted)
-					ui.Box(c).Height(18).Shrink(0).PassThrough()
+					ui.Box(c).Height(32).Shrink(0).PassThrough()
 					open := regularPrimaryButton(c, "").Label(T(c, "Open Repository…")).Gap(Spacing().S)
 					open.Children(func() {
 						ui.Icon(c, iconFolderOpen).Size(Controls().IconRegular, Controls().IconRegular).TextColor(t.AccentText).Shrink(0).PassThrough()
@@ -55,7 +67,7 @@ func (w *Window) welcome(c *ui.Context) {
 						w.pickRepositoryFolder()
 					}
 					w.recentCard(c)
-					ui.Box(c).Height(12).Shrink(0).PassThrough()
+					ui.Box(c).Height(24).Shrink(0).PassThrough()
 					ui.Text(c, T(c, "or drop a folder here")).FontSize(Typography().BodySmall).TextColor(t.TextMuted)
 				})
 			})
@@ -72,10 +84,10 @@ func (w *Window) recentCard(c *ui.Context) {
 	}
 	t := c.Theme()
 	tokens := designTokens(t.Dark)
-	ui.Box(c).Height(22).Shrink(0).PassThrough()
+	ui.Box(c).Height(36).Shrink(0).PassThrough()
 	ui.Column(c).FillWidth().Radius(cardRadius()).Background(tokens.Panel).Border(1, tokens.BorderSubtle).Clip().Children(func() {
 		ui.Text(c, T(c, "Recent")).FontSize(Typography().BodySmall).FontWeight(WeightMedium).TextColor(t.TextMuted).
-			Padding(8, 14).FillWidth()
+			Padding(10, 14).FillWidth()
 		for _, root := range recent {
 			ui.Box(c).FillWidth().Height(1).Shrink(0).Background(tokens.BorderSubtle)
 			row := tipped(c, ui.ButtonBase(c.Key("recent:"+root)).FillWidth().Height(44).Padding(0, 14).Gap(10).
