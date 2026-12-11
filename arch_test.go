@@ -152,5 +152,8 @@ func TestArchNativeUIInvariants(t *testing.T) {
 				t.Errorf("%s sets Checked: on a mixed action menu; use Hide/Show wording", rel)
 			}
 		}
+		if strings.Contains(src, "git add -A") || strings.Contains(src, "git clean -f") {
+			t.Errorf("%s contains forbidden unsafe git command literal", rel)
+		}
 	})
 }

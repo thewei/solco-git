@@ -104,3 +104,55 @@ func TestGitBoundaryExitCodeAndStderrPreservesWorktree(t *testing.T) {
 		t.Fatalf("worktree file modified after failed git command: %q != %q", beforeReadme, afterReadme)
 	}
 }
+
+func TestGitBoundaryBranchNamedDetachedNotMisclassified(t *testing.T) {
+	root := gitFixture(t, "detached-name-repo")
+	gitRun(t, root, "checkout", "-q", "-b", "(detached)")
+
+	w, pump := newTestWindow(t)
+	sh := openAndLoad(t, w, pump, root)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	branches, err := sh.git.runner.ListBranches(ctx, root)
+	if err != nil {
+		t.Fatalf("ListBranches: %v", err)
+	}
+	foundCurrent := false
+	for _, b := range branches {
+		if b.Name == "(detached)" && b.Current {
+			foundCurrent = true
+		}
+	}
+	if !foundCurrent {
+		t.Fatalf("expected branch literally named '(detached)' to have Current=true, got %+v", branches)
+	}
+}
+
+func TestGitBoundaryNilSnapshotAndIgnoredFile(t *testing.T) {
+	if got := firstChangedPath(nil); got != "" {
+		t.Fatalf("expected empty path for nil snapshot, got %q", got)
+	}
+
+	root := gitFixture(t, "ignored-repo")
+	writeFile(t, filepath.Join(root, ".gitignore"), "secret.log\n")
+	writeFile(t, filepath.Join(root, "secret.log"), "token=123\n")
+
+	w, pump := newTestWindow(t)
+	sh := openAndLoad(t, w, pump, root)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := sh.git.runner.Stage(ctx, root, []string{"secret.log"}); err == nil {
+		t.Fatal("expected error staging gitignored file without -f, got nil")
+	}
+	snap, err := sh.git.cache.Refresh(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cf := range snap.Files {
+		if cf.Staged {
+			t.Fatalf("expected 0 staged files after failed stage of ignored file, got %+v", cf)
+		}
+	}
+}
