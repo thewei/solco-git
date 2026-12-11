@@ -5,6 +5,20 @@ Internal from the release's commits, in user-facing language (no commit
 prefixes, no file paths or symbol names). The section of the version being
 released is what the GitHub Release shows (see `docs/Releasing Solco Git.md`).
 
+## v0.12.0 — 2026-12-11
+
+### New
+
+- Hold Control and press Tab to see where you are going: a list of your repositories opens, most recently used first, with the one you used before highlighted and how long ago you left each one; keep pressing Tab (Shift-Tab goes back, ↑ ↓ work too) to move the highlight, release Control to switch, Esc to cancel, or click a row. A quick tap still jumps straight to the previous repository
+
+### Improved
+
+- The welcome page is centered in the window, both ways, with more room between the icon, the text, the Open Repository button and the recent list
+
+### Internal
+
+- Architecture tests now enforce Git command safety and parser invariants; agent-facing docs were pruned to what the code cannot say for itself
+
 ## v0.11.1 — 2026-12-09
 
 ### Improved
